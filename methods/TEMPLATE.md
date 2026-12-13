@@ -1,0 +1,36 @@
+# Method: <Concise Concept Title>
+
+- **Tags**: `<tag-1>`, `<tag-2>`
+- **Source Reproduction(s)**: `reproductions/<YYYY>_<slug>/`
+- **Primary Reference(s)**: `<Author (Year), arXiv:XXXX.XXXXX>`
+- **Linked Toolkit Components**: `astrolab.<module>` (or `none yet — single-paper solver`)
+- **Verification Level**: `L2` / `L3` / `L4` / `L5`
+
+## 1. Core Idea (What Problem It Solves)
+
+In 2–4 sentences: what scientific or computational problem does this method solve, and what is the central insight that makes it better, faster, or cleaner than standard alternatives?
+
+## 2. Mathematical & Physical Formulation
+
+Write the governing equations, key definitions, and explicit unit/frame conventions (e.g., CGS vs. SI, kinetic vs. total energy, `dN/dE` vs. `dN/dlnE`).
+
+## 3. Assumptions & Failure Boundaries
+
+Be ruthlessly explicit about **when this method works and when it breaks**:
+- Physical regime where it holds:
+- Asymptotic / analytic limits verified in `verify.py`:
+- Regimes where it breaks down or becomes biased:
+
+## 4. Implementation Pitfalls & Paper Omissions
+
+Record every non-obvious numerical trick, stability condition, normalization subtlety, or parameter omitted in the paper that was uncovered during reproduction.
+
+## 5. Transferable Use Cases (Where Else This Applies)
+
+List general classes of future research problems where this method or its `astrolab/` primitives can be plugged in directly.
+
+## 6. Minimal Usage Example
+
+```python
+# Minimal runnable snippet calling astrolab.<module>
+```

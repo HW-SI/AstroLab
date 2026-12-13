@@ -1,0 +1,34 @@
+# Controlled vocabulary for reproduction tags and method categories.
+# Expand organically via commits/ADRs as AstroLab explores new topics.
+
+tags:
+  - radiative-processes
+  - particle-acceleration
+  - particle-transport
+  - magnetohydrodynamics
+  - relativistic-jets
+  - compact-objects
+  - supernova-remnants
+  - galactic-astrophysics
+  - cosmic-rays
+  - multi-messenger
+  - plasma-physics
+  - accretion-physics
+  - cosmology-and-lss
+  - statistical-inference
+  - numerical-methods
+  - differential-equations
+  - monte-carlo
+  - surrogate-and-ml
+
+evidence_levels:
+  - L1
+  - L2
+  - L3
+  - L4
+  - L5
+
+statuses:
+  - reproduced
+  - partial
+  - qualitative
