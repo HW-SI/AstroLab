@@ -69,9 +69,10 @@ candidates:
     url: "https://arxiv.org/abs/2403.18135"
     tags: [relativistic-jets, compact-objects, radiative-processes, statistical-inference]
     focus: "Multi-frequency flare cross-correlation lag (CCF) and self-absorbed jet optical-depth scaling for jet speed inversion."
-    status: planned
+    status: completed
     survey: scouting/surveys/2024_ns_burst_jet_speed.md
     reproduction: reproductions/2024_ns_burst_jet_speed
+    methods: [methods/self_absorbed_jet_lag_inversion.md]
 
   - slug: 2025_resistive_rmhd_without_ampere
     title: "Resistive Relativistic Magnetohydrodynamics without Ampère's Law"
@@ -81,4 +82,5 @@ candidates:
     url: "https://arxiv.org/abs/2501.04638"
     tags: [magnetohydrodynamics, plasma-physics, differential-equations, numerical-methods]
     focus: "Higher-form symmetry reformulation of resistive RMHD without stiff Ampère source terms and analytic/numerical benchmarks."
-    status: proposed
+    status: surveyed
+    survey: scouting/surveys/2025_resistive_rmhd_without_ampere.md

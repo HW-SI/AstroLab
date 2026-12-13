@@ -95,11 +95,14 @@ def _relink(text: str, source_repo_path: str, site_page: str, mapping: dict[str,
         )
         if repo_target in mapping:
             dest = mapping[repo_target]
-            if dest.startswith(("http://", "https://")):
-                return f"{match.group(1)}{dest}{sep}{anchor}{match.group(3)}"
-            rel = posixpath.relpath(dest, posixpath.dirname(site_page) or ".")
-            return f"{match.group(1)}{rel}{sep}{anchor}{match.group(3)}"
-        return match.group(0)
+        elif repo_target.startswith("astrolab/") and repo_target.endswith(".py"):
+            dest = "toolkit/index.md"
+        else:
+            return match.group(0)
+        if dest.startswith(("http://", "https://")):
+            return f"{match.group(1)}{dest}{sep}{anchor}{match.group(3)}"
+        rel = posixpath.relpath(dest, posixpath.dirname(site_page) or ".")
+        return f"{match.group(1)}{rel}{sep}{anchor}{match.group(3)}"
 
     return MD_LINK.sub(repl, text)
 

@@ -1,13 +1,13 @@
 {
   "scale": "default",
-  "passed": 8,
-  "total": 8,
+  "passed": 9,
+  "total": 9,
   "all_passed": true,
   "checks": [
     {
       "name": "npz_schema_and_inputs",
       "passed": true,
-      "detail": "All 102 NPZ keys present, finite, and matching ED Table 4"
+      "detail": "All 132 NPZ keys present, finite, shape-checked, matching ED Table 4"
     },
     {
       "name": "jet_kinematics_and_counterjet",
@@ -15,34 +15,39 @@
       "detail": "closure=1.3e-16, ratio_err=4.4e-16, inv_err=2.2e-16, counterjet=6.5e-16, F_a/F_r(25-53deg)=2.54-4.21"
     },
     {
-      "name": "equipartition_c1_self_consistency",
+      "name": "equipartition_bessel_kernel",
       "passed": true,
-      "detail": "Z(4mJy,5.2kpc,p=2.6)=1.893e+22 cm Hz, R_base=3.155e+08 cm, exp_errs=(0.0e+00,0.0e+00), nu_b_inv=0.0e+00"
+      "detail": "Bessel-kernel tau=1.00000000, S_rec=4.000000 mJy (in=4.0), Z=1.893e+22 cm Hz, gamma_char=20.4"
     },
     {
-      "name": "synthetic_stack_zdcf_recovery",
+      "name": "synthetic_stack_zdcf_and_eq13",
       "passed": true,
-      "detail": "pairs=(x9:+3.00, x55:+4.00, r955:+1.00), MC mean=[2.88, 3.9, 1.02] vs nl=[2.65, 3.65, 1.0], cov=[0.98, 0.88, 0.98], closure_mean=0.00 min"
+      "detail": "pairs=(x9:+3.00, x55:+4.00, r955:+1.00), H2+M02+M04 ok, MC mean=[2.9, 4.04, 1.0], rms=0.52 min, cov_nl=[0.85, 0.85, 1.0]"
     },
     {
       "name": "slope_only_likelihood_controls",
       "passed": true,
-      "detail": "norms=[1.0, 1.0, 1.0], peaks=[19.45, 19.6, 19.65] min GHz, s_unw=19.539, rank2_broader=True"
+      "detail": "max PDF diff vs independent=2.8e-17, OLS err=0.0e+00"
     },
     {
-      "name": "bayesian_posterior_and_det_quadrature",
+      "name": "bayesian_posteriors_and_4d_quad",
       "passed": true,
-      "detail": "MC-vs-Det max diff (beta=0.0005, Gamma=0.0003), min_ESS=8330, beta_dop=0.389, beta_p26=0.430, beta_prose=0.220, S_post=4.73 mJy"
+      "detail": "Static+Doppler 4D Det verified, min_ESS=8194, beta(st/k2/k3/fx)=0.429/0.426/0.391/0.206"
     },
     {
-      "name": "systematics_degeneracy_and_energetics",
+      "name": "systematics_and_raw_energetics",
       "passed": true,
-      "detail": "flat_beta=0.393 < base=0.430; q(0.95/1.05)=0.306/0.583; tau0(0.5/1.0)=0.496/0.602; Tb(60s)=1.09e+10 K"
+      "detail": "raw Fender/Tb exact; flat_b=0.393, kap2=0.618, q=0.307/0.582, gmax5_rk2=0.520"
+    },
+    {
+      "name": "verified_literature_benchmarks",
+      "passed": true,
+      "detail": "7 primary-literature points verified (MAXI=0.9892, CirX1>0.9978)"
     },
     {
       "name": "rendered_figures",
       "passed": true,
-      "detail": "All 3 figures present ([319.6, 386.2, 231.6] KiB)"
+      "detail": "All 3 figures present ([334.2, 420.8, 263.1] KiB)"
     }
   ]
 }

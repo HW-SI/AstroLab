@@ -6,16 +6,20 @@ conical jets and unevenly sampled multi-band flare timing:
 - Relativistic Doppler factors and two-sided continuous/discrete jet flux ratios
   using cancellation-resistant trigonometry near small viewing angles.
 - Generalized Blandford-Konigl (1979) self-absorbed photosphere scaling and
-  signed observer propagation + photon path-saving lags, plus exact inversion.
+  signed observer propagation + photon path-saving lags, plus cancellation-free
+  exact speed inversion.
 - First-principles Rybicki & Lightman (1979) / Chaty et al. (2011) /
   Russell et al. (2020) one-zone isotropic synchrotron self-absorption
-  equipartition jet-base scale calibration.
+  equipartition jet-base scale calibration with explicit transverse-to-axial
+  mapping (``radius_to_axial_factor``), log-gamma overflow safety, kinetic and
+  total electron-energy conventions, and break-electron validity diagnostics.
 - Causality brightness temperature, inverse-Compton minimum radius, and
   Fender (2006) synchrotron flare minimum-energy / equipartition estimates.
 - Alexander (2013) uninterpolated z-transformed discrete correlation function
-  (ZDCF) with outward-from-median binning, per-bin duplicate-index exclusion,
-  finite-sample Fisher-z moments (Eqs. 5-8), and peak likelihood (Eq. 13), plus
-  standard two-way linear-interpolation CCF (ICCF) centroid cross-check.
+  (ZDCF) with outward-from-median binning, intact central tie-block handling,
+  per-bin duplicate-index exclusion, constant-segment guards, finite-sample
+  Fisher-z moments (Eqs. 5-8), and exact Eq. (13) peak likelihood integrating
+  over latent population Fisher-z ``u``, plus standard two-way ICCF centroid.
 
 Unit conventions
 ----------------
@@ -43,8 +47,7 @@ from dataclasses import dataclass
 import numpy as np
 from astropy import constants as const
 from astropy import units as u
-from scipy.special import gamma as gamma_fn
-from scipy.special import log_ndtr
+from scipy.special import gammaln
 
 __all__ = [
     "C_CGS",
@@ -84,13 +87,38 @@ MJY_TO_CGS: float = 1.0e-26  # 1 mJy = 1e-26 erg s^-1 cm^-2 Hz^-1
 
 @dataclass(frozen=True)
 class JetBaseEquipartition:
-    """Result of one-zone synchrotron self-absorption equipartition scaling."""
+    """Result of one-zone synchrotron self-absorption equipartition scaling.
+
+    Attributes
+    ----------
+    z_norm_cm_hz:
+        Axial propagation scale ``kappa_geom * R_transverse * nu_b`` (cm Hz).
+    r_transverse_cm:
+        Transverse emitting-zone radius ``R'`` at ``nu_break_hz`` (cm), or None.
+    r_base_cm:
+        Axial base distance ``z_base = kappa_geom * R'`` at ``nu_break_hz`` (cm), or None.
+    b_eq_g:
+        Comoving equipartition magnetic field ``B'`` at ``nu_break_hz`` (G), or None.
+    a_p:
+        Flux-luminosity exponent ``(p + 6) / (2 p + 13)``.
+    y_integral:
+        Dimensionless electron-energy cutoff integral ``Y(gamma_min, gamma_max, p)``.
+    gamma_char_break:
+        Characteristic electron Lorentz factor radiating at ``nu_b'``
+        (``sqrt(nu_b' / (1.5 * nu_L'))``), or None when ``nu_break_hz`` is omitted.
+    asymptotic_domain_valid:
+        Whether ``gamma_min <= gamma_char_break <= gamma_max`` holds for all entries,
+        or None when ``nu_break_hz`` is omitted.
+    """
 
     z_norm_cm_hz: np.ndarray
+    r_transverse_cm: np.ndarray | None
     r_base_cm: np.ndarray | None
     b_eq_g: np.ndarray | None
     a_p: np.ndarray
     y_integral: np.ndarray
+    gamma_char_break: np.ndarray | None
+    asymptotic_domain_valid: np.ndarray | None
 
 
 @dataclass(frozen=True)
@@ -129,6 +157,9 @@ class PeakLagResult:
     ml_index: int
     lags: np.ndarray
     likelihood: np.ndarray
+    enclosed_probability: float
+    edge_truncated: bool
+    multimodal: bool
 
 
 @dataclass(frozen=True)
@@ -140,6 +171,7 @@ class ICCFResult:
     peak_lag: float
     peak_r: float
     centroid_lag: float
+    has_positive_peak: bool
 
 
 def _as_finite_float_array(value: object, name: str) -> tuple[np.ndarray, bool]:
@@ -151,9 +183,8 @@ def _as_finite_float_array(value: object, name: str) -> tuple[np.ndarray, bool]:
 
 
 def _validate_beta(beta: np.ndarray, *, allow_zero: bool = True) -> None:
-    lo = 0.0 if allow_zero else 0.0
     if allow_zero:
-        if np.any((beta < lo) | (beta >= 1.0)):
+        if np.any((beta < 0.0) | (beta >= 1.0)):
             raise ValueError("beta must satisfy 0 <= beta < 1.")
     else:
         if np.any((beta <= 0.0) | (beta >= 1.0)):
@@ -178,6 +209,26 @@ def _one_minus_beta_mu(
     return (1.0 - beta) + 2.0 * beta * np.sin(half) ** 2
 
 
+def _pearson_safe(a: np.ndarray, b: np.ndarray) -> float:
+    """Numerically guarded Pearson r that rejects constant/near-constant inputs."""
+    n = len(a)
+    if n < 3:
+        return np.nan
+    ptp_a = float(np.ptp(a))
+    ptp_b = float(np.ptp(b))
+    scale_a = max(1.0, float(np.max(np.abs(a))))
+    scale_b = max(1.0, float(np.max(np.abs(b))))
+    if ptp_a <= 1.0e-13 * scale_a or ptp_b <= 1.0e-13 * scale_b:
+        return np.nan
+    da = a - np.mean(a)
+    db = b - np.mean(b)
+    sa2 = float(np.dot(da, da))
+    sb2 = float(np.dot(db, db))
+    if sa2 <= 0.0 or sb2 <= 0.0:
+        return np.nan
+    return float(np.clip(np.dot(da, db) / np.sqrt(sa2 * sb2), -1.0, 1.0))
+
+
 def lorentz_factor(beta: float | np.ndarray) -> float | np.ndarray:
     """Compute bulk Lorentz factor Gamma = (1 - beta^2)^(-1/2) without cancellation."""
     b, is_scalar = _as_finite_float_array(beta, "beta")
@@ -187,11 +238,17 @@ def lorentz_factor(beta: float | np.ndarray) -> float | np.ndarray:
 
 
 def beta_from_gamma(gamma: float | np.ndarray) -> float | np.ndarray:
-    """Compute dimensionless speed beta = sqrt((Gamma - 1)(Gamma + 1)) / Gamma."""
+    """Compute dimensionless speed beta = sqrt((1 - 1/Gamma)(1 + 1/Gamma)).
+
+    Overflow-safe for arbitrarily large finite ``gamma``. Note that in IEEE-754
+    float64, ``1 - beta = 1 / (2 Gamma^2)`` underflows below machine epsilon
+    for ``Gamma > ~1e8``, where float64 rounds ``beta`` to ``1.0``.
+    """
     g, is_scalar = _as_finite_float_array(gamma, "gamma")
     if np.any(g < 1.0):
         raise ValueError("gamma must satisfy gamma >= 1.")
-    beta = np.sqrt((g - 1.0) * (g + 1.0)) / g
+    inv_g = 1.0 / g
+    beta = np.sqrt((1.0 - inv_g) * (1.0 + inv_g))
     return float(beta) if is_scalar else beta
 
 
@@ -298,7 +355,7 @@ def propagation_lag(
 
 
 def jet_frequency_lag(
-    nu1_hz: float | np.ndarray,
+    nu1_hz: float | np.ndarray | None,
     nu2_hz: float | np.ndarray,
     z_norm_cm_hz: float | np.ndarray,
     beta: float | np.ndarray,
@@ -310,12 +367,22 @@ def jet_frequency_lag(
     launch_offset_s: float | np.ndarray = 0.0,
     anchor_first_at_zero: bool = False,
 ) -> float | np.ndarray:
-    """Observer lag (s) between higher frequency ``nu1_hz`` and lower ``nu2_hz``."""
-    z1 = (
-        0.0
-        if anchor_first_at_zero
-        else photosphere_distance(nu1_hz, z_norm_cm_hz, q=q, nu_ref_hz=nu_ref_hz)
-    )
+    """Observer lag (s) between higher frequency ``nu1_hz`` and lower ``nu2_hz``.
+
+    When ``anchor_first_at_zero=True``, ``z1`` is set to ``0`` (e.g. X-ray
+    launch anchor); ``nu1_hz`` may be ``None``, or if provided must still be
+    valid and strictly positive.
+    """
+    if anchor_first_at_zero:
+        if nu1_hz is not None:
+            nu1_check = np.asarray(nu1_hz, dtype=float)
+            if np.any(np.isnan(nu1_check)) or np.any(nu1_check <= 0.0):
+                raise ValueError("nu1_hz must be strictly positive (or None when anchored at z=0).")
+        z1: float | np.ndarray = 0.0
+    else:
+        if nu1_hz is None:
+            raise ValueError("nu1_hz is required when anchor_first_at_zero=False.")
+        z1 = photosphere_distance(nu1_hz, z_norm_cm_hz, q=q, nu_ref_hz=nu_ref_hz)
     z2 = photosphere_distance(nu2_hz, z_norm_cm_hz, q=q, nu_ref_hz=nu_ref_hz)
     return propagation_lag(
         z1,
@@ -336,8 +403,11 @@ def invert_jet_speed_from_lag(
 ) -> tuple[float | np.ndarray, float | np.ndarray]:
     """Invert exact bulk speed ``(beta, gamma)`` from axial separation and lag.
 
-    Raises ``ValueError`` when any entry violates causality (``beta >= 1``) or
-    has non-positive ``delta_z_cm``.
+    Evaluates ``eps = 1/beta - 1 = c*tau/delta_z - 2*sin^2(theta/2)`` for the
+    approaching branch (and ``- 2*cos^2(theta/2)`` for the receding branch) to
+    avoid catastrophic cancellation near ``beta -> 1, theta -> 0``. Raises
+    ``ValueError`` when any entry violates causality (``eps <= 0``) or has
+    non-positive ``delta_z_cm``.
     """
     dz, sdz = _as_finite_float_array(delta_z_cm, "delta_z_cm")
     tau, stau = _as_finite_float_array(lag_s, "lag_s")
@@ -346,12 +416,16 @@ def invert_jet_speed_from_lag(
         raise ValueError("delta_z_cm must be strictly positive for speed inversion.")
     _validate_inclination(th)
 
-    sign = -1.0 if receding else 1.0
-    inv_beta = (C_CGS * tau / dz) + sign * np.cos(th)
-    if np.any(inv_beta <= 1.0):
-        raise ValueError("Infeasible/acausal lag: c*tau/delta_z +/- cos(theta) must exceed 1.")
+    half = 0.5 * th
+    trig_term = 2.0 * np.cos(half) ** 2 if receding else 2.0 * np.sin(half) ** 2
+    eps = (C_CGS * tau / dz) - trig_term
+    if np.any(eps <= 0.0):
+        raise ValueError(
+            "Infeasible/acausal lag: c*tau/delta_z - 2*sin^2(theta/2) (or cos^2) must exceed 0."
+        )
+    inv_beta = 1.0 + eps
     beta = 1.0 / inv_beta
-    gamma = inv_beta / np.sqrt((inv_beta - 1.0) * (inv_beta + 1.0))
+    gamma = inv_beta / np.sqrt(eps * (2.0 + eps))
     if sdz and stau and sth:
         return float(beta), float(gamma)
     return beta, gamma
@@ -365,10 +439,25 @@ def _power_law_moment_integral(
     x = exponent * log_ratio
     small = np.abs(x) < 1.0e-7
     safe_exp = np.where(small, 1.0, exponent)
-    # Series: (exp(x) - 1) / exponent = log_ratio * (1 + x/2 + x^2/6 + x^3/24)
     series = log_ratio * (1.0 + x * (0.5 + x * (1.0 / 6.0 + x / 24.0)))
     exact = np.expm1(x) / safe_exp
     return (gamma_min**exponent) * np.where(small, series, exact)
+
+
+def _kinetic_energy_integral(p_arr: np.ndarray, gamma_min: float, gamma_max: float) -> np.ndarray:
+    """Evaluate int_{gmin}^{gmax} (gamma - 1) gamma^(-p) dgamma without cancellation."""
+    if gamma_min == 1.0 and (gamma_max - gamma_min) < 1.0e-3:
+        # 8-pt Gauss-Legendre on u = gamma - 1 in [0, delta] avoids Y_tot - Y_num cancellation
+        nodes, weights = np.polynomial.legendre.leggauss(8)
+        delta = gamma_max - 1.0
+        u_q = 0.5 * delta * (nodes + 1.0)
+        w_q = 0.5 * delta * weights
+        g_q = 1.0 + u_q
+        integrand = u_q * np.power(g_q, -p_arr[..., None])
+        return np.sum(integrand * w_q, axis=-1)
+    y_tot = _power_law_moment_integral(2.0 - p_arr, gamma_min, gamma_max)
+    y_num = _power_law_moment_integral(1.0 - p_arr, gamma_min, gamma_max)
+    return y_tot - y_num
 
 
 def equipartition_jet_base(
@@ -384,26 +473,29 @@ def equipartition_jet_base(
     area_factor: float = float(np.pi),
     path_factor: float = 1.0,
     tau_factor: float = 1.0,
+    radius_to_axial_factor: float = 1.0,
     doppler: float | np.ndarray = 1.0,
     doppler_flux_exp: float = 3.0,
+    check_asymptotic_domain: bool = False,
 ) -> JetBaseEquipartition:
     """First-principles one-zone isotropic synchrotron-break equipartition scale.
 
     Solves the Rybicki & Lightman (1979) isotropic pitch-angle-averaged
-    synchrotron self-absorption break conditions:
+    synchrotron self-absorption break conditions in the infinite power-law
+    asymptotic regime (valid when the break-radiating electron Lorentz factor
+    ``gamma_char_break`` lies strictly inside ``[gamma_min, gamma_max]``):
 
-    1. Equipartition: ``U_e = K m_e c^2 Y = xi_eq * B^2 / (8 pi)``
-    2. Unit optical depth at the break: ``alpha_nu(nu_b') * (path_factor * R_F) = 1``
-    3. Break flux density: ``S_nu' D^2 = area_factor * R_F^2 * (j_nu / alpha_nu) * tau_factor``
+    1. Equipartition: ``U_e = K m_e c^2 Y = xi_eq * B'^2 / (8 pi)``
+    2. Unit optical depth at the break: ``alpha_nu'(nu_b') * (path_factor * R') = 1``
+    3. Break flux density: ``S_nu' D^2 = area_factor * R'^2 * (j_nu' / alpha_nu') * tau_factor``
 
-    For ``tau_factor = 1.0`` (default), ``nu_b`` is the exact intersection of
-    the optically thick and optically thin power-law asymptotes (Chaty et al.
-    2011; Russell et al. 2020 Appendix C). When ``doppler > 0`` is supplied,
-    comoving flux and frequency are transformed as ``S' = S / delta^doppler_flux_exp``
-    and ``nu_b' = nu_b / delta``, yielding ``Z_obs = R_F * nu_b = delta * R_F * nu_b'``.
-
-    Notice that for fixed ``doppler``, ``Z_obs = R_F * nu_b`` is strictly
-    independent of ``nu_b`` and scales as ``(S_nu,b D^2)^((p+6)/(2p+13))``.
+    The transverse emitting-zone radius ``R'`` is mapped to an axial jet-base
+    distance via ``z_base = radius_to_axial_factor * R'`` (default ``1.0``; for
+    a conical jet of half-opening angle ``phi``, ``radius_to_axial_factor = 1/tan(phi)``).
+    When ``doppler > 0`` is supplied, ``S' = S / delta^doppler_flux_exp`` (``3.0``
+    for an isotropic discrete zone, ``2.0`` for a steady continuous jet) and
+    ``nu_b' = nu_b / delta``, yielding ``Z_axial = radius_to_axial_factor * delta * R' * nu_b'``.
+    Log-gamma functions are used throughout so large ``p`` never overflows.
     """
     s_mjy, _ = _as_finite_float_array(flux_mjy, "flux_mjy")
     d_kpc, _ = _as_finite_float_array(dist_kpc, "dist_kpc")
@@ -426,71 +518,95 @@ def equipartition_jet_base(
         (area_factor, "area_factor"),
         (path_factor, "path_factor"),
         (tau_factor, "tau_factor"),
+        (radius_to_axial_factor, "radius_to_axial_factor"),
     ):
         if not np.isfinite(val) or val <= 0.0:
             raise ValueError(f"{name} must be finite and strictly positive.")
     if not np.isfinite(doppler_flux_exp):
         raise ValueError("doppler_flux_exp must be finite.")
 
-    # Rybicki & Lightman (1979) Eqs. 6.36 & 6.53 averaged over isotropic pitch angles
-    ang_j = 0.5 * np.sqrt(np.pi) * gamma_fn((p_arr + 5.0) / 4.0) / gamma_fn((p_arr + 7.0) / 4.0)
-    ang_a = 0.5 * np.sqrt(np.pi) * gamma_fn((p_arr + 6.0) / 4.0) / gamma_fn((p_arr + 8.0) / 4.0)
-
-    c_j = (
-        (np.sqrt(3.0) * E_CHARGE_ESU**3 / (4.0 * np.pi * M_E_CGS * C_CGS**2 * (p_arr + 1.0)))
-        * gamma_fn(p_arr / 4.0 + 19.0 / 12.0)
-        * gamma_fn(p_arr / 4.0 - 1.0 / 12.0)
-        * ang_j
-        * (2.0 * np.pi * M_E_CGS * C_CGS / (3.0 * E_CHARGE_ESU)) ** (-(p_arr - 1.0) / 2.0)
+    # Compute log(c_j) and log(c_a) via gammaln to prevent overflow at large p
+    log_ang_j = (
+        np.log(0.5 * np.sqrt(np.pi)) + gammaln((p_arr + 5.0) / 4.0) - gammaln((p_arr + 7.0) / 4.0)
     )
-    c_a = (
-        (np.sqrt(3.0) * E_CHARGE_ESU**3 / (8.0 * np.pi * M_E_CGS))
-        * (3.0 * E_CHARGE_ESU / (2.0 * np.pi * M_E_CGS**3 * C_CGS**5)) ** (p_arr / 2.0)
-        * (M_E_CGS * C_CGS**2) ** (p_arr - 1.0)
-        * gamma_fn((3.0 * p_arr + 2.0) / 12.0)
-        * gamma_fn((3.0 * p_arr + 22.0) / 12.0)
-        * ang_a
+    log_ang_a = (
+        np.log(0.5 * np.sqrt(np.pi)) + gammaln((p_arr + 6.0) / 4.0) - gammaln((p_arr + 8.0) / 4.0)
     )
 
-    y_tot = _power_law_moment_integral(2.0 - p_arr, gamma_min, gamma_max)
+    log_cj = (
+        np.log(np.sqrt(3.0) * E_CHARGE_ESU**3 / (4.0 * np.pi * M_E_CGS * C_CGS**2))
+        - np.log(p_arr + 1.0)
+        + gammaln(p_arr / 4.0 + 19.0 / 12.0)
+        + gammaln(p_arr / 4.0 - 1.0 / 12.0)
+        + log_ang_j
+        - 0.5 * (p_arr - 1.0) * np.log(2.0 * np.pi * M_E_CGS * C_CGS / (3.0 * E_CHARGE_ESU))
+    )
+    log_ca = (
+        np.log(np.sqrt(3.0) * E_CHARGE_ESU**3 / (8.0 * np.pi * M_E_CGS))
+        + 0.5 * p_arr * np.log(3.0 * E_CHARGE_ESU / (2.0 * np.pi * M_E_CGS**3 * C_CGS**5))
+        + (p_arr - 1.0) * np.log(M_E_CGS * C_CGS**2)
+        + gammaln((3.0 * p_arr + 2.0) / 12.0)
+        + gammaln((3.0 * p_arr + 22.0) / 12.0)
+        + log_ang_a
+    )
+
     if kinetic_energy:
-        y_num = _power_law_moment_integral(1.0 - p_arr, gamma_min, gamma_max)
-        y_int = y_tot - y_num
+        y_int = _kinetic_energy_integral(p_arr, gamma_min, gamma_max)
     else:
-        y_int = y_tot
+        y_int = _power_law_moment_integral(2.0 - p_arr, gamma_min, gamma_max)
+    if np.any(y_int <= 0.0) or not np.all(np.isfinite(y_int)):
+        raise ValueError("Electron energy cutoff integral Y failed to remain finite and positive.")
 
-    k_over_b2 = xi_eq / (8.0 * np.pi * M_E_CGS * C_CGS**2 * y_int)
+    log_k_over_b2 = np.log(xi_eq / (8.0 * np.pi * M_E_CGS * C_CGS**2)) - np.log(y_int)
     a_p = (p_arr + 6.0) / (2.0 * p_arr + 13.0)
 
-    s_prime = (s_mjy * MJY_TO_CGS) / (delta**doppler_flux_exp)
-    d_cm = d_kpc * KPC_TO_CM
-    denom = (
-        area_factor
-        * (c_j / c_a)
-        * tau_factor
-        * (c_a * k_over_b2 * path_factor) ** (1.0 / (p_arr + 6.0))
+    log_s_prime = np.log(s_mjy * MJY_TO_CGS) - doppler_flux_exp * np.log(delta)
+    log_d_cm = np.log(d_kpc * KPC_TO_CM)
+    log_denom = (
+        np.log(area_factor * tau_factor)
+        + (log_cj - log_ca)
+        + (log_ca + log_k_over_b2 + np.log(path_factor)) / (p_arr + 6.0)
     )
-    r_nu_prime = (s_prime * d_cm**2 / denom) ** a_p
-    z_norm = delta * r_nu_prime
+    log_r_nu_prime = a_p * (log_s_prime + 2.0 * log_d_cm - log_denom)
+    r_nu_obs = delta * np.exp(log_r_nu_prime)
+    z_norm = radius_to_axial_factor * r_nu_obs
 
+    r_trans: np.ndarray | None = None
     r_base: np.ndarray | None = None
     b_eq: np.ndarray | None = None
+    gamma_char: np.ndarray | None = None
+    domain_ok: np.ndarray | None = None
     if nu_break_hz is not None:
         nu_b, _ = _as_finite_float_array(nu_break_hz, "nu_break_hz")
         if np.any(nu_b <= 0.0):
             raise ValueError("nu_break_hz must be strictly positive.")
         nu_b_prime = nu_b / delta
-        r_base = z_norm / nu_b
-        b_eq = (c_a * k_over_b2 * path_factor * r_base) ** (-2.0 / (p_arr + 6.0)) * (
-            nu_b_prime ** ((p_arr + 4.0) / (p_arr + 6.0))
-        )
+        r_trans = r_nu_obs / nu_b
+        r_base = radius_to_axial_factor * r_trans
+        log_b_eq = (-2.0 / (p_arr + 6.0)) * (
+            log_ca + log_k_over_b2 + np.log(path_factor) + np.log(r_trans)
+        ) + ((p_arr + 4.0) / (p_arr + 6.0)) * np.log(nu_b_prime)
+        b_eq = np.exp(log_b_eq)
+
+        # Characteristic Lorentz factor radiating at nu_b' (~ 1.5 * nu_L * gamma^2)
+        nu_l_per_g = E_CHARGE_ESU / (2.0 * np.pi * M_E_CGS * C_CGS)
+        gamma_char = np.sqrt(nu_b_prime / (1.5 * nu_l_per_g * b_eq))
+        domain_ok = (gamma_char >= gamma_min) & (gamma_char <= gamma_max)
+        if check_asymptotic_domain and not np.all(domain_ok):
+            raise ValueError(
+                "Break-radiating electron energy gamma_char_break lies outside "
+                f"[{gamma_min}, {gamma_max}]; infinite power-law synchrotron asymptotics invalid."
+            )
 
     return JetBaseEquipartition(
         z_norm_cm_hz=np.asarray(z_norm, dtype=float),
+        r_transverse_cm=None if r_trans is None else np.asarray(r_trans, dtype=float),
         r_base_cm=None if r_base is None else np.asarray(r_base, dtype=float),
         b_eq_g=None if b_eq is None else np.asarray(b_eq, dtype=float),
         a_p=np.asarray(a_p, dtype=float),
         y_integral=np.asarray(y_int, dtype=float),
+        gamma_char_break=None if gamma_char is None else np.asarray(gamma_char, dtype=float),
+        asymptotic_domain_valid=None if domain_ok is None else np.asarray(domain_ok, dtype=bool),
     )
 
 
@@ -568,31 +684,40 @@ def zdcf_fisher_moments(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Alexander (2013) Eqs. 5-8 finite-sample Fisher-z moments and r errors.
 
-    Returns ``(z_bar, s_z, dr_minus, dr_plus)`` for sample correlation ``r``
-    evaluated on ``n >= 4`` independent pairs (``m = n - 1``).
+    Returns ``(z_bar, s_z, dr_minus, dr_plus)`` for correlation ``r`` in ``[-1, 1]``
+    evaluated on finite integer ``n >= 4`` independent pairs (``m = n - 1``).
+    Exact ``|r| == 1`` yields ``z_bar = +/-inf``, finite ``s_z``, and ``dr = 0``.
     """
     r_arr = np.asarray(r, dtype=float)
     n_arr = np.asarray(n, dtype=float)
-    if np.any(np.isnan(n_arr)) or np.any(n_arr < 4.0):
-        raise ValueError("n must be >= 4 for Alexander (2013) Fisher-z expansion.")
+    if not np.all(np.isfinite(n_arr)) or np.any(n_arr < 4.0) or np.any(n_arr != np.floor(n_arr)):
+        raise ValueError("n must be a finite integer >= 4 for Alexander (2013) Fisher-z expansion.")
     finite_r = np.isfinite(r_arr)
     if np.any(np.abs(r_arr[finite_r]) > 1.0 + 1.0e-12):
         raise ValueError("Correlation r must lie in [-1, 1].")
 
-    r_clamped = np.clip(r_arr, -1.0 + 1.0e-12, 1.0 - 1.0e-12)
-    m = n_arr - 1.0
-    r2 = r_clamped * r_clamped
-    r4 = r2 * r2
-    zeta = np.arctanh(r_clamped)
+    r_clipped = np.clip(r_arr, -1.0, 1.0)
+    is_unit = finite_r & (np.abs(r_clipped) >= 1.0 - 1.0e-15)
+    r_interior = np.where(is_unit, 0.0, r_clipped)
 
-    z_bar = zeta + (r_clamped / (2.0 * m)) * (
-        1.0 + (5.0 + r2) / (4.0 * m) + (11.0 + 2.0 * r2 + 3.0 * r4) / (8.0 * m * m)
-    )
+    m = n_arr - 1.0
+    r2 = r_clipped * r_clipped
+    r4 = r2 * r2
     s_z2 = (1.0 / m) * (1.0 + (4.0 - r2) / (2.0 * m) + (22.0 - 6.0 * r2 - 3.0 * r4) / (6.0 * m * m))
     s_z = np.sqrt(s_z2)
 
-    dr_minus = np.abs(np.tanh(z_bar - s_z) - r_clamped)
-    dr_plus = np.abs(np.tanh(z_bar + s_z) - r_clamped)
+    zeta = np.arctanh(r_interior)
+    z_bar_int = zeta + (r_interior / (2.0 * m)) * (
+        1.0
+        + (5.0 + r_interior**2) / (4.0 * m)
+        + (11.0 + 2.0 * r_interior**2 + 3.0 * r_interior**4) / (8.0 * m * m)
+    )
+    z_bar = np.where(is_unit, np.where(r_clipped >= 0.0, np.inf, -np.inf), z_bar_int)
+
+    dr_minus_int = np.abs(np.tanh(z_bar_int - s_z) - r_interior)
+    dr_plus_int = np.abs(np.tanh(z_bar_int + s_z) - r_interior)
+    dr_minus = np.where(is_unit, 0.0, dr_minus_int)
+    dr_plus = np.where(is_unit, 0.0, dr_plus_int)
 
     # Preserve NaN entries explicitly for degenerate constant bins
     z_bar = np.where(finite_r, z_bar, np.nan)
@@ -628,7 +753,6 @@ def _collect_bins_outward(
             t_val = float(taus[k])
             i_val = int(idx1[k])
             j_val = int(idx2[k])
-            # Once bin meets min_pairs and next lag breaks the tie tolerance, close bin
             if len(cur_t) >= min_pairs and abs(t_val - cur_t[-1]) > eps_lag:
                 break
             pos += 1
@@ -666,10 +790,10 @@ def zdcf(
     """Compute Alexander (2013) uninterpolated ZDCF for positive lag = t2 - t1.
 
     Bins candidate pairs outward from the median lag in both directions,
-    enforcing at least ``min_pairs`` independent pairs per bin (rejecting
-    duplicate ``t1`` or ``t2`` indices within a bin when
-    ``exclude_duplicate_indices=True``), and evaluates local sample Pearson
-    correlations with Alexander Eqs. (5-8) Fisher-z error bars.
+    keeping any central tie block intact, enforcing at least ``min_pairs``
+    independent pairs per bin (rejecting duplicate ``t1`` or ``t2`` indices
+    within a bin when ``exclude_duplicate_indices=True``), and evaluating
+    local sample Pearson correlations with Alexander Eqs. (5-8) Fisher-z errors.
     """
     t1_a, _ = _as_finite_float_array(t1, "t1")
     y1_a, _ = _as_finite_float_array(y1, "y1")
@@ -686,7 +810,6 @@ def zdcf(
     if not np.isfinite(eps_lag) or eps_lag < 0.0:
         raise ValueError("eps_lag must be finite and non-negative.")
 
-    # Pairwise lag matrix tau_ij = t2[j] - t1[i]
     n1, n2 = len(t1_a), len(t2_a)
     tau_mat = t2_a[None, :] - t1_a[:, None]
     i_grid, j_grid = np.broadcast_arrays(
@@ -709,16 +832,18 @@ def zdcf(
     if len(taus) < min_pairs:
         raise ValueError("Too few pairs within lag_range to form any ZDCF bin.")
 
-    # Deterministic ascending sort by (tau, i, j)
+    # Guard against IEEE-754 tie fragmentation (e.g. t = np.arange(40)*0.1 with eps_lag=0)
+    time_scale = max(1.0, float(np.max(np.abs(t1_a))), float(np.max(np.abs(t2_a))))
+    eff_eps = max(float(eps_lag), 1.0e-12 * time_scale)
+
     order = np.lexsort((idx2, idx1, taus))
     taus = taus[order]
     idx1 = idx1[order]
     idx2 = idx2[order]
 
     mid = len(taus) // 2
-    # Keep any central tie block (e.g. tau == 0 on regular grids) intact in one bin
     tau_mid = float(taus[mid])
-    start_right = int(np.searchsorted(taus, tau_mid - eps_lag, side="left"))
+    start_right = int(np.searchsorted(taus, tau_mid - eff_eps, side="left"))
     right_indices = np.arange(start_right, len(taus), dtype=np.intp)
     left_indices = np.arange(start_right - 1, -1, -1, dtype=np.intp)
 
@@ -728,7 +853,7 @@ def zdcf(
         idx2,
         right_indices,
         min_pairs=min_pairs,
-        eps_lag=eps_lag,
+        eps_lag=eff_eps,
         exclude_duplicate_indices=exclude_duplicate_indices,
     )
     left_bins = _collect_bins_outward(
@@ -737,7 +862,7 @@ def zdcf(
         idx2,
         left_indices,
         min_pairs=min_pairs,
-        eps_lag=eps_lag,
+        eps_lag=eff_eps,
         exclude_duplicate_indices=exclude_duplicate_indices,
     )
     all_bins = list(reversed(left_bins)) + right_bins
@@ -764,19 +889,7 @@ def zdcf(
         edges[b_idx, 1] = float(np.max(bt))
         n_pairs_arr[b_idx] = n_k
         n_rej_arr[b_idx] = rej
-
-        a = y1_a[bi]
-        b = y2_a[bj]
-        da = a - np.mean(a)
-        db = b - np.mean(b)
-        sa = float(np.sqrt(np.dot(da, da) / (n_k - 1)))
-        sb = float(np.sqrt(np.dot(db, db) / (n_k - 1)))
-        if sa <= 0.0 or sb <= 0.0:
-            r_vals[b_idx] = np.nan
-        else:
-            r_k = float(np.dot(da, db) / ((n_k - 1) * sa * sb))
-            # Clamp only tiny IEEE-754 rounding past +/-1
-            r_vals[b_idx] = float(np.clip(r_k, -1.0, 1.0))
+        r_vals[b_idx] = _pearson_safe(y1_a[bi], y2_a[bj])
 
     _, _, dr_m, dr_p = zdcf_fisher_moments(r_vals, n_pairs_arr)
     return ZDCFResult(
@@ -796,17 +909,25 @@ def zdcf_peak_likelihood(
     result: ZDCFResult,
     *,
     lag_window: tuple[float, float] | None = None,
-    grid_size: int = 401,
+    grid_size: int = 801,
+    u_limit: float = 6.0,
 ) -> PeakLagResult:
-    """Evaluate Alexander (2013) Eq. (13) peak likelihood and 1-sigma lag bounds.
+    """Evaluate exact Alexander (2013) Eq. (13) peak likelihood and fiducial bounds.
 
-    Computes ``L_i = int g_i(u) prod_{j != i} Phi((u - mu_j)/sigma_j) du`` in
-    Fisher-z space across valid finite bins inside ``lag_window``, normalizes
-    over the lag axis, and integrates ``0.3413447`` probability mass on each
-    side of the maximum-likelihood lag (bounded below by half the ML bin width).
+    Fixes each bin's observed ``z_i = atanh(r_i)`` and integrates over the
+    latent population Fisher-z coordinate ``u``:
+
+    ``g_i(u) = N(z_i | z_bar(tanh u, n_i), s_z(tanh u, n_i)^2)``
+    ``L_i = int g_i(u) prod_{j != i} [int_{-inf}^u g_j(v) dv] du``
+
+    Integrates ``0.3413447`` probability mass on each side of the ML lag on
+    the piecewise-uniform lag density (bounded below by the ML bin half-width),
+    and reports ``enclosed_probability``, ``edge_truncated``, and ``multimodal``.
     """
-    if grid_size < 51 or grid_size % 2 == 0:
-        raise ValueError("grid_size must be an odd integer >= 51.")
+    if grid_size < 101 or grid_size % 2 == 0:
+        raise ValueError("grid_size must be an odd integer >= 101.")
+    if not np.isfinite(u_limit) or u_limit <= 1.0:
+        raise ValueError("u_limit must be finite and > 1.")
 
     valid = np.isfinite(result.r) & np.isfinite(result.lags)
     if lag_window is not None:
@@ -820,32 +941,54 @@ def zdcf_peak_likelihood(
         raise ValueError("Need at least 2 valid ZDCF bins inside lag_window for peak likelihood.")
 
     lags = result.lags[idx]
-    r_sub = result.r[idx]
+    r_sub = np.clip(result.r[idx], -1.0 + 1.0e-12, 1.0 - 1.0e-12)
+    z_obs = np.arctanh(r_sub)
     n_sub = result.n_pairs[idx]
     edges_sub = result.bin_edges[idx]
 
-    mu, sig, _, _ = zdcf_fisher_moments(r_sub, n_sub)
-    # Standard normal integration variable t in [-8, 8] -> u = mu_i + sig_i * t
-    t_grid = np.linspace(-8.0, 8.0, grid_size)
-    dt = t_grid[1] - t_grid[0]
-    log_phi_t = -0.5 * t_grid**2 - 0.5 * np.log(2.0 * np.pi)
+    # Expand u_limit if any observed |z_obs| approaches it
+    u_max = max(float(u_limit), float(np.max(np.abs(z_obs))) + 3.0)
+    u_grid = np.linspace(-u_max, u_max, grid_size)
+    du = float(u_grid[1] - u_grid[0])
+    rho_u = np.tanh(u_grid)  # (G,)
 
+    # Evaluate z_bar(tanh u, n_i) and s_z(tanh u, n_i) on (n_b, G)
     n_b = len(idx)
+    z_bar_mat, s_z_mat, _, _ = zdcf_fisher_moments(rho_u[None, :], n_sub[:, None])
+    log_g = (
+        -0.5 * ((z_obs[:, None] - z_bar_mat) / s_z_mat) ** 2
+        - np.log(s_z_mat)
+        - 0.5 * np.log(2.0 * np.pi)
+    )
+    # Stabilize per-bin density normalization over the u-grid
+    row_max = np.max(log_g, axis=1, keepdims=True)
+    g_unnorm = np.exp(log_g - row_max)
+    g_area = np.trapezoid(g_unnorm, dx=du, axis=1)[:, None]
+    if np.any(g_area <= 0.0) or not np.all(np.isfinite(g_area)):
+        raise ValueError("Degenerate bin likelihood density in zdcf_peak_likelihood.")
+    g_norm = g_unnorm / g_area
+
+    # Cumulative distribution G_j(u) = int_{-u_max}^u g_j(v) dv via trapezoid rule
+    trap_step = 0.5 * (g_norm[:, :-1] + g_norm[:, 1:]) * du
+    cdf_g = np.concatenate((np.zeros((n_b, 1), dtype=float), np.cumsum(trap_step, axis=1)), axis=1)
+    cdf_g = np.clip(cdf_g, 0.0, 1.0)
+    # Floor tiny positive value inside log to avoid -inf where CDF is strictly 0
+    with np.errstate(divide="ignore"):
+        log_cdf = np.where(cdf_g > 0.0, np.log(cdf_g), -1.0e300)
+
     like = np.empty(n_b, dtype=float)
     for i in range(n_b):
-        u_grid = mu[i] + sig[i] * t_grid  # (G,)
-        # Evaluate log CDF for all j != i in vectorized form
-        z_mat = (u_grid[None, :] - mu[:, None]) / sig[:, None]  # (n_b, G)
-        log_cdfs = log_ndtr(z_mat)
-        log_cdfs[i, :] = 0.0
-        log_integrand = log_phi_t + np.sum(log_cdfs, axis=0)
-        # Trapezoidal integration in log-sum-exp form for numerical stability
-        m_max = float(np.max(log_integrand))
-        vals = np.exp(log_integrand - m_max)
-        integral = float(np.trapezoid(vals, dx=dt)) * np.exp(m_max)
-        like[i] = integral
+        # Product over j != i of G_j(u) in log space
+        sum_log_other = np.sum(log_cdf, axis=0) - log_cdf[i, :]
+        # Zero out grid points where any other bin's CDF is strictly 0
+        valid_u = sum_log_other > -1.0e200
+        if not np.any(valid_u):
+            like[i] = 0.0
+            continue
+        integrand = np.zeros(grid_size, dtype=float)
+        integrand[valid_u] = g_norm[i, valid_u] * np.exp(sum_log_other[valid_u])
+        like[i] = float(np.trapezoid(integrand, dx=du))
 
-    # Normalize discrete peak probabilities to sum to 1
     l_sum = float(np.sum(like))
     if l_sum <= 0.0 or not np.isfinite(l_sum):
         raise ValueError("Peak likelihood integration collapsed to zero.")
@@ -854,7 +997,17 @@ def zdcf_peak_likelihood(
     ml_idx = int(np.argmax(like_prob))
     peak_lag = float(lags[ml_idx])
 
-    # Build piecewise-uniform density over cell boundaries around each bin center
+    # Detect multimodality (any secondary local maximum > 20% of global maximum)
+    local_max_indices = [
+        k
+        for k in range(n_b)
+        if (k == 0 or like_prob[k] >= like_prob[k - 1])
+        and (k == n_b - 1 or like_prob[k] >= like_prob[k + 1])
+        and like_prob[k] > 0.20 * like_prob[ml_idx]
+    ]
+    multimodal = len(local_max_indices) > 1
+
+    # Piecewise-uniform lag cell boundaries around each bin center
     cell_edges = np.empty(n_b + 1, dtype=float)
     cell_edges[1:-1] = 0.5 * (lags[:-1] + lags[1:])
     left_half = max(
@@ -870,22 +1023,29 @@ def zdcf_peak_likelihood(
 
     cdf_edges = np.concatenate(([0.0], np.cumsum(like_prob)))
     cdf_edges[-1] = 1.0
-    # Cumulative probability at the peak_lag point (midpoint fraction inside ML cell)
     w_ml = cell_edges[ml_idx + 1] - cell_edges[ml_idx]
-    frac_ml = np.clip((peak_lag - cell_edges[ml_idx]) / w_ml, 0.0, 1.0)
+    frac_ml = float(np.clip((peak_lag - cell_edges[ml_idx]) / w_ml, 0.0, 1.0))
     cdf_peak = float(cdf_edges[ml_idx] + frac_ml * like_prob[ml_idx])
 
     target_one_side = 0.3413447461
-    c_lo = max(0.0, cdf_peak - target_one_side)
-    c_hi = min(1.0, cdf_peak + target_one_side)
+    c_lo_raw = cdf_peak - target_one_side
+    c_hi_raw = cdf_peak + target_one_side
+    edge_truncated = bool(c_lo_raw < 0.0 or c_hi_raw > 1.0)
+    c_lo = max(0.0, c_lo_raw)
+    c_hi = min(1.0, c_hi_raw)
     lag_lo = float(np.interp(c_lo, cdf_edges, cell_edges))
     lag_hi = float(np.interp(c_hi, cdf_edges, cell_edges))
 
-    # Respect minimum resolution of the ML bin width (Alexander 2013 Sec. 4.2)
+    # Minimum resolution floor of the ML bin width (Alexander 2013 Sec. 4.2)
     min_half_minus = max(0.0, peak_lag - float(edges_sub[ml_idx, 0]))
     min_half_plus = max(0.0, float(edges_sub[ml_idx, 1]) - peak_lag)
     err_minus = max(peak_lag - lag_lo, min_half_minus)
     err_plus = max(lag_hi - peak_lag, min_half_plus)
+
+    # Actual enclosed probability of [peak_lag - err_minus, peak_lag + err_plus]
+    cdf_at_lo = float(np.interp(peak_lag - err_minus, cell_edges, cdf_edges))
+    cdf_at_hi = float(np.interp(peak_lag + err_plus, cell_edges, cdf_edges))
+    enclosed_prob = float(np.clip(cdf_at_hi - cdf_at_lo, 0.0, 1.0))
 
     return PeakLagResult(
         peak_lag=peak_lag,
@@ -894,6 +1054,9 @@ def zdcf_peak_likelihood(
         ml_index=ml_idx,
         lags=lags,
         likelihood=like_prob,
+        enclosed_probability=enclosed_prob,
+        edge_truncated=edge_truncated,
+        multimodal=multimodal,
     )
 
 
@@ -910,6 +1073,8 @@ def iccf_centroid(
 
     Positive lag means ``y2`` lags behind ``y1`` (evaluating ``y2(t1 + lag)``
     and ``y1(t2 - lag)`` on their respective overlap domains and averaging).
+    When no strictly positive correlation exists, ``has_positive_peak=False``
+    and ``centroid_lag=nan``.
     """
     t1_a, _ = _as_finite_float_array(t1, "t1")
     y1_a, _ = _as_finite_float_array(y1, "y1")
@@ -922,6 +1087,8 @@ def iccf_centroid(
         raise ValueError("Time and flux arrays must have matching lengths.")
     if len(t1_a) < 3 or len(t2_a) < 3:
         raise ValueError("Light curves must have at least 3 samples.")
+    if len(lag_a) < 2 or np.any(np.diff(lag_a) <= 0.0):
+        raise ValueError("lags must be strictly increasing with at least 2 points.")
     if not (0.0 < threshold < 1.0):
         raise ValueError("threshold must lie strictly in (0, 1).")
 
@@ -932,28 +1099,22 @@ def iccf_centroid(
     if np.any(np.diff(t1_s) <= 0.0) or np.any(np.diff(t2_s) <= 0.0):
         raise ValueError("Light curve timestamps must be strictly increasing for ICCF.")
 
-    def _pearson(a: np.ndarray, b: np.ndarray) -> float:
-        if len(a) < 3:
-            return np.nan
-        da = a - np.mean(a)
-        db = b - np.mean(b)
-        denom = float(np.sqrt(np.dot(da, da) * np.dot(db, db)))
-        if denom <= 0.0:
-            return np.nan
-        return float(np.clip(np.dot(da, db) / denom, -1.0, 1.0))
-
     r_out = np.full(len(lag_a), np.nan, dtype=float)
     for idx, tau in enumerate(lag_a):
         t1_shifted = t1_s + tau
         m1 = (t1_shifted >= t2_s[0]) & (t1_shifted <= t2_s[-1])
         r12 = (
-            _pearson(y1_s[m1], np.interp(t1_shifted[m1], t2_s, y2_s)) if np.sum(m1) >= 3 else np.nan
+            _pearson_safe(y1_s[m1], np.interp(t1_shifted[m1], t2_s, y2_s))
+            if int(np.sum(m1)) >= 3
+            else np.nan
         )
 
         t2_shifted = t2_s - tau
         m2 = (t2_shifted >= t1_s[0]) & (t2_shifted <= t1_s[-1])
         r21 = (
-            _pearson(np.interp(t2_shifted[m2], t1_s, y1_s), y2_s[m2]) if np.sum(m2) >= 3 else np.nan
+            _pearson_safe(np.interp(t2_shifted[m2], t1_s, y1_s), y2_s[m2])
+            if int(np.sum(m2)) >= 3
+            else np.nan
         )
 
         if np.isfinite(r12) and np.isfinite(r21):
@@ -965,14 +1126,29 @@ def iccf_centroid(
 
     finite = np.isfinite(r_out)
     if not np.any(finite):
-        raise ValueError("ICCF produced no finite correlations over the requested lags.")
+        return ICCFResult(
+            lags=lag_a,
+            r=r_out,
+            peak_lag=np.nan,
+            peak_r=np.nan,
+            centroid_lag=np.nan,
+            has_positive_peak=False,
+        )
 
     peak_idx = int(np.nanargmax(r_out))
     peak_lag = float(lag_a[peak_idx])
     peak_r = float(r_out[peak_idx])
-    cut = threshold * peak_r
+    if peak_r <= 0.0:
+        return ICCFResult(
+            lags=lag_a,
+            r=r_out,
+            peak_lag=peak_lag,
+            peak_r=peak_r,
+            centroid_lag=np.nan,
+            has_positive_peak=False,
+        )
 
-    # Contiguous region around peak_idx above threshold * peak_r
+    cut = threshold * peak_r
     lo_i = peak_idx
     while lo_i > 0 and np.isfinite(r_out[lo_i - 1]) and r_out[lo_i - 1] >= cut:
         lo_i -= 1
@@ -990,4 +1166,5 @@ def iccf_centroid(
         peak_lag=peak_lag,
         peak_r=peak_r,
         centroid_lag=centroid_lag,
+        has_positive_peak=True,
     )
