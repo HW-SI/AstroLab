@@ -10,6 +10,7 @@ candidates:
     arxiv_id: "2312.06992"
     url: "https://arxiv.org/abs/2312.06992"
     tags: [cosmic-rays, particle-acceleration, particle-transport, galactic-astrophysics, supernova-remnants]
-    status: planned
+    status: completed
     survey: scouting/surveys/2024_star_clusters_knee_ankle.md
     reproduction: reproductions/2024_star_clusters_knee_ankle
+    methods: [methods/thin_disk_cr_transport.md]

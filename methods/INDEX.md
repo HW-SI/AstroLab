@@ -8,7 +8,7 @@ When starting a new study or solving a technical bottleneck, search this index f
 
 | Method | Category | Source Paper(s) | Linked `astrolab/` Components | Best Used For | Key Failure Boundary |
 |---|---|---|---|---|---|
-| *(Empty — awaiting Paper #1)* | — | — | — | — | — |
+| [Thin-Disk Diffusive-Halo CR Transport with Weak-Shock Re-Acceleration](thin_disk_cr_transport.md) | `cosmic-rays`, `particle-transport` | Bhadra et al. (2024), `arXiv:2312.06992` | `astrolab.cr_kinematics`, `astrolab.cr_transport`, `astrolab.cr_composition` | Steady axisymmetric Galactic CR spectra & $\langle\ln A\rangle(E)$ from distributed disk sources | No radiative cooling (leptons), no secondary fragmentation network, breaks down in trans-ballistic regime; off-axis $J_0[k(r-r')]$ is UV-divergent |
 
 ## Maintenance Rules
 

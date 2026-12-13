@@ -1,0 +1,80 @@
+title: "Between the Cosmic-Ray \"Knee\" and the \"Ankle\": Contribution from Star Clusters"
+arxiv_id: "2312.06992"
+journal: "ApJ 961(2), 215 (2024)"
+url: "https://arxiv.org/abs/2312.06992"
+year: 2024
+authors:
+  - "Sourav Bhadra"
+  - "Satyendra Thoudam"
+  - "Biman B. Nath"
+  - "Prateek Sharma"
+tags:
+  - "cosmic-rays"
+  - "particle-transport"
+  - "particle-acceleration"
+  - "galactic-astrophysics"
+  - "supernova-remnants"
+components:
+  - "astrolab.cr_kinematics"
+  - "astrolab.cr_transport"
+  - "astrolab.cr_composition"
+methods:
+  - "methods/thin_disk_cr_transport.md"
+status: "partial"
+evidence_level: "L4"
+scales:
+  test: {device: cpu, runtime: "0.3 s compute (~13 s cold matplotlib)", memory: "174 MiB peak RSS"}
+  default: {device: cpu, runtime: "2.1 s compute (~14 s cold matplotlib)", memory: "375 MiB peak RSS"}
+  paper: {device: cpu, runtime: "7.7 s compute (~18 s cold matplotlib)", memory: "635 MiB peak RSS"}
+summary: >-
+  Galactic star clusters as a second cosmic-ray population between the knee and the ankle:
+  OB-association source census, eight-species rigidity-cutoff injection, and steady-state
+  thin-disk/diffusive-halo transport with catastrophic losses and causal weak-shock
+  re-acceleration, solved in Hankel space at Earth's off-axis position.
+setup: >-
+  Bronfman Gaussian surface density nu(r) = 14 exp[-(r - 4.675)^2/9] kpc^-2 on a 20 kpc disk;
+  per-cluster injection Q_i(p) = Q0_i (A p)^-q_i exp[-A p/(Z p_max)] with p_max c = 5e7 GeV
+  and Table 1 indices/abundances; f = 0.05 of the quoted <L_w> = 4.5e37 erg/s per cluster
+  (exact L^-2 moment 4.6517e37 erg/s reported separately). Transport: D = 9e28 beta
+  (rho/3 GV)^0.33 cm^2/s, H = 5 kpc, column 7.964e20 cm^-2, zeta = eta V nu_SN = 1.0444e7 cm/s,
+  s = 4.5, p0 = 0.44458 GeV/c (100 MeV/n). sigma(p): Kelner et al. (2006) Eq. 79 for protons,
+  Letaw et al. (1983) with the standard 0.8 He correction (Thoudam & Hoerandel 2013) for A > 1
+  (reconstruction choice). N(r_obs, p) = int k dk S(k) B_k(p)/L_k(p) with the exact azimuthal
+  kernel J0(kr)J0(kr') on an unbounded radial halo with source truncated at R = 20 kpc (imposing
+  an absorbing wall N(R)=0 via discrete Fourier-Bessel modes lowers 50 PeV intensity by 0.07%).
+  B_k(p) uses an O(N_k N_p) locally rescaled causal recurrence. I = v N_E/(4 pi) at kinetic
+  energy per nucleus E (Fig. 4 caption writes c N_E/(4 pi); difference negligible at PeV).
+description: >-
+  Targets Fig. 2 (bottom) and Fig. 3, plus a diagnostic figure: (a) the printed Eq. (4) kernel
+  J0[k(r - r')] gives k S(k) -> 2 r nu(r) = 46.83570 kpc^-1 at Earth, so the printed solution
+  diverges logarithmically with k_max (printed/exact proton density ratios grow 13.8-19.3x over
+  k_max = 12-96 kpc^-1); (b) a reconstructed Thoudam et al. (2016) SNR component + clusters and
+  Galactic <ln A>(E); (c) species-weighting sensitivity across Mode B (phenomenological number
+  weighting int Q_i dp ~ f_i), Mode A (energy weighting ~ f_i), and Mode M (mass-to-number
+  f_i/A_i from Eqs. 13-16). Because Bhadra et al. omit the Q0_i mapping, heavy-ion sigma(p),
+  spatial k cutoff, and extragalactic tables, these remain unresolved reproduction conditions.
+  At f = 0.05 under the convergent azimuthal kernel, Mode B peaks at 69.34 GeV^2 cm^-2 s^-1 sr^-1
+  near 3.94e7 GeV (53.46, 68.68, 57.31, 5.07, 1.33 at 1e7, 5e7, 1e8, 1e9, 2e9 GeV), ~5.2x below
+  the published Fig. 3 peak (~360); Mode M gives 38.23 at 5e7 GeV; even assigning 100% of
+  f <L_w> to protons yields an upper bound of 26.42 at 50 PeV (vs ~115 in Fig. 3).
+  Not reproduced: extragalactic UFA/MPCS components, observational overlays, Figs. 4-6.
+paper_scale: >-
+  The paper reports no grids, k cutoff, runtime or memory. The plan's paper scale (n_r=4096,
+  n_k=2048, n_p=1536, k_max=96 kpc^-1, low-k quadratic clustering) runs in ~7.7 s compute on
+  CPU (635 MiB peak RSS in standalone process; kernel_diagnostics accounts for most memory via
+  8x radial Bessel blocks) and agrees with default scale (2.1 s, 375 MiB RSS) to <= 2.5e-4
+  in total intensity and <= 1.1e-4 in <ln A> across 1e7-1e9 GeV.
+references:
+  - path: reference/fig3_raster_points.csv
+    source: "Approximate total-curve raster readings (+/-10% reading uncertainty) from Figure 3 (final_all_particle_stellar_wind_50pev.png) of arXiv:2312.06992v1"
+outputs:
+  - target: "Figure 2 (bottom)"
+    path: outputs/fig2_cluster_distribution.png
+  - target: "Figure 3"
+    path: outputs/fig3_cluster_spectrum.png
+  - target: "Diagnostics (Eq. 4 kernel UV limit, SNR + cluster synthesis, species weighting)"
+    path: outputs/fig_diagnostics.png
+  - target: "Numerical arrays"
+    path: outputs/results.npz
+  - target: "Summary and raster benchmark comparison"
+    path: outputs/summary.json

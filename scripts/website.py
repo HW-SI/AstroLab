@@ -368,11 +368,13 @@ def _render_scouting_index(candidates: list[dict], surveys: list[pathlib.Path]) 
             ref = c.get("arxiv_id") or c.get("doi") or "-"
             status = c.get("status", "proposed")
             slug = c.get("slug", "")
-            survey_link = (
-                f"[Survey]({slug}.md)"
-                if slug and (SCOUTING_DIR / "surveys" / f"{slug}.md").exists()
-                else "-"
-            )
+            survey_rel = c.get("survey", "")
+            if survey_rel and (ROOT / survey_rel).exists():
+                survey_link = f"[Survey]({pathlib.Path(survey_rel).name})"
+            elif slug and (SCOUTING_DIR / "surveys" / f"{slug}.md").exists():
+                survey_link = f"[Survey]({slug}.md)"
+            else:
+                survey_link = "-"
             lines.append(f"| {title} | {year} | `{ref}` | `{status}` | {survey_link} |")
         lines.append("")
     else:
