@@ -1,8 +1,8 @@
 """General-relativistic oblate Schwarzschild pulse profiles and thin-disc occultation.
 
-Implements relativistic ray bending, time delays, oblate stellar geometry
-(AlGendy & Morsink 2014), Doppler/aberration/redshift surface transfer
-(Poutanen & Beloborodov 2006; Bogdanov et al. 2019), and thin equatorial
+Implements relativistic ray bending (outward and oblate inward turning-point branches),
+time delays, oblate stellar geometry (AlGendy & Morsink 2014), Doppler/aberration/redshift
+surface transfer (Poutanen & Beloborodov 2006; Bogdanov et al. 2019), and thin equatorial
 accretion-disc geometric occultation (Beloborodov 2002; Ibragimov & Poutanen 2009;
 Mao et al. 2026) cleanly from published equations under Apache-2.0.
 
@@ -27,9 +27,9 @@ GM_SUN_KM3_S2: float = float(const.GM_sun.to("km3/s2").value)
 
 # Fixed 48-point Gauss-Legendre rule on [0, 1] for singularity-free geodesic integrals.
 _GL_X, _GL_W = roots_legendre(48)
-_GL_S: FloatArray = 0.5 * (_GL_X + 1.0)
-_GL_WS: FloatArray = 0.5 * _GL_W
-_GL_S2: FloatArray = _GL_S * _GL_S
+_GL_U01: FloatArray = 0.5 * (_GL_X + 1.0)
+_GL_W01: FloatArray = 0.5 * _GL_W
+_GL_S2: FloatArray = _GL_U01 * _GL_U01
 _GL_T: FloatArray = 1.0 - _GL_S2
 
 
@@ -101,7 +101,6 @@ def oblate_surface(
     if np.any(beta >= 1.0):
         raise ValueError("surface velocity exceeds c (beta >= 1)")
     gamma = 1.0 / np.sqrt(1.0 - beta * beta)
-    # Static proper area density per (dtheta dphi): R^2 sin(theta) sqrt(1 + q^2).
     area_factor_km2 = (r_km * r_km) * sin_t * sqrt_1pq2
 
     return {
@@ -122,36 +121,71 @@ def oblate_surface(
 def _outward_geodesic_integrals(
     u: float, sin_a: FloatArray, cos_a: FloatArray, r_emit_km: float, r_ref_km: float
 ) -> tuple[FloatArray, FloatArray]:
-    """Singularity-free 48-pt Gauss-Legendre evaluation of outward bending Psi and delay dt.
+    """Uniformly machine-precision outward bending Psi and delay dt for all alpha in [0, pi/2].
 
-    Substitutes `t = R / r = 1 - s^2`, cancelling the `1/sqrt(1 - t)` limb singularity
-    analytically all the way to `alpha = pi / 2` and the `1/t^2` infinity factor in `dt`.
+    Uses `t = R / r = 1 - s^2` away from the limb and the exact boundary-layer sinh substitution
+    `s = c_0 sinh(eta)` (`c_0 = cos_a / (sin_a sqrt(P(1)))`) when `0 < cos_a < 0.15`, resolving
+    the near-tangential `cos_a -> 0+` layer to `< 1e-13` accuracy without any adaptive loops.
     """
-    sin2 = sin_a * sin_a
-    cos2 = cos_a * cos_a
-    # Polynomial P(t) = 1 + t - u t^2 / (1 - u) on t = 1 - s^2.
     one_m_u = 1.0 - u
-    p_t = 1.0 + _GL_T - (u / one_m_u) * (_GL_T * _GL_T)  # (N_gl,)
+    sin_a = np.asarray(sin_a, dtype=np.float64)
+    cos_a = np.asarray(cos_a, dtype=np.float64)
+    psi = np.empty_like(sin_a)
+    dt_bend = np.empty_like(sin_a)
 
-    # Broadcast shapes: (N_alpha, N_gl).
-    q_val = cos2[:, None] + (sin2[:, None] * _GL_S2[None, :]) * p_t[None, :]
-    sqrt_q = np.sqrt(q_val)
+    # Branch 1: away from limb (cos_a >= 0.15) or exact limb (cos_a <= 1e-12) — direct s in [0, 1].
+    cos_a = np.where(np.abs(cos_a) <= 1e-12, 0.0, cos_a)
+    near_limb = (cos_a > 0.0) & (cos_a < 0.15) & (sin_a > 0.0)
+    reg = ~near_limb
+    if np.any(reg):
+        sa = sin_a[reg]
+        ca = cos_a[reg]
+        sin2 = sa * sa
+        cos2 = ca * ca
+        p_t = 1.0 + _GL_T - (u / one_m_u) * (_GL_T * _GL_T)
+        q_val = cos2[:, None] + (sin2[:, None] * _GL_S2[None, :]) * p_t[None, :]
+        sqrt_q = np.sqrt(q_val)
+        denom_psi = np.where(
+            (cos2[:, None] == 0.0) & (sin2[:, None] > 0.0),
+            sa[:, None] * np.sqrt(p_t[None, :]),
+            sqrt_q / np.maximum(_GL_U01[None, :], 1e-300),
+        )
+        psi[reg] = (2.0 * sa / np.sqrt(one_m_u)) * np.sum(_GL_W01[None, :] / denom_psi, axis=1)
+        dt_bend[reg] = (
+            (r_emit_km / C_KM_S)
+            * (sin2 / one_m_u)
+            * np.sum(
+                (2.0 * _GL_U01[None, :] * _GL_W01[None, :]) / (sqrt_q * (1.0 + sqrt_q)), axis=1
+            )
+        )
 
-    # Psi(R; b) = (sin_a / sqrt(1 - u)) * int_0^1 [2 s / sqrt(Q)] ds.
-    # For alpha == pi/2 (cos_a == 0), s cancels identically with sqrt(s^2) in sqrt_q!
-    denom_psi = np.where(
-        (cos2[:, None] == 0.0) & (sin2[:, None] > 0.0),
-        sin_a[:, None] * np.sqrt(p_t[None, :]),
-        sqrt_q / np.maximum(_GL_S[None, :], 1e-300),
-    )
-    psi = (2.0 * sin_a / np.sqrt(one_m_u)) * np.sum(_GL_WS[None, :] / denom_psi, axis=1)
+    # Branch 2: near-limb boundary layer (0 < cos_a < 0.15) via s = c0 * sinh(eta).
+    if np.any(near_limb):
+        sa = sin_a[near_limb]
+        ca = cos_a[near_limb]
+        sin2 = sa * sa
+        cos2 = ca * ca
+        p1 = 2.0 - u / one_m_u  # P(t=1) = (2 - 3 u) / (1 - u) > 0 for R > 1.5 r_s
+        c0 = ca / (sa * np.sqrt(p1))
+        eta_max = np.arcsinh(1.0 / c0)
+        eta = eta_max[:, None] * _GL_U01[None, :]
+        w_eta = eta_max[:, None] * _GL_W01[None, :]
+        s_v = c0[:, None] * np.sinh(eta)
+        ds_deta = c0[:, None] * np.cosh(eta)
+        s2 = s_v * s_v
+        t_v = 1.0 - s2
+        p_t = 1.0 + t_v - (u / one_m_u) * (t_v * t_v)
+        q_val = cos2[:, None] + (sin2[:, None] * s2) * p_t
+        sqrt_q = np.sqrt(q_val)
+        psi[near_limb] = (2.0 * sa / np.sqrt(one_m_u)) * np.sum(
+            (s_v * ds_deta / sqrt_q) * w_eta, axis=1
+        )
+        dt_bend[near_limb] = (
+            (r_emit_km / C_KM_S)
+            * (sin2 / one_m_u)
+            * np.sum((2.0 * s_v * ds_deta / (sqrt_q * (1.0 + sqrt_q))) * w_eta, axis=1)
+        )
 
-    # Outward time delay relative to a radial photon from R, plus radial offset from r_ref_km.
-    dt_bend = (
-        (r_emit_km / C_KM_S)
-        * (sin2 / one_m_u)
-        * np.sum((2.0 * _GL_S[None, :] * _GL_WS[None, :]) / (sqrt_q * (1.0 + sqrt_q)), axis=1)
-    )
     r_s = u * r_emit_km
     if r_s > 0.0:
         dt_radial = (
@@ -162,14 +196,60 @@ def _outward_geodesic_integrals(
     return psi, dt_bend + dt_radial
 
 
+def _turning_point_radius(r_s_km: float, b_km: float, r_emit_km: float) -> float | None:
+    """Solve `1 - b^2 (1 - r_s / r_t) / r_t^2 = 0` for outer turning point `r_t in (1.5 r_s, R]`."""
+    b_crit = 1.5 * np.sqrt(3.0) * r_s_km
+    if b_km <= b_crit:
+        return None
+    r_lo = 1.5 * r_s_km * (1.0 + 1e-12)
+    f_lo = 1.0 - (b_km * b_km) * (1.0 - r_s_km / r_lo) / (r_lo * r_lo)
+    f_hi = 1.0 - (b_km * b_km) * (1.0 - r_s_km / r_emit_km) / (r_emit_km * r_emit_km)
+    if f_lo >= 0.0 or f_hi < 0.0:
+        return None
+    if f_hi == 0.0:
+        return r_emit_km
+    return float(
+        brentq(
+            lambda r: 1.0 - (b_km * b_km) * (1.0 - r_s_km / r) / (r * r),
+            r_lo,
+            r_emit_km,
+            xtol=1e-14,
+            rtol=1e-14,
+        )
+    )
+
+
+def _inward_geodesic_point(
+    r_s_km: float, r_emit_km: float, r_ref_km: float, alpha_rad: float
+) -> tuple[bool, float, float, float]:
+    """Compute escaping inward ray `(ok, psi_in, dt_in, r_turn)` for `alpha_rad > pi/2`."""
+    u = r_s_km / r_emit_km
+    sin_a = float(np.sin(alpha_rad))
+    cos_a_abs = abs(float(np.cos(alpha_rad)))
+    b_km = r_emit_km * sin_a / np.sqrt(1.0 - u)
+    r_t = _turning_point_radius(r_s_km, b_km, r_emit_km)
+    if r_t is None:
+        return False, np.nan, np.nan, np.nan
+    u_t = r_s_km / r_t
+    psi_t, dt_t = _outward_geodesic_integrals(u_t, np.array([1.0]), np.array([0.0]), r_t, r_ref_km)
+    psi_r, dt_r = _outward_geodesic_integrals(
+        u, np.array([sin_a]), np.array([cos_a_abs]), r_emit_km, r_ref_km
+    )
+    return True, float(2.0 * psi_t[0] - psi_r[0]), float(2.0 * dt_t[0] - dt_r[0]), r_t
+
+
 def outward_deflection_from_b(r_s_km: float, r_km: ArrayLike, b_km: ArrayLike) -> FloatArray:
     """Exact Schwarzschild outward deflection `Psi(r; b)` for `0 <= b <= r / sqrt(1 - r_s/r)`."""
     r_s = float(r_s_km)
     if not np.isfinite(r_s) or r_s < 0.0:
         raise ValueError("r_s_km must be finite and non-negative")
-    r_arr = np.asarray(r_km, dtype=np.float64)
-    b_arr = np.asarray(b_km, dtype=np.float64)
-    r_arr, b_arr = np.broadcast_arrays(r_arr, b_arr)
+    r_arr, b_arr = np.broadcast_arrays(
+        np.asarray(r_km, dtype=np.float64), np.asarray(b_km, dtype=np.float64)
+    )
+    if not np.all(np.isfinite(r_arr)) or not np.all(np.isfinite(b_arr)):
+        raise ValueError("r_km and b_km must be finite")
+    if np.any(r_arr <= r_s):
+        raise ValueError("r_km must strictly exceed Schwarzschild radius r_s_km")
     shape = r_arr.shape
     r_flat = r_arr.ravel()
     b_flat = b_arr.ravel()
@@ -182,18 +262,36 @@ def outward_deflection_from_b(r_s_km: float, r_km: ArrayLike, b_km: ArrayLike) -
     sin_a = np.clip(sin_a, 0.0, 1.0)
     cos_a = np.sqrt(np.maximum(1.0 - sin_a * sin_a, 0.0))
 
-    sin2 = sin_a * sin_a
-    cos2 = cos_a * cos_a
-    p_t = 1.0 + _GL_T[None, :] - (u[:, None] / one_m_u[:, None]) * (_GL_T[None, :] ** 2)
-    q_val = cos2[:, None] + (sin2[:, None] * _GL_S2[None, :]) * p_t
-    sqrt_q = np.sqrt(q_val)
-    denom = np.where(
-        (cos2[:, None] == 0.0) & (sin2[:, None] > 0.0),
-        sin_a[:, None] * np.sqrt(p_t),
-        sqrt_q / np.maximum(_GL_S[None, :], 1e-300),
+    out = np.empty_like(sin_a)
+    # Group by unique radius when scalar/repeated; otherwise evaluate cleanly per element.
+    if r_flat.size > 1 and np.all(r_flat == r_flat[0]):
+        out[:], _ = _outward_geodesic_integrals(
+            float(u[0]), sin_a, cos_a, float(r_flat[0]), float(r_flat[0])
+        )
+    else:
+        for i in range(r_flat.size):
+            p_i, _ = _outward_geodesic_integrals(
+                float(u[i]), sin_a[i : i + 1], cos_a[i : i + 1], float(r_flat[i]), float(r_flat[i])
+            )
+            out[i] = p_i[0]
+    return out.reshape(shape)
+
+
+def limb_jacobian_exact(r_s_km: float, r_emit_km: float) -> tuple[float, float]:
+    """Exact tangential limb deflection `Psi_max` and Jacobian `J_limb` at `alpha = pi/2`.
+
+    Uses the analytic identity `J_limb = (2 - 3 u) / (2 sqrt(1 - u) sin(Psi_max))`.
+    """
+    r_s = float(r_s_km)
+    r_em = _pos_scalar(r_emit_km, "r_emit_km")
+    u = r_s / r_em
+    psi_max = float(
+        _outward_geodesic_integrals(u, np.array([1.0]), np.array([0.0]), r_em, r_em)[0][0]
     )
-    psi = (2.0 * sin_a / np.sqrt(one_m_u)) * np.sum(_GL_WS[None, :] / denom, axis=1)
-    return psi.reshape(shape)
+    if r_s == 0.0:
+        return 0.5 * np.pi, 1.0
+    j_limb = (2.0 - 3.0 * u) / (2.0 * np.sqrt(1.0 - u) * np.sin(psi_max))
+    return psi_max, float(j_limb)
 
 
 def schwarzschild_ray_exact(
@@ -201,8 +299,14 @@ def schwarzschild_ray_exact(
     r_emit_km: float,
     psi_e_rad: float,
     r_ref_km: float | None = None,
+    allow_inward: bool = False,
+    r_min_surface_km: float | None = None,
 ) -> dict[str, float | bool]:
-    """Invert exact Schwarzschild outward geodesic `Psi(R; b) = psi_e` via Brent root finding."""
+    """Invert exact Schwarzschild geodesic `Psi(R; b) = psi_e` via Brent root finding.
+
+    Covers the outward branch (`0 <= alpha <= pi/2`), plus the escaping inward turning-point
+    branch (`alpha > pi/2`) when `allow_inward=True` and `psi_e > Psi_max(R)`.
+    """
     r_s = float(r_s_km)
     if not np.isfinite(r_s) or r_s < 0.0:
         raise ValueError("r_s_km must be finite and non-negative")
@@ -211,11 +315,15 @@ def schwarzschild_ray_exact(
         raise ValueError("r_emit_km must exceed the photon sphere 1.5 * r_s")
     r_ref = r_em if r_ref_km is None else _pos_scalar(r_ref_km, "r_ref_km")
     psi_target = float(psi_e_rad)
-    if not np.isfinite(psi_target) or psi_target < 0.0:
-        raise ValueError("psi_e_rad must be finite and non-negative")
+    if not np.isfinite(psi_target) or psi_target < 0.0 or psi_target > np.pi:
+        raise ValueError("psi_e_rad must lie in [0, pi]")
 
     u = r_s / r_em
     one_m_u = 1.0 - u
+    psi_max, j_limb = limb_jacobian_exact(r_s, r_em)
+    if psi_max >= np.pi:
+        raise ValueError("stellar compactness exceeds single-image outward regime (Psi_max >= pi)")
+
     if psi_target == 0.0:
         dt0 = (
             ((r_ref - r_em) + r_s * np.log((r_ref - r_s) / (r_em - r_s))) / C_KM_S
@@ -224,35 +332,89 @@ def schwarzschild_ray_exact(
         )
         return {
             "visible": True,
+            "inward": False,
             "alpha_rad": 0.0,
             "b_km": 0.0,
             "jacobian": one_m_u,
             "delay_s": float(dt0),
-            "psi_max_rad": float(
-                _outward_geodesic_integrals(u, np.array([1.0]), np.array([0.0]), r_em, r_ref)[0][0]
-            ),
-        }
-
-    psi_max = float(
-        _outward_geodesic_integrals(u, np.array([1.0]), np.array([0.0]), r_em, r_ref)[0][0]
-    )
-    if psi_target > psi_max:
-        return {
-            "visible": False,
-            "alpha_rad": np.nan,
-            "b_km": np.nan,
-            "jacobian": 0.0,
-            "delay_s": np.nan,
             "psi_max_rad": psi_max,
         }
 
+    # Inward branch when psi_e > psi_max (e.g. oblate star normal tilted outward for alpha > pi/2).
+    if psi_target > psi_max:
+        if not allow_inward or r_s == 0.0:
+            return {
+                "visible": False,
+                "inward": False,
+                "alpha_rad": np.nan,
+                "b_km": np.nan,
+                "jacobian": 0.0,
+                "delay_s": np.nan,
+                "psi_max_rad": psi_max,
+            }
+        # Find maximum escaping inward angle where b > b_crit (and r_t >= r_min_surface_km).
+        r_floor = 1.5 * r_s * (1.0 + 1e-6)
+        if r_min_surface_km is not None:
+            r_floor = max(r_floor, float(r_min_surface_km))
+        b_floor = r_floor / np.sqrt(1.0 - r_s / r_floor)
+        sin_min = min(b_floor * np.sqrt(one_m_u) / r_em, 1.0)
+        al_hi = np.pi - float(np.arcsin(min(sin_min * (1.0 + 1e-9), 1.0)))
+        if al_hi <= 0.5 * np.pi:
+            return {
+                "visible": False,
+                "inward": False,
+                "alpha_rad": np.nan,
+                "b_km": np.nan,
+                "jacobian": 0.0,
+                "delay_s": np.nan,
+                "psi_max_rad": psi_max,
+            }
+        ok_hi, psi_hi, _, _ = _inward_geodesic_point(r_s, r_em, r_ref, al_hi)
+        if not ok_hi or psi_target > psi_hi:
+            return {
+                "visible": False,
+                "inward": False,
+                "alpha_rad": np.nan,
+                "b_km": np.nan,
+                "jacobian": 0.0,
+                "delay_s": np.nan,
+                "psi_max_rad": psi_max,
+            }
+
+        def _f_in(al: float) -> float:
+            _, p_v, _, _ = _inward_geodesic_point(r_s, r_em, r_ref, al)
+            return p_v - psi_target
+
+        alpha = float(brentq(_f_in, 0.5 * np.pi, al_hi, xtol=1e-13, rtol=1e-13))
+        _, _, dt_in, _ = _inward_geodesic_point(r_s, r_em, r_ref, alpha)
+        b_km = r_em * np.sin(alpha) / np.sqrt(one_m_u)
+        da = 1e-6
+        _, p_lo, _, _ = _inward_geodesic_point(r_s, r_em, r_ref, max(0.5 * np.pi, alpha - da))
+        _, p_hi2, _, _ = _inward_geodesic_point(r_s, r_em, r_ref, min(al_hi, alpha + da))
+        jac = abs(
+            (np.cos(max(0.5 * np.pi, alpha - da)) - np.cos(min(al_hi, alpha + da)))
+            / (np.cos(p_lo) - np.cos(p_hi2))
+        )
+        return {
+            "visible": True,
+            "inward": True,
+            "alpha_rad": alpha,
+            "b_km": float(b_km),
+            "jacobian": float(jac),
+            "delay_s": float(dt_in),
+            "psi_max_rad": psi_max,
+        }
+
+    # Outward branch (0 < psi_e <= psi_max).
     if r_s == 0.0:
         alpha = psi_target
-    elif abs(psi_target - psi_max) < 1e-14:
+    elif abs(psi_target - psi_max) < 1e-12:
         alpha = 0.5 * np.pi
     else:
 
         def _f(al: float) -> float:
+            if al >= 0.5 * np.pi:
+                return psi_max - psi_target
             p, _ = _outward_geodesic_integrals(
                 u, np.array([np.sin(al)]), np.array([np.cos(al)]), r_em, r_ref
             )
@@ -260,18 +422,18 @@ def schwarzschild_ray_exact(
 
         alpha = float(brentq(_f, 0.0, 0.5 * np.pi, xtol=1e-14, rtol=1e-14))
 
-    sin_a = np.sin(alpha)
-    cos_a = np.cos(alpha)
+    sin_a = float(np.sin(alpha))
+    cos_a = float(np.cos(alpha))
     b_km = r_em * sin_a / np.sqrt(one_m_u)
     _, dt_arr = _outward_geodesic_integrals(u, np.array([sin_a]), np.array([cos_a]), r_em, r_ref)
 
-    # Exact Jacobian J = |d cos(alpha) / d cos(psi)| via central diff in alpha away from poles.
     if r_s == 0.0:
         jac = 1.0
+    elif 0.5 * np.pi - alpha < 1e-5:
+        jac = j_limb
     else:
-        da = 1e-6
-        a_lo = max(0.0, alpha - da)
-        a_hi = min(0.5 * np.pi, alpha + da)
+        da = min(1e-6, 0.25 * (0.5 * np.pi - alpha), 0.25 * alpha)
+        a_lo, a_hi = alpha - da, alpha + da
         p_pair, _ = _outward_geodesic_integrals(
             u,
             np.array([np.sin(a_lo), np.sin(a_hi)]),
@@ -285,6 +447,7 @@ def schwarzschild_ray_exact(
 
     return {
         "visible": True,
+        "inward": False,
         "alpha_rad": alpha,
         "b_km": float(b_km),
         "jacobian": jac,
@@ -294,10 +457,20 @@ def schwarzschild_ray_exact(
 
 
 class SchwarzschildRayTable:
-    """Monotone PCHIP lookup table for Schwarzschild outward rays at fixed `(r_s, R)`."""
+    """Monotone PCHIP lookup table for Schwarzschild rays at fixed `(r_s, R)`.
+
+    Supports both the outward branch (`0 <= alpha <= pi/2`) and, when `max_inward_rad > 0`,
+    the escaping oblate inward branch (`pi/2 < alpha <= pi/2 + max_inward_rad`).
+    """
 
     def __init__(
-        self, r_s_km: float, r_emit_km: float, r_ref_km: float | None = None, n_alpha: int = 256
+        self,
+        r_s_km: float,
+        r_emit_km: float,
+        r_ref_km: float | None = None,
+        n_alpha: int = 256,
+        max_inward_rad: float = 0.0,
+        r_min_surface_km: float | None = None,
     ) -> None:
         self.r_s_km = float(r_s_km)
         self.r_emit_km = _pos_scalar(r_emit_km, "r_emit_km")
@@ -308,35 +481,84 @@ class SchwarzschildRayTable:
         self.a_r = 1.0 - self.u
         self.sqrt_a = float(np.sqrt(self.a_r))
 
-        # Cosine-clustered alpha grid gives extra resolution near the limb (alpha -> pi/2)
-        # where d(psi)/d(cos alpha) steepens.
-        xi = np.linspace(0.0, 1.0, int(n_alpha))
-        cos_a = 1.0 - xi * xi
-        cos_a[-1] = 0.0
-        sin_a = np.sqrt(np.maximum(1.0 - cos_a * cos_a, 0.0))
-        alpha = np.arccos(np.clip(cos_a, 0.0, 1.0))
+        psi_limb, j_limb = limb_jacobian_exact(self.r_s_km, self.r_emit_km)
+        if psi_limb >= np.pi - 1e-6:
+            raise ValueError(
+                "stellar compactness exceeds single-image direct ray regime (Psi_max >= pi)"
+            )
+        self.psi_limb = psi_limb
+        self.j_limb = j_limb
 
-        psi, delay = _outward_geodesic_integrals(
-            self.u, sin_a, cos_a, self.r_emit_km, self.r_ref_km
+        # Smooth grid in alpha from 0 to pi/2 clustered near the limb.
+        xi = np.linspace(0.0, 1.0, int(n_alpha))
+        cos_a_out = 1.0 - xi * xi
+        cos_a_out[-1] = 0.0
+        sin_a_out = np.sqrt(np.maximum(1.0 - cos_a_out * cos_a_out, 0.0))
+        alpha_out = np.arccos(np.clip(cos_a_out, 0.0, 1.0))
+        psi_out, dt_out = _outward_geodesic_integrals(
+            self.u, sin_a_out, cos_a_out, self.r_emit_km, self.r_ref_km
         )
-        self.psi_max = float(psi[-1])
+
+        # Optional escaping inward branch (alpha > pi/2) for oblate surface elements with mu > 0.
+        alpha_list = [alpha_out]
+        cos_a_list = [cos_a_out]
+        psi_list = [psi_out]
+        dt_list = [dt_out]
+        if max_inward_rad > 0.0 and self.r_s_km > 0.0:
+            r_floor = 1.5 * self.r_s_km * (1.0 + 1e-6)
+            if r_min_surface_km is not None:
+                r_floor = max(r_floor, float(r_min_surface_km))
+            in_angles = 0.5 * np.pi + np.geomspace(1e-4, float(max_inward_rad), 32)
+            a_in, c_in, p_in, d_in = [], [], [], []
+            prev_p = float(psi_out[-1])
+            for al in in_angles:
+                ok, pv, dv, rt = _inward_geodesic_point(
+                    self.r_s_km, self.r_emit_km, self.r_ref_km, float(al)
+                )
+                if not ok or rt < r_floor or pv <= prev_p + 1e-12 or pv >= np.pi - 1e-4:
+                    break
+                a_in.append(float(al))
+                c_in.append(float(np.cos(al)))
+                p_in.append(pv)
+                d_in.append(dv)
+                prev_p = pv
+            if a_in:
+                alpha_list.append(np.array(a_in))
+                cos_a_list.append(np.array(c_in))
+                psi_list.append(np.array(p_in))
+                dt_list.append(np.array(d_in))
+
+        alpha_all = np.concatenate(alpha_list)
+        cos_a_all = np.concatenate(cos_a_list)
+        psi_all = np.concatenate(psi_list)
+        dt_all = np.concatenate(dt_list)
+        sin_a_all = np.sin(alpha_all)
+
+        self.psi_max = float(psi_all[-1])
+        # Interpolate smooth ratio sin(alpha) / psi (exact limit sqrt(1-u) as psi -> 0!)
+        # so small-angle impact parameter b ~ R * psi has zero sqrt(1-cos^2) cancellation error.
+        sin_over_psi = np.empty_like(psi_all)
+        sin_over_psi[0] = self.sqrt_a
+        sin_over_psi[1:] = sin_a_all[1:] / psi_all[1:]
+
         self._cos_a_of_cos_psi = PchipInterpolator(
-            np.cos(psi)[::-1], cos_a[::-1], extrapolate=False
+            np.cos(psi_all)[::-1], cos_a_all[::-1], extrapolate=False
         )
         self._dcos_a_dcos_psi = self._cos_a_of_cos_psi.derivative()
-        self._delay_of_psi = PchipInterpolator(psi, delay, extrapolate=False)
-        self._alpha_of_psi = PchipInterpolator(psi, alpha, extrapolate=False)
+        self._alpha_of_psi = PchipInterpolator(psi_all, alpha_all, extrapolate=False)
+        self._sin_over_psi_fn = PchipInterpolator(psi_all, sin_over_psi, extrapolate=False)
+        self._delay_of_psi = PchipInterpolator(psi_all, dt_all, extrapolate=False)
 
     def evaluate(self, psi_e_rad: ArrayLike) -> dict[str, FloatArray]:
-        """Interpolate `(visible, alpha_rad, b_km, jacobian, delay_s)` for arbitrary `psi_e_rad`."""
+        """Interpolate `(visible, alpha_rad, cos_alpha, sin_alpha, b_km, jacobian, delay_s)`."""
         psi = np.asarray(psi_e_rad, dtype=np.float64)
         vis = (psi >= 0.0) & (psi <= self.psi_max)
         psi_safe = np.where(vis, psi, 0.0)
         cos_psi = np.cos(psi_safe)
 
-        cos_a = np.where(vis, np.clip(self._cos_a_of_cos_psi(cos_psi), 0.0, 1.0), 0.0)
-        sin_a = np.where(vis, np.sqrt(np.maximum(1.0 - cos_a * cos_a, 0.0)), 0.0)
         alpha = np.where(vis, self._alpha_of_psi(psi_safe), np.nan)
+        cos_a = np.where(vis, np.clip(self._cos_a_of_cos_psi(cos_psi), -1.0, 1.0), 0.0)
+        sin_a = np.where(vis, np.clip(psi_safe * self._sin_over_psi_fn(psi_safe), 0.0, 1.0), 0.0)
         jac = np.where(vis, np.maximum(self._dcos_a_dcos_psi(cos_psi), 0.0), 0.0)
         # Keep delay continuous at psi_max so arrival phase Phi_arr = Phi_em + f*dt stays monotone.
         delay = self._delay_of_psi(np.clip(psi, 0.0, self.psi_max))
@@ -356,14 +578,15 @@ class SchwarzschildRayTable:
 def exact_geodesic_crossing_radius(r_s_km: float, b_km: float, psi_d_rad: float) -> float:
     """Invert exact outgoing Schwarzschild geodesic `Psi(r_d; b) = psi_d` for `r_d`."""
     r_s = float(r_s_km)
+    if not np.isfinite(r_s) or r_s < 0.0:
+        raise ValueError("r_s_km must be finite and non-negative")
     b = _pos_scalar(b_km, "b_km")
     psi_d = _pos_scalar(psi_d_rad, "psi_d_rad")
+    if psi_d >= np.pi:
+        raise ValueError("psi_d_rad must lie in (0, pi)")
     if r_s == 0.0:
         return b / float(np.sin(psi_d))
 
-    # Minimum possible radius for this impact parameter is the periastron (or photon sphere).
-    r_lo = max(1.5 * r_s * (1.0 + 1e-9), b * 0.5)
-    # Find r_peri where r / sqrt(1 - r_s/r) = b if b > b_crit = 3 sqrt(3) r_s / 2.
     b_crit = 1.5 * np.sqrt(3.0) * r_s
     if b > b_crit:
         r_lo = float(
@@ -378,15 +601,20 @@ def exact_geodesic_crossing_radius(r_s_km: float, b_km: float, psi_d_rad: float)
     else:
         r_lo = 1.5 * r_s * (1.0 + 1e-9)
 
-    # Solve in inverse radius w = 1 / r in (0, 1 / r_lo] where Psi(1/w; b) is strictly increasing!
     w_hi = 1.0 / r_lo
     psi_hi = float(outward_deflection_from_b(r_s, r_lo, b))
     if psi_d > psi_hi:
-        return r_lo
+        raise ValueError("no outgoing geodesic crossing exists for the requested psi_d_rad")
+    # Adaptive small lower inverse-radius bound handles arbitrarily small psi_d cleanly.
+    w_lo = min(0.1 * float(np.sin(psi_d)) / b, 0.5 * w_hi)
+    while float(outward_deflection_from_b(r_s, 1.0 / w_lo, b)) >= psi_d:
+        w_lo *= 0.1
+        if w_lo < 1e-30:
+            raise ValueError("failed to bracket small-angle crossing radius")
     w_sol = float(
         brentq(
             lambda w: float(outward_deflection_from_b(r_s, 1.0 / w, b)) - psi_d,
-            1e-9 / max(b, 1.0),
+            w_lo,
             w_hi,
             xtol=1e-14,
             rtol=1e-14,
@@ -408,13 +636,13 @@ def equatorial_crossing(
     """Test thin equatorial accretion-disc occultation for direct outgoing rays (Eqs. 2, 4-8).
 
     For an observer in the northern hemisphere (`0 <= inc_rad < pi/2`), an outgoing
-    direct ray crosses the equatorial plane `z = 0` between emitter and observer iff
-    `cos(theta) < 0`. Returns `has_crossing`, `psi_d_rad`, `r_d_km` (analytic Eq. 2),
-    and boolean `transmitted` (`True` if unblocked).
+    direct ray crosses `z = 0` between emitter and observer iff `cos(theta) < 0`.
+    Returns `has_crossing`, `psi_d_rad`, `r_d_approx_km` (Beloborodov Eq. 2), `r_d_km`
+    (alias for `r_d_approx_km` in `'beloborodov'` mode; exact root only if explicitly solved
+    via `exact_geodesic_crossing_radius`), and boolean `transmitted`.
 
-    `method="beloborodov"` uses the cancellation-resistant closed form of Beloborodov (2002)
-    Eq. (2) (`r_d < R_in`). `method="exact"` uses the exact radius-free geodesic inequality
-    `psi_d > Psi(R_in; b)` (requiring `R_in >= R_emit` on the outward branch).
+    `method="exact"` evaluates the exact radius-free outgoing geodesic inequality
+    `psi_d <= Psi(R_in; b)` (blocked) vs `psi_d > Psi(R_in; b)` (transmitted).
     """
     if method not in ("beloborodov", "exact"):
         raise ValueError("method must be 'beloborodov' or 'exact'")
@@ -432,6 +660,16 @@ def equatorial_crossing(
         np.asarray(psi_e_rad, dtype=np.float64),
         np.asarray(r_in_km, dtype=np.float64),
     )
+    if not (
+        np.all(np.isfinite(theta))
+        and np.all(np.isfinite(phi))
+        and np.all(np.isfinite(b))
+        and np.all(np.isfinite(psi_e))
+        and np.all(np.isfinite(r_in))
+    ):
+        raise ValueError("equatorial_crossing inputs must be finite")
+    if np.any(r_in <= r_s):
+        raise ValueError("r_in_km must strictly exceed Schwarzschild radius r_s_km")
 
     cos_i = np.cos(inc)
     sin_i = np.sin(inc)
@@ -443,7 +681,6 @@ def equatorial_crossing(
     h_sq = np.maximum(cos_i * cos_i + cos_t * cos_t - 2.0 * cos_i * cos_t * c_val, 0.0)
     h_val = np.sqrt(h_sq)
 
-    # Intervening equatorial crossing occurs iff emitter is in the southern hemisphere (cos_t < 0).
     has_cross = (cos_t < 0.0) & (h_val > 1e-15) & (b > 0.0)
     h_safe = np.where(has_cross, h_val, 1.0)
     cos_psi_d = np.clip(np.where(has_cross, (cos_i * c_val - cos_t) / h_safe, 1.0), -1.0, 1.0)
@@ -451,21 +688,17 @@ def equatorial_crossing(
     psi_d = np.arctan2(sin_psi_d, cos_psi_d)
 
     # Cancellation-resistant Beloborodov (2002) Eq. (2):
-    # r_d = (b^2 / sin^2 psi_d) / (sqrt(B^2 + b^2 / sin^2 psi_d) + B).
     one_p_c = np.maximum(1.0 + cos_psi_d, 1e-30)
     b_term = 0.5 * r_s * (1.0 - cos_psi_d) / one_p_c
     sin2_d = np.maximum(sin_psi_d * sin_psi_d, 1e-30)
     x_term = np.where(has_cross, (b * b) / sin2_d, 0.0)
     denom_rd = np.where(has_cross, np.sqrt(b_term * b_term + x_term) + b_term, 1.0)
-    r_d = np.where(has_cross, x_term / np.maximum(denom_rd, 1e-30), np.inf)
+    r_d_approx = np.where(has_cross, x_term / np.maximum(denom_rd, 1e-30), np.inf)
 
     if method == "beloborodov":
-        blocked = has_cross & (r_d >= r_in)
+        blocked = has_cross & (r_d_approx >= r_in)
     else:
-        # Exact radius-free outgoing geodesic check:
-        # If b >= R_in / sqrt(1 - r_s/R_in), the ray never enters r < R_in -> blocked.
-        # Otherwise r_d >= R_in iff psi_d <= Psi(R_in; b).
-        b_max_in = r_in / np.sqrt(np.maximum(1.0 - r_s / r_in, 1e-30))
+        b_max_in = r_in / np.sqrt(1.0 - r_s / r_in)
         outside_hole = has_cross & (b >= b_max_in)
         need_psi = has_cross & (~outside_hole)
         psi_at_rin = np.zeros_like(psi_d)
@@ -473,12 +706,33 @@ def equatorial_crossing(
             psi_at_rin[need_psi] = outward_deflection_from_b(r_s, r_in[need_psi], b[need_psi])
         blocked = outside_hole | (need_psi & (psi_d <= psi_at_rin))
 
+    r_d_out = np.where(has_cross, r_d_approx, np.nan)
     return {
         "has_crossing": has_cross,
         "psi_d_rad": np.where(has_cross, psi_d, np.nan),
-        "r_d_km": np.where(has_cross, r_d, np.nan),
+        "r_d_approx_km": r_d_out,
+        "r_d_km": r_d_out if method == "beloborodov" else np.full_like(r_d_out, np.nan),
         "transmitted": ~blocked,
     }
+
+
+def _angular_separation_stable(
+    cos_i: float,
+    sin_i: float,
+    cos_t: FloatArray,
+    sin_t: FloatArray,
+    cos_p: FloatArray,
+    sin_p: FloatArray,
+) -> tuple[FloatArray, FloatArray, FloatArray]:
+    """Compute `(psi_e, sin_psi_e, cos_psi_e)` accurately even at tiny alignments `psi_e -> 0`."""
+    cos_psi = np.clip(cos_i * cos_t + sin_i * sin_t * cos_p, -1.0, 1.0)
+    # Exact cross product r_hat x k_hat:
+    cx = sin_t * sin_p * cos_i
+    cy = cos_t * sin_i - sin_t * cos_p * cos_i
+    cz = -sin_t * sin_p * sin_i
+    sin_psi = np.sqrt(cx * cx + cy * cy + cz * cz)
+    psi_e = np.arctan2(sin_psi, cos_psi)
+    return psi_e, sin_psi, cos_psi
 
 
 def sample_circular_cap_mesh(
@@ -497,17 +751,14 @@ def sample_circular_cap_mesh(
     if nr < 1 or na < 1:
         raise ValueError("n_radial and n_azim must be >= 1")
 
-    # Midpoint rule in cos(rho) in [cos(zeta), 1] and local cap azimuth chi in [0, 2 pi).
     d_cos_rho = (1.0 - np.cos(z)) / nr
     cos_rho = np.cos(z) + (np.arange(nr, dtype=np.float64) + 0.5) * d_cos_rho
     sin_rho = np.sqrt(np.maximum(1.0 - cos_rho * cos_rho, 0.0))
     d_chi = (2.0 * np.pi) / na
     chi = (np.arange(na, dtype=np.float64) + 0.5) * d_chi
 
-    # Local cap frame rotated so +z_cap aligns with (theta_c, phi_c).
     ct, st = np.cos(theta_center_rad), np.sin(theta_center_rad)
     cp, sp = np.cos(phi_center_rad), np.sin(phi_center_rad)
-    # Basis vectors: e1 = theta_hat, e2 = phi_hat, e3 = r_hat at cap center.
     e1 = np.array([ct * cp, ct * sp, -st])
     e2 = np.array([-sp, cp, 0.0])
     e3 = np.array([st * cp, st * sp, ct])
@@ -520,239 +771,17 @@ def sample_circular_cap_mesh(
     pts = ((sr * cc)[..., None] * e1 + (sr * sc_v)[..., None] * e2 + cr[..., None] * e3).reshape(
         -1, 3
     )
-
     theta_cells = np.arccos(np.clip(pts[:, 2], -1.0, 1.0))
     phi_cells = np.arctan2(pts[:, 1], pts[:, 0])
     domega = np.full(theta_cells.size, d_cos_rho * d_chi, dtype=np.float64)
     return theta_cells, phi_cells, domega
 
 
-def compute_spot_pulse_profile(
-    mass_msun: float,
-    r_eq_km: float,
-    spin_hz: float,
-    inc_rad: float,
-    theta_spot_rad: float,
-    phi_spot_rad: float,
-    zeta_rad: float,
-    r_in_km: float,
-    n_phases: int = 128,
-    n_radial: int = 16,
-    n_azim: int = 20,
-    oblate: bool = True,
-    beam_h: float = 0.0,
-    crossing_method: str = "beloborodov",
-    ray_table: SchwarzschildRayTable | None = None,
-    oblate_cache: OblateRayCache | None = None,
-    phase_shift: float = 0.0,
-) -> dict[str, FloatArray]:
-    """Compute paired `(flux_no_occ, flux_occ)` bolometric pulse profiles for one circular spot.
-
-    Uses exact oblate/spherical Schwarzschild ray tables, Doppler boosting `delta^4`,
-    aberration `mu' = delta mu`, periodic arrival-phase remapping `Phi_arr = Phi_em + f dt`,
-    and linear beaming law `I'(mu') = 1 + beam_h * mu'`.
-
-    Returns dict with `phases` in `[0, 1)`, `flux_no_occ`, `flux_occ` (units of `I'_0 * km^2 / D^2`,
-    so dividing by `D_km^2` gives observed bolometric flux).
-    """
-    r_s = schwarzschild_radius_km(mass_msun)
-    theta_c, phi_c, domega = sample_circular_cap_mesh(
-        theta_spot_rad, phi_spot_rad, zeta_rad, n_radial=n_radial, n_azim=n_azim
-    )
-    surf = oblate_surface(mass_msun, r_eq_km, spin_hz, theta_c, oblate=oblate)
-    r_cells = surf["r_km"]
-    a_r = surf["a_r"]
-    q_cells = surf["q"]
-    sqrt_1pq2 = surf["sqrt_1pq2"]
-    beta = surf["beta"]
-    gamma = surf["gamma"]
-    # Exact comoving area element: dS' = gamma * R^2 * sqrt(1 + q^2) * dOmega.
-    ds_prime = gamma * (r_cells * r_cells) * sqrt_1pq2 * domega
-
-    # Uniform emission-phase grid; output arrival phases share the same grid on [0, 1).
-    n_ph = int(n_phases)
-    phases = np.linspace(0.0, 1.0, n_ph, endpoint=False)
-    phi_em_rad = 2.0 * np.pi * (phases + float(phase_shift))  # (n_ph,)
-
-    # Pairwise cell-phase angles: shape (n_cells, n_ph).
-    phi_tot = phi_c[:, None] + phi_em_rad[None, :]
-    cos_i, sin_i = np.cos(inc_rad), np.sin(inc_rad)
-    cos_t, sin_t = np.cos(theta_c)[:, None], np.sin(theta_c)[:, None]
-    cos_p, sin_p = np.cos(phi_tot), np.sin(phi_tot)
-
-    cos_psi = np.clip(cos_i * cos_t + sin_i * sin_t * cos_p, -1.0, 1.0)
-    psi_e = np.arccos(cos_psi)
-    sin_psi = np.sqrt(np.maximum(1.0 - cos_psi * cos_psi, 0.0))
-
-    # Build ray tables grouped by unique colatitude rings if oblate, or single table if spherical.
-    n_cells = theta_c.size
-    vis = np.zeros((n_cells, n_ph), dtype=bool)
-    cos_a = np.zeros((n_cells, n_ph), dtype=np.float64)
-    sin_a = np.zeros((n_cells, n_ph), dtype=np.float64)
-    b_km = np.zeros((n_cells, n_ph), dtype=np.float64)
-    jac = np.zeros((n_cells, n_ph), dtype=np.float64)
-    delay_s = np.zeros((n_cells, n_ph), dtype=np.float64)
-
-    if not oblate:
-        tbl = ray_table if ray_table is not None else SchwarzschildRayTable(r_s, r_eq_km, r_eq_km)
-        ev = tbl.evaluate(psi_e)
-        vis, cos_a, sin_a, b_km, jac, delay_s = (
-            ev["visible"],
-            ev["cos_alpha"],
-            ev["sin_alpha"],
-            ev["b_km"],
-            ev["jacobian"],
-            ev["delay_s"],
-        )
-    elif oblate_cache is not None:
-        ev = oblate_cache.evaluate(r_cells[:, None], psi_e)
-        vis, cos_a, sin_a, b_km, jac, delay_s = (
-            ev["visible"],
-            ev["cos_alpha"],
-            ev["sin_alpha"],
-            ev["b_km"],
-            ev["jacobian"],
-            ev["delay_s"],
-        )
-    else:
-        # Quantize cell radii to ~1e-4 km bins (~15-30 tables) for fast exact oblate ray lookup.
-        r_quant = np.round(r_cells, 4)
-        for r_val in np.unique(r_quant):
-            idx = np.flatnonzero(r_quant == r_val)
-            tbl = SchwarzschildRayTable(r_s, float(r_val), r_eq_km, n_alpha=192)
-            ev = tbl.evaluate(psi_e[idx])
-            vis[idx] = ev["visible"]
-            cos_a[idx] = ev["cos_alpha"]
-            sin_a[idx] = ev["sin_alpha"]
-            b_km[idx] = ev["b_km"]
-            jac[idx] = ev["jacobian"]
-            delay_s[idx] = ev["delay_s"]
-
-    # Local static-frame ray projection onto normal n_hat = (r_hat - q theta_hat)/sqrt(1+q^2)
-    # and rotational velocity direction phi_hat.
-    ratio_sin = np.where(sin_psi > 1e-12, sin_a / np.where(sin_psi > 1e-12, sin_psi, 1.0), 0.0)
-    k_dot_theta = cos_t * cos_p * sin_i - sin_t * cos_i
-    p_dot_theta = ratio_sin * k_dot_theta
-    mu = (cos_a - q_cells[:, None] * p_dot_theta) / sqrt_1pq2[:, None]
-    vis = vis & (mu > 0.0)
-
-    cos_xi = -ratio_sin * sin_i * sin_p
-    delta = 1.0 / (gamma[:, None] * (1.0 - beta[:, None] * cos_xi))
-    mu_prime = delta * mu
-    intensity = np.maximum(1.0 + float(beam_h) * mu_prime, 0.0)
-
-    # Bolometric flux contribution at emission phase: A_R * delta^4 * I'(mu') * mu' * J * dS'.
-    df_no = np.where(
-        vis,
-        (a_r[:, None] * (delta**4) * intensity * mu_prime * jac) * ds_prime[:, None],
-        0.0,
-    )
-
-    # Disc occultation mask evaluated on visible rays.
-    cross = equatorial_crossing(
-        theta_c[:, None],
-        phi_tot,
-        inc_rad,
-        b_km,
-        r_s,
-        psi_e,
-        r_in_km,
-        method=crossing_method,
-    )
-    df_occ = np.where(cross["transmitted"], df_no, 0.0)
-
-    # Remap each cell's emission-phase flux onto the common arrival-phase grid (periodic wrap).
-    if spin_hz == 0.0:
-        flux_no = np.sum(df_no, axis=0)
-        flux_occ = np.sum(df_occ, axis=0)
-    else:
-        flux_no = np.zeros(n_ph, dtype=np.float64)
-        flux_occ = np.zeros(n_ph, dtype=np.float64)
-        for j in range(n_cells):
-            row_no = df_no[j]
-            if not np.any(row_no > 0.0):
-                continue
-            row_occ = df_occ[j]
-            # Arrival phase for visible points; interpolate smoothly using finite delay.
-            phi_arr = (phases + spin_hz * delay_s[j]) % 1.0
-            order = np.argsort(phi_arr)
-            pa_s = phi_arr[order]
-            # Periodic padding at both ends for exact circular interpolation on [0, 1).
-            pa_ext = np.concatenate(([pa_s[-1] - 1.0], pa_s, [pa_s[0] + 1.0]))
-            fno_s = row_no[order]
-            fno_ext = np.concatenate(([fno_s[-1]], fno_s, [fno_s[0]]))
-            flux_no += np.interp(phases, pa_ext, fno_ext)
-
-            focc_s = row_occ[order]
-            focc_ext = np.concatenate(([focc_s[-1]], focc_s, [focc_s[0]]))
-            flux_occ += np.interp(phases, pa_ext, focc_ext)
-
-    return {"phases": phases, "flux_no_occ": flux_no, "flux_occ": flux_occ}
-
-
-def trace_schwarzschild_ray(
-    r_s_km: float,
-    r_emit_km: float,
-    theta_emit_rad: float,
-    alpha_rad: float,
-    r_max_km: float = 60.0,
-    n_pts: int = 200,
-    bend_sign: float = 1.0,
-) -> dict[str, FloatArray]:
-    """Trace an outgoing Schwarzschild null geodesic `(r, polar_angle)` from `r_emit` to `r_max`.
-
-    Integrates `d(phi_ray) / dr = b / [r^2 sqrt(1 - b^2 (1 - r_s/r) / r^2)]` outward from
-    `r_emit_km` to `r_max_km` via Gauss-Legendre sub-intervals, returning `(r_km, polar_rad)`
-    starting at `polar_rad[0] = theta_emit_rad` sweeping with sign `bend_sign` (`+1` or `-1`).
-    """
-    r_s = float(r_s_km)
-    r_em = _pos_scalar(r_emit_km, "r_emit_km")
-    r_max = _pos_scalar(r_max_km, "r_max_km")
-    al = float(alpha_rad)
-    if r_max <= r_em:
-        raise ValueError("r_max_km must exceed r_emit_km")
-    if not np.isfinite(al) or al < 0.0 or al > 0.5 * np.pi:
-        raise ValueError("alpha_rad must lie in [0, pi/2] for outgoing rays")
-
-    u = r_s / r_em
-    b = r_em * np.sin(al) / np.sqrt(1.0 - u)
-    # Use s = sqrt(1 - R/r) grid so grazing rays (alpha -> pi/2) are smoothly resolved near r = R.
-    s_max = float(np.sqrt(1.0 - r_em / r_max))
-    s_grid = np.linspace(0.0, s_max, int(n_pts))
-    r_grid = r_em / (1.0 - s_grid * s_grid)
-
-    # Integrate dPsi = (2 sin_a / sqrt(1-u)) * ds / sqrt(cos^2 a + sin^2 a * s^2 * P(1 - s^2)).
-    sin_a, cos_a = np.sin(al), np.cos(al)
-    sin2, cos2 = sin_a * sin_a, cos_a * cos_a
-    one_m_u = 1.0 - u
-    dpsi = np.zeros(s_grid.size, dtype=np.float64)
-    if sin_a > 0.0:
-        # 8-point Gauss-Legendre per segment [s_k, s_{k+1}] for machine-precision trajectory.
-        gx, gw = roots_legendre(8)
-        s_lo = s_grid[:-1, None]
-        s_hi = s_grid[1:, None]
-        mid = 0.5 * (s_hi + s_lo)
-        half = 0.5 * (s_hi - s_lo)
-        ss = mid + half * gx[None, :]
-        t_v = 1.0 - ss * ss
-        p_t = 1.0 + t_v - (u / one_m_u) * (t_v * t_v)
-        q_v = cos2 + (sin2 * ss * ss) * p_t
-        if cos2 == 0.0:
-            integrand = 2.0 / (np.sqrt(one_m_u) * np.sqrt(p_t))
-        else:
-            integrand = (2.0 * sin_a / np.sqrt(one_m_u)) * ss / np.sqrt(q_v)
-        seg = np.sum(integrand * (half * gw[None, :]), axis=1)
-        dpsi[1:] = np.cumsum(seg)
-
-    polar = float(theta_emit_rad) + float(bend_sign) * dpsi
-    return {"r_km": r_grid, "polar_rad": polar, "b_km": np.full_like(r_grid, b), "dpsi_rad": dpsi}
-
-
 class OblateRayCache:
-    """Precomputed 2D bilinear ray cache over `(R(theta), psi_e)` for fast oblate scans.
+    """Precomputed 2D bilinear ray cache over `(R(theta), psi_e)` with exact radial limit.
 
-    Builds exact `SchwarzschildRayTable` slices across `n_r` radii spanning `[R_pole, R_eq]`
-    and evaluates `(visible, cos_alpha, sin_alpha, b_km, jacobian, delay_s)` in pure NumPy.
+    Stores `sin(alpha) / psi_e`, `cos(alpha)`, `jacobian`, and `delay_s` across `n_r` radii
+    spanning `[R_pole, R_eq]`, including the escaping oblate inward branch when `oblate=True`.
     """
 
     def __init__(
@@ -764,15 +793,21 @@ class OblateRayCache:
         n_r: int = 24,
         n_psi: int = 256,
     ) -> None:
-        self.mass_msun = float(mass_msun)
-        self.r_eq_km = float(r_eq_km)
+        self.mass_msun = _pos_scalar(mass_msun, "mass_msun")
+        self.r_eq_km = _pos_scalar(r_eq_km, "r_eq_km")
         self.spin_hz = float(spin_hz)
+        if not np.isfinite(self.spin_hz) or self.spin_hz < 0.0:
+            raise ValueError("spin_hz must be finite and non-negative")
         self.oblate = bool(oblate)
         self.r_s_km = schwarzschild_radius_km(mass_msun)
 
-        surf_end = oblate_surface(mass_msun, r_eq_km, spin_hz, np.array([0.0, 0.5 * np.pi]), oblate)
-        self.r_min = float(np.min(surf_end["r_km"]))
-        self.r_max = float(np.max(surf_end["r_km"]))
+        th_probe = np.linspace(0.0, 0.5 * np.pi, 65)
+        surf_p = oblate_surface(mass_msun, r_eq_km, spin_hz, th_probe, oblate)
+        self.r_min = float(np.min(surf_p["r_km"]))
+        self.r_max = float(np.max(surf_p["r_km"]))
+        q_max = float(np.max(np.abs(surf_p["q"])))
+        max_inward = float(np.arctan(q_max)) if oblate and q_max > 0.0 else 0.0
+
         if abs(self.r_max - self.r_min) < 1e-12:
             self.r_grid = np.array([self.r_eq_km], dtype=np.float64)
         else:
@@ -782,23 +817,37 @@ class OblateRayCache:
         self.s_grid = np.linspace(0.0, 1.0, self.n_psi)
         self.psi_max_grid = np.zeros(self.r_grid.size, dtype=np.float64)
         self.cos_a_tab = np.zeros((self.r_grid.size, self.n_psi), dtype=np.float64)
+        self.sin_over_psi_tab = np.zeros((self.r_grid.size, self.n_psi), dtype=np.float64)
         self.jac_tab = np.zeros((self.r_grid.size, self.n_psi), dtype=np.float64)
         self.dt_tab = np.zeros((self.r_grid.size, self.n_psi), dtype=np.float64)
 
         for i, r_val in enumerate(self.r_grid):
-            tbl = SchwarzschildRayTable(self.r_s_km, float(r_val), self.r_eq_km, n_alpha=192)
+            tbl = SchwarzschildRayTable(
+                self.r_s_km,
+                float(r_val),
+                self.r_eq_km,
+                n_alpha=192,
+                max_inward_rad=max_inward,
+                r_min_surface_km=self.r_min,
+            )
             self.psi_max_grid[i] = tbl.psi_max
             psi_nodes = self.s_grid * tbl.psi_max
             ev = tbl.evaluate(psi_nodes)
             self.cos_a_tab[i] = ev["cos_alpha"]
+            self.sin_over_psi_tab[i, 0] = tbl.sqrt_a
+            self.sin_over_psi_tab[i, 1:] = ev["sin_alpha"][1:] / psi_nodes[1:]
             self.jac_tab[i] = ev["jacobian"]
             self.dt_tab[i] = ev["delay_s"]
 
     def evaluate(self, r_km: FloatArray, psi_e_rad: FloatArray) -> dict[str, FloatArray]:
-        """Vectorized bilinear lookup of ray quantities for arbitrary broadcast `(r_km, psi_e)`."""
+        """Vectorized bilinear lookup with exact small-angle `b -> R * psi_e` limit."""
         r_arr, psi_arr = np.broadcast_arrays(
             np.asarray(r_km, dtype=np.float64), np.asarray(psi_e_rad, dtype=np.float64)
         )
+        tol_r = 1e-6 * max(self.r_eq_km, 1.0)
+        if np.any(r_arr < self.r_min - tol_r) or np.any(r_arr > self.r_max + tol_r):
+            raise ValueError("r_km lies outside OblateRayCache radius range [r_min, r_max]")
+
         if self.r_grid.size == 1:
             ir0 = np.zeros_like(r_arr, dtype=np.int64)
             ir1 = ir0
@@ -825,8 +874,8 @@ class OblateRayCache:
             v11 = tab[ir1, is1]
             return (1.0 - wr) * ((1.0 - ws) * v00 + ws * v01) + wr * ((1.0 - ws) * v10 + ws * v11)
 
-        cos_a = np.where(vis, np.clip(_bilin(self.cos_a_tab), 0.0, 1.0), 0.0)
-        sin_a = np.where(vis, np.sqrt(np.maximum(1.0 - cos_a * cos_a, 0.0)), 0.0)
+        cos_a = np.where(vis, np.clip(_bilin(self.cos_a_tab), -1.0, 1.0), 0.0)
+        sin_a = np.where(vis, np.clip(psi_arr * _bilin(self.sin_over_psi_tab), 0.0, 1.0), 0.0)
         jac = np.where(vis, np.maximum(_bilin(self.jac_tab), 0.0), 0.0)
         dt_s = _bilin(self.dt_tab)
         sqrt_a = np.sqrt(np.maximum(1.0 - self.r_s_km / r_arr, 1e-30))
@@ -841,6 +890,137 @@ class OblateRayCache:
         }
 
 
+def compute_spot_pulse_profile(
+    mass_msun: float,
+    r_eq_km: float,
+    spin_hz: float,
+    inc_rad: float,
+    theta_spot_rad: float,
+    phi_spot_rad: float,
+    zeta_rad: float,
+    r_in_km: float,
+    n_phases: int = 128,
+    n_radial: int = 16,
+    n_azim: int = 20,
+    oblate: bool = True,
+    beam_h: float = 0.0,
+    crossing_method: str = "beloborodov",
+    ray_table: SchwarzschildRayTable | None = None,
+    oblate_cache: OblateRayCache | None = None,
+    phase_shift: float = 0.0,
+) -> dict[str, FloatArray]:
+    """Compute paired `(flux_no_occ, flux_occ)` bolometric pulse profiles for one circular spot."""
+    if not np.isfinite(beam_h) or beam_h < -1.0:
+        raise ValueError("beam_h must be finite and >= -1.0 so I'(mu') = 1 + h*mu' >= 0")
+    r_s = schwarzschild_radius_km(mass_msun)
+    if ray_table is not None:
+        if oblate:
+            raise ValueError("single-radius ray_table cannot be used with oblate=True")
+        if abs(ray_table.r_s_km - r_s) > 1e-8 or abs(ray_table.r_emit_km - r_eq_km) > 1e-8:
+            raise ValueError("ray_table parameters do not match (mass_msun, r_eq_km)")
+    if oblate_cache is not None:
+        if (
+            abs(oblate_cache.mass_msun - mass_msun) > 1e-8
+            or abs(oblate_cache.r_eq_km - r_eq_km) > 1e-8
+            or abs(oblate_cache.spin_hz - spin_hz) > 1e-8
+            or oblate_cache.oblate != bool(oblate)
+        ):
+            raise ValueError("oblate_cache parameters do not match stellar parameters")
+
+    theta_c, phi_c, domega = sample_circular_cap_mesh(
+        theta_spot_rad, phi_spot_rad, zeta_rad, n_radial=n_radial, n_azim=n_azim
+    )
+    surf = oblate_surface(mass_msun, r_eq_km, spin_hz, theta_c, oblate=oblate)
+    r_cells = surf["r_km"]
+    a_r = surf["a_r"]
+    q_cells = surf["q"]
+    sqrt_1pq2 = surf["sqrt_1pq2"]
+    beta = surf["beta"]
+    gamma = surf["gamma"]
+    ds_prime = gamma * (r_cells * r_cells) * sqrt_1pq2 * domega
+
+    n_ph = int(n_phases)
+    phases = np.linspace(0.0, 1.0, n_ph, endpoint=False)
+    phi_em_rad = 2.0 * np.pi * (phases + float(phase_shift))
+
+    phi_tot = phi_c[:, None] + phi_em_rad[None, :]
+    cos_i, sin_i = np.cos(inc_rad), np.sin(inc_rad)
+    cos_t, sin_t = np.cos(theta_c)[:, None], np.sin(theta_c)[:, None]
+    cos_p, sin_p = np.cos(phi_tot), np.sin(phi_tot)
+    psi_e, sin_psi, _ = _angular_separation_stable(cos_i, sin_i, cos_t, sin_t, cos_p, sin_p)
+
+    n_cells = theta_c.size
+    if not oblate:
+        tbl = ray_table if ray_table is not None else SchwarzschildRayTable(r_s, r_eq_km, r_eq_km)
+        ev = tbl.evaluate(psi_e)
+    elif oblate_cache is not None:
+        ev = oblate_cache.evaluate(r_cells[:, None], psi_e)
+    else:
+        cache_loc = OblateRayCache(mass_msun, r_eq_km, spin_hz, oblate=True, n_r=20, n_psi=256)
+        ev = cache_loc.evaluate(r_cells[:, None], psi_e)
+
+    vis = ev["visible"]
+    cos_a, sin_a, b_km, jac, delay_s = (
+        ev["cos_alpha"],
+        ev["sin_alpha"],
+        ev["b_km"],
+        ev["jacobian"],
+        ev["delay_s"],
+    )
+
+    ratio_sin = np.where(sin_psi > 1e-12, sin_a / np.where(sin_psi > 1e-12, sin_psi, 1.0), 0.0)
+    k_dot_theta = cos_t * cos_p * sin_i - sin_t * cos_i
+    mu = (cos_a - q_cells[:, None] * (ratio_sin * k_dot_theta)) / sqrt_1pq2[:, None]
+    vis = vis & (mu > 0.0)
+
+    cos_xi = -ratio_sin * sin_i * sin_p
+    delta = 1.0 / (gamma[:, None] * (1.0 - beta[:, None] * cos_xi))
+    mu_prime = delta * mu
+    intensity = 1.0 + float(beam_h) * mu_prime
+
+    df_no = np.where(
+        vis,
+        (a_r[:, None] * (delta**4) * intensity * mu_prime * jac) * ds_prime[:, None],
+        0.0,
+    )
+    cross = equatorial_crossing(
+        theta_c[:, None],
+        phi_tot,
+        inc_rad,
+        b_km,
+        r_s,
+        psi_e,
+        r_in_km,
+        method=crossing_method,
+    )
+    df_occ = np.where(cross["transmitted"], df_no, 0.0)
+
+    if spin_hz == 0.0:
+        flux_no = np.sum(df_no, axis=0)
+        flux_occ = np.sum(df_occ, axis=0)
+    else:
+        flux_no = np.zeros(n_ph, dtype=np.float64)
+        flux_occ = np.zeros(n_ph, dtype=np.float64)
+        for j in range(n_cells):
+            row_no = df_no[j]
+            if not np.any(row_no > 0.0):
+                continue
+            row_occ = df_occ[j]
+            phi_arr = (phases + spin_hz * delay_s[j]) % 1.0
+            order = np.argsort(phi_arr)
+            pa_s = phi_arr[order]
+            pa_ext = np.concatenate(([pa_s[-1] - 1.0], pa_s, [pa_s[0] + 1.0]))
+            fno_s = row_no[order]
+            fno_ext = np.concatenate(([fno_s[-1]], fno_s, [fno_s[0]]))
+            flux_no += np.interp(phases, pa_ext, fno_ext)
+
+            focc_s = row_occ[order]
+            focc_ext = np.concatenate(([focc_s[-1]], focc_s, [focc_s[0]]))
+            flux_occ += np.interp(phases, pa_ext, focc_ext)
+
+    return {"phases": phases, "flux_no_occ": flux_no, "flux_occ": flux_occ}
+
+
 def compute_spot_flux_totals(
     cache: OblateRayCache,
     inc_rad: float,
@@ -852,12 +1032,13 @@ def compute_spot_flux_totals(
     n_azim: int = 10,
     beam_h: float = 0.0,
 ) -> tuple[float, float]:
-    """Fast phase-integrated `(F_no_occ, F_occ)` for one circular spot using an `OblateRayCache`.
+    """Fast phase-integrated `(F_no_occ, F_occ)` using the exact analytic arrival-phase Jacobian.
 
-    Includes the exact arrival-phase Jacobian `(1 + f d(dt)/dPhi_em)` via circular central
-    differences so phase-integrated flux matches full arrival-phase remapping without per-cell
-    interpolation loops.
+    Uses `dPhi_arr / dPhi_em = 1 - beta * cos(xi) = 1 / (gamma * delta)` (from `d(dt)/dpsi = b/c`)
+    so phase-integrated flux matches full arrival-phase remapping without finite-difference jumps.
     """
+    if not np.isfinite(beam_h) or beam_h < -1.0:
+        raise ValueError("beam_h must be finite and >= -1.0")
     theta_c, phi_c, domega = sample_circular_cap_mesh(
         theta_spot_rad, 0.0, zeta_rad, n_radial=n_radial, n_azim=n_azim
     )
@@ -878,20 +1059,11 @@ def compute_spot_flux_totals(
     cos_i, sin_i = np.cos(inc_rad), np.sin(inc_rad)
     cos_t, sin_t = np.cos(theta_c)[:, None], np.sin(theta_c)[:, None]
     cos_p, sin_p = np.cos(phi_tot), np.sin(phi_tot)
-
-    cos_psi = np.clip(cos_i * cos_t + sin_i * sin_t * cos_p, -1.0, 1.0)
-    psi_e = np.arccos(cos_psi)
-    sin_psi = np.sqrt(np.maximum(1.0 - cos_psi * cos_psi, 0.0))
+    psi_e, sin_psi, _ = _angular_separation_stable(cos_i, sin_i, cos_t, sin_t, cos_p, sin_p)
 
     ev = cache.evaluate(r_cells[:, None], psi_e)
     vis = ev["visible"]
-    cos_a, sin_a, b_km, jac, dt_s = (
-        ev["cos_alpha"],
-        ev["sin_alpha"],
-        ev["b_km"],
-        ev["jacobian"],
-        ev["delay_s"],
-    )
+    cos_a, sin_a, b_km, jac = ev["cos_alpha"], ev["sin_alpha"], ev["b_km"], ev["jacobian"]
 
     ratio_sin = np.where(sin_psi > 1e-12, sin_a / np.where(sin_psi > 1e-12, sin_psi, 1.0), 0.0)
     k_dot_theta = cos_t * cos_p * sin_i - sin_t * cos_i
@@ -899,19 +1071,10 @@ def compute_spot_flux_totals(
     vis = vis & (mu > 0.0)
 
     cos_xi = -ratio_sin * sin_i * sin_p
-    delta = 1.0 / (gamma[:, None] * (1.0 - beta[:, None] * cos_xi))
+    arr_weight = 1.0 - beta[:, None] * cos_xi  # exact dPhi_arr / dPhi_em = 1 / (gamma * delta)
+    delta = 1.0 / (gamma[:, None] * arr_weight)
     mu_prime = delta * mu
-    intensity = np.maximum(1.0 + float(beam_h) * mu_prime, 0.0)
-
-    # Arrival-phase Jacobian dPhi_arr / dPhi_em = 1 + f * d(dt)/dPhi_em (circular central diff).
-    if cache.spin_hz > 0.0 and n_ph >= 4:
-        dphi = 1.0 / n_ph
-        ddt_dphi = (np.roll(dt_s, -1, axis=1) - np.roll(dt_s, 1, axis=1)) / (2.0 * dphi)
-        # Only differentiate across smoothly visible neighbors.
-        both_vis = np.roll(vis, -1, axis=1) & np.roll(vis, 1, axis=1)
-        arr_weight = np.where(both_vis, np.maximum(1.0 + cache.spin_hz * ddt_dphi, 0.0), 1.0)
-    else:
-        arr_weight = 1.0
+    intensity = 1.0 + float(beam_h) * mu_prime
 
     df_no = np.where(
         vis,
@@ -923,3 +1086,53 @@ def compute_spot_flux_totals(
     )
     df_occ = np.where(cross["transmitted"], df_no, 0.0)
     return float(np.mean(np.sum(df_no, axis=0))), float(np.mean(np.sum(df_occ, axis=0)))
+
+
+def trace_schwarzschild_ray(
+    r_s_km: float,
+    r_emit_km: float,
+    theta_emit_rad: float,
+    alpha_rad: float,
+    r_max_km: float = 60.0,
+    n_pts: int = 200,
+    bend_sign: float = 1.0,
+) -> dict[str, FloatArray]:
+    """Trace an outgoing Schwarzschild null geodesic `(r, polar_angle)` from `r_emit` to `r_max`."""
+    r_s = float(r_s_km)
+    r_em = _pos_scalar(r_emit_km, "r_emit_km")
+    r_max = _pos_scalar(r_max_km, "r_max_km")
+    al = float(alpha_rad)
+    if r_max <= r_em:
+        raise ValueError("r_max_km must exceed r_emit_km")
+    if not np.isfinite(al) or al < 0.0 or al > 0.5 * np.pi:
+        raise ValueError("alpha_rad must lie in [0, pi/2] for outgoing rays")
+
+    u = r_s / r_em
+    b = r_em * np.sin(al) / np.sqrt(1.0 - u)
+    s_max = float(np.sqrt(1.0 - r_em / r_max))
+    s_grid = np.linspace(0.0, s_max, int(n_pts))
+    r_grid = r_em / (1.0 - s_grid * s_grid)
+
+    sin_a, cos_a = np.sin(al), np.cos(al)
+    sin2, cos2 = sin_a * sin_a, cos_a * cos_a
+    one_m_u = 1.0 - u
+    dpsi = np.zeros(s_grid.size, dtype=np.float64)
+    if sin_a > 0.0:
+        gx, gw = roots_legendre(8)
+        s_lo = s_grid[:-1, None]
+        s_hi = s_grid[1:, None]
+        mid = 0.5 * (s_hi + s_lo)
+        half = 0.5 * (s_hi - s_lo)
+        ss = mid + half * gx[None, :]
+        t_v = 1.0 - ss * ss
+        p_t = 1.0 + t_v - (u / one_m_u) * (t_v * t_v)
+        q_v = cos2 + (sin2 * ss * ss) * p_t
+        if cos2 == 0.0:
+            integrand = 2.0 / (np.sqrt(one_m_u) * np.sqrt(p_t))
+        else:
+            integrand = (2.0 * sin_a / np.sqrt(one_m_u)) * ss / np.sqrt(q_v)
+        seg = np.sum(integrand * (half * gw[None, :]), axis=1)
+        dpsi[1:] = np.cumsum(seg)
+
+    polar = float(theta_emit_rad) + float(bend_sign) * dpsi
+    return {"r_km": r_grid, "polar_rad": polar, "b_km": np.full_like(r_grid, b), "dpsi_rad": dpsi}

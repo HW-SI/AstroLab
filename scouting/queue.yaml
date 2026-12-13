@@ -54,9 +54,10 @@ candidates:
     url: "https://arxiv.org/abs/2606.14493"
     tags: [compact-objects, accretion-physics, statistical-inference, numerical-methods]
     focus: "General-relativistic light bending, thin accretion disc geometric occultation pulse profile synthesis, and parameter inference bias."
-    status: planned
+    status: completed
     survey: scouting/surveys/2026_amsp_disc_occultation_pulse_profiles.md
     reproduction: reproductions/2026_amsp_disc_occultation_pulse_profiles
+    methods: [methods/gr_pulse_profile_disc_occultation.md]
 
   - slug: 2024_ns_burst_jet_speed
     title: "Thermonuclear explosions on neutron stars reveal the speed of their jets"

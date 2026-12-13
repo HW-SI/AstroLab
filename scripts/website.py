@@ -94,7 +94,10 @@ def _relink(text: str, source_repo_path: str, site_page: str, mapping: dict[str,
             posixpath.join(posixpath.dirname(source_repo_path), path_part)
         )
         if repo_target in mapping:
-            rel = posixpath.relpath(mapping[repo_target], posixpath.dirname(site_page) or ".")
+            dest = mapping[repo_target]
+            if dest.startswith(("http://", "https://")):
+                return f"{match.group(1)}{dest}{sep}{anchor}{match.group(3)}"
+            rel = posixpath.relpath(dest, posixpath.dirname(site_page) or ".")
             return f"{match.group(1)}{rel}{sep}{anchor}{match.group(3)}"
         return match.group(0)
 
@@ -605,7 +608,11 @@ def on_files(files, config):
         "methods/INDEX.md": "methods/index.md",
         "methods/TEMPLATE.md": "methods/TEMPLATE.md",
         "scouting/README.md": "scouting/index.md",
+        "scouting/queue.yaml": "scouting/index.md",
+        "astrolab": "toolkit/index.md",
         "docs/records/README.md": "records/index.md",
+        "LICENSE": "https://github.com/HW-SI/AstroLab/blob/main/LICENSE",
+        "pyproject.toml": "https://github.com/HW-SI/AstroLab/blob/main/pyproject.toml",
     }
     for _label, src_rel, dest_rel in ABOUT_DOCS:
         page_map[src_rel] = dest_rel

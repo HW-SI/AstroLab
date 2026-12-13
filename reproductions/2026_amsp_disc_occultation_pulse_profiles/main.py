@@ -3,10 +3,10 @@
 Models general-relativistic oblate Schwarzschild pulse profiles with thin equatorial
 accretion-disc occultation, reproducing:
 - Fig. 1: Curved Schwarzschild photon trajectories and disc-hole crossings.
-- Fig. 2: Spherical-star pulse profile cross-check (Beloborodov Eq. 2 vs. exact geodesic mask).
+- Fig. 2: Spherical-star pulse cross-check (Beloborodov Eq. 2 vs. exact geodesic mask).
 - Fig. 3: 4D Monte Carlo Relative Obscuration (RO) survey over (i, theta, R_in, zeta).
-- Fig. 4 & inference diagnostic: Scenario A/B oblate profiles and Poisson-likelihood
-  misspecification bias when fitting occulted counts without disc blocking.
+- Fig. 4 & inference diagnostic: Scenario A/B oblate profiles (common & self-normalized)
+  plus deterministic Asimov & repeated-Poisson fixed-geometry (M, R_eq) bias slices.
 
 Run:
     ./.conda/bin/python reproductions/2026_amsp_disc_occultation_pulse_profiles/main.py \
@@ -29,38 +29,40 @@ from astrolab._io import add_output_argument, output_directory
 
 SCALES: dict[str, dict[str, int]] = {
     "test": {
-        "n_rad": 28,
-        "n_az": 32,
-        "n_ph": 96,
+        "n_rad": 44,
+        "n_az": 52,
+        "n_ph": 128,
         "n_scan": 512,
-        "scan_rad": 5,
-        "scan_az": 8,
-        "scan_ph": 24,
-        "n_bias_grid": 13,
+        "scan_rad": 8,
+        "scan_az": 12,
+        "scan_ph": 36,
+        "n_bias_grid": 17,
+        "n_bias_trials": 8,
     },
     "default": {
-        "n_rad": 44,
-        "n_az": 48,
+        "n_rad": 72,
+        "n_az": 84,
         "n_ph": 128,
         "n_scan": 4096,
-        "scan_rad": 6,
-        "scan_az": 10,
-        "scan_ph": 32,
-        "n_bias_grid": 21,
+        "scan_rad": 10,
+        "scan_az": 14,
+        "scan_ph": 48,
+        "n_bias_grid": 25,
+        "n_bias_trials": 16,
     },
     "paper": {
-        "n_rad": 56,
-        "n_az": 64,
+        "n_rad": 96,
+        "n_az": 112,
         "n_ph": 256,
         "n_scan": 20000,
-        "scan_rad": 6,
-        "scan_az": 10,
-        "scan_ph": 32,
-        "n_bias_grid": 25,
+        "scan_rad": 10,
+        "scan_az": 14,
+        "scan_ph": 48,
+        "n_bias_grid": 29,
+        "n_bias_trials": 24,
     },
 }
 
-# Baseline neutron star and disc parameters (arXiv:2606.14493v1, Table 2 & Section 3.1).
 M_BASE_MSUN: float = 1.4
 R_EQ_BASE_KM: float = 12.0
 SPIN_HZ: float = 447.9
@@ -74,11 +76,12 @@ FIG2_PHASE_SHIFT: float = -0.45
 SCEN_COS_I: float = 0.53
 SCEN_A_COS_TH_P: float = 0.97
 SCEN_B_COS_TH_P: float = 0.50
+BIAS_TOTAL_COUNTS: float = 1.5e5
 PARENT_SEED: int = 260614493
 
 
-def _poisson_neg_log_lik(counts: np.ndarray, model: np.ndarray) -> float:
-    """Exact Poisson negative log-likelihood up to additive constants."""
+def _poisson_nll(counts: np.ndarray, model: np.ndarray) -> float:
+    """Exact Poisson negative log-likelihood for finite positive expected counts."""
     lam = np.maximum(model, 1e-12)
     return float(-np.sum(counts * np.log(lam) - lam - gammaln(counts + 1.0)))
 
@@ -152,28 +155,26 @@ def _two_spot_bolometric(
     }
 
 
-def _run_misspecification_experiment(
+def _run_fixed_geom_bias_diagnostic(
     theta_p_rad: float,
     inc_rad: float,
     n_grid: int,
+    n_trials: int,
     rng: np.random.Generator,
-    total_counts: float = 1.5e5,
 ) -> dict[str, object]:
-    """Controlled Poisson misspecification diagnostic on synthetic occulted 32-bin profiles.
+    """Fixed-geometry (M, R_eq) Asimov + repeated-Poisson misspecification slice diagnostic.
 
-    Generates synthetic Poisson counts from an occulted oblate star (`M=1.4`, `R_eq=12`,
-    `theta_s = pi - theta_p`, `zeta_s = 33 deg`, isotropic `h=0`, 32 phase bins, 1.5e5 counts).
-    Compares 2D `(M, R_eq)` profile-likelihood contours and 4-parameter MLE `(M, R_eq, theta_s,
-    zeta_s)` fits with and without disc blocking in the fitted model.
+    Holds spot geometry fixed at the injected values and evaluates exact normalized 32-phase-bin
+    templates (`16 x 20` cap mesh, `1.5e5` total counts) over a dense `(M, R_eq)` grid in
+    `[0.85, 1.95] Msun x [9.5, 14.5] km` for both matched (With Occ) and misspecified (No Occ)
+    models. Fits multi-start Nelder-Mead MLEs on Asimov data and `n_trials` Poisson draws.
     """
-    n_ph = 32
-    n_r, n_a = 8, 10
+    n_ph, n_r, n_a = 32, 14, 18
     th_s_true = np.pi - theta_p_rad
     z_true = np.radians(ZETA_BASE_DEG)
 
-    cache_true = gp.OblateRayCache(
-        M_BASE_MSUN, R_EQ_BASE_KM, SPIN_HZ, oblate=True, n_r=10, n_psi=128
-    )
+    # Generate Asimov (noiseless) occulted expected count profile at truth.
+    cache_t = gp.OblateRayCache(M_BASE_MSUN, R_EQ_BASE_KM, SPIN_HZ, oblate=True, n_r=12, n_psi=160)
     truth = _two_spot_bolometric(
         M_BASE_MSUN,
         R_EQ_BASE_KM,
@@ -188,74 +189,24 @@ def _run_misspecification_experiment(
         n_az=n_a,
         oblate=True,
         beam_h=0.0,
-        oblate_cache=cache_true,
+        oblate_cache=cache_t,
     )
-    scale_counts = total_counts / float(np.sum(truth["tot_occ"]))
-    lam_true = truth["tot_occ"] * scale_counts
-    counts = rng.poisson(lam_true).astype(np.float64)
+    lam_asimov = truth["tot_occ"] * (BIAS_TOTAL_COUNTS / float(np.sum(truth["tot_occ"])))
 
-    def _fit_model(use_occ: bool) -> dict[str, float]:
-        # Optimize (M, R_eq, theta_s_deg, zeta_s_deg) with exact analytic Poisson norm at each step.
-        def _obj(x: np.ndarray) -> float:
-            m_v, r_v, ths_d, zs_d = float(x[0]), float(x[1]), float(x[2]), float(x[3])
-            if not (1.05 <= m_v <= 2.35 and 9.5 <= r_v <= 15.8 and 95.0 <= ths_d <= 178.0):
-                return 1e12
-            if not (5.0 <= zs_d <= 65.0):
-                return 1e12
-            r_s = gp.schwarzschild_radius_km(m_v)
-            if r_v <= 2.1 * r_s:
-                return 1e12
-            oc = gp.OblateRayCache(m_v, r_v, SPIN_HZ, oblate=True, n_r=8, n_psi=96)
-            prof = _two_spot_bolometric(
-                m_v,
-                r_v,
-                inc_rad,
-                theta_p_rad,
-                np.radians(ths_d),
-                z_true,
-                np.radians(zs_d),
-                R_IN_BASE_KM,
-                n_ph=n_ph,
-                n_rad=n_r,
-                n_az=n_a,
-                oblate=True,
-                beam_h=0.0,
-                oblate_cache=oc,
-            )
-            f = prof["tot_occ"] if use_occ else prof["tot_no"]
-            f_sum = float(np.sum(f))
-            if f_sum <= 0.0:
-                return 1e12
-            lam = f * (float(np.sum(counts)) / f_sum)
-            return _poisson_neg_log_lik(counts, lam)
+    # Precompute dense 2D template cube over (M, R_eq) — reused for Asimov slices AND all trials!
+    m_grid = np.linspace(0.85, 1.95, n_grid)
+    r_grid = np.linspace(9.5, 14.5, n_grid)
+    tmpl_occ = np.full((n_grid, n_grid, n_ph), np.nan)
+    tmpl_no = np.full((n_grid, n_grid, n_ph), np.nan)
+    valid_mr = np.zeros((n_grid, n_grid), dtype=bool)
 
-        # Blind neutral starting point offset from truth.
-        x0 = np.array([1.50, 12.6, np.degrees(th_s_true) - 6.0, 28.0])
-        res = minimize(_obj, x0, method="Nelder-Mead", options={"maxiter": 120, "xatol": 1e-2})
-        return {
-            "mass_msun": float(res.x[0]),
-            "r_eq_km": float(res.x[1]),
-            "theta_s_deg": float(res.x[2]),
-            "zeta_s_deg": float(res.x[3]),
-            "neg_log_lik": float(res.fun),
-        }
-
-    fit_occ = _fit_model(use_occ=True)
-    fit_no = _fit_model(use_occ=False)
-
-    # 2D profile log-likelihood map over (M, R_eq) at fixed spot geometry for clean contours.
-    m_grid = np.linspace(1.05, 1.85, n_grid)
-    r_grid = np.linspace(9.8, 14.2, n_grid)
-    nll_occ = np.full((n_grid, n_grid), np.nan)
-    nll_no = np.full((n_grid, n_grid), np.nan)
-    c_sum = float(np.sum(counts))
     for i, m_v in enumerate(m_grid):
         r_s = gp.schwarzschild_radius_km(float(m_v))
         for j, r_v in enumerate(r_grid):
             if float(r_v) <= 2.1 * r_s:
                 continue
-            oc = gp.OblateRayCache(float(m_v), float(r_v), SPIN_HZ, oblate=True, n_r=8, n_psi=96)
-            prof = _two_spot_bolometric(
+            oc = gp.OblateRayCache(float(m_v), float(r_v), SPIN_HZ, oblate=True, n_r=10, n_psi=128)
+            pr = _two_spot_bolometric(
                 float(m_v),
                 float(r_v),
                 inc_rad,
@@ -271,23 +222,107 @@ def _run_misspecification_experiment(
                 beam_h=0.0,
                 oblate_cache=oc,
             )
-            nll_occ[i, j] = _poisson_neg_log_lik(
-                counts, prof["tot_occ"] * (c_sum / float(np.sum(prof["tot_occ"])))
+            tmpl_occ[i, j] = pr["tot_occ"] / float(np.sum(pr["tot_occ"]))
+            tmpl_no[i, j] = pr["tot_no"] / float(np.sum(pr["tot_no"]))
+            valid_mr[i, j] = True
+
+    def _eval_nll_grid(counts: np.ndarray, tmpl: np.ndarray) -> np.ndarray:
+        c_tot = float(np.sum(counts))
+        out = np.full((n_grid, n_grid), np.nan)
+        for i in range(n_grid):
+            for j in range(n_grid):
+                if valid_mr[i, j]:
+                    out[i, j] = _poisson_nll(counts, tmpl[i, j] * c_tot)
+        return out
+
+    nll_as_occ = _eval_nll_grid(lam_asimov, tmpl_occ)
+    nll_as_no = _eval_nll_grid(lam_asimov, tmpl_no)
+    dnll_occ = nll_as_occ - np.nanmin(nll_as_occ)
+    dnll_no = nll_as_no - np.nanmin(nll_as_no)
+
+    # Converged multi-start 2D continuous MLE on Asimov data (blind grid starts).
+    def _fit_2d_continuous(
+        counts: np.ndarray, use_occ: bool, nll_init_grid: np.ndarray
+    ) -> dict[str, object]:
+        c_tot = float(np.sum(counts))
+        # Start from grid minimum + two fixed neutral corner starts (never using truth!).
+        i0, j0 = np.unravel_index(int(np.nanargmin(nll_init_grid)), nll_init_grid.shape)
+        starts = [
+            np.array([m_grid[i0], r_grid[j0]]),
+            np.array([1.25, 11.2]),
+            np.array([1.60, 12.8]),
+        ]
+
+        def _obj(x: np.ndarray) -> float:
+            mv, rv = float(x[0]), float(x[1])
+            if not (0.82 <= mv <= 1.98 and 9.2 <= rv <= 14.8):
+                return 1e12
+            if rv <= 2.1 * gp.schwarzschild_radius_km(mv):
+                return 1e12
+            oc = gp.OblateRayCache(mv, rv, SPIN_HZ, oblate=True, n_r=10, n_psi=128)
+            pr = _two_spot_bolometric(
+                mv,
+                rv,
+                inc_rad,
+                theta_p_rad,
+                th_s_true,
+                z_true,
+                z_true,
+                R_IN_BASE_KM,
+                n_ph=n_ph,
+                n_rad=n_r,
+                n_az=n_a,
+                oblate=True,
+                beam_h=0.0,
+                oblate_cache=oc,
             )
-            nll_no[i, j] = _poisson_neg_log_lik(
-                counts, prof["tot_no"] * (c_sum / float(np.sum(prof["tot_no"])))
+            f = pr["tot_occ"] if use_occ else pr["tot_no"]
+            return _poisson_nll(counts, f * (c_tot / float(np.sum(f))))
+
+        best = None
+        for x0 in starts:
+            sol = minimize(
+                _obj,
+                x0,
+                method="Nelder-Mead",
+                options={"maxiter": 250, "xatol": 2e-3, "fatol": 1e-4},
             )
+            if best is None or float(sol.fun) < float(best.fun):
+                best = sol
+        return {
+            "mass_msun": float(best.x[0]),
+            "r_eq_km": float(best.x[1]),
+            "neg_log_lik": float(best.fun),
+            "converged": bool(best.success),
+            "nit": int(best.nit),
+        }
+
+    asimov_occ = _fit_2d_continuous(lam_asimov, True, nll_as_occ)
+    asimov_no = _fit_2d_continuous(lam_asimov, False, nll_as_no)
+
+    # Repeated Poisson ensemble evaluated rapidly on the exact 2D template cube.
+    tr_occ = np.zeros((n_trials, 2))
+    tr_no = np.zeros((n_trials, 2))
+    for k in range(n_trials):
+        c_k = rng.poisson(lam_asimov).astype(np.float64)
+        go = _eval_nll_grid(c_k, tmpl_occ)
+        gn = _eval_nll_grid(c_k, tmpl_no)
+        io, jo = np.unravel_index(int(np.nanargmin(go)), go.shape)
+        in_, jn = np.unravel_index(int(np.nanargmin(gn)), gn.shape)
+        tr_occ[k] = [m_grid[io], r_grid[jo]]
+        tr_no[k] = [m_grid[in_], r_grid[jn]]
 
     return {
-        "counts": counts,
-        "lam_true": lam_true,
-        "fit_occ": fit_occ,
-        "fit_no": fit_no,
+        "lam_asimov": lam_asimov,
         "m_grid": m_grid,
         "r_grid": r_grid,
-        "dnll_occ": nll_occ - np.nanmin(nll_occ),
-        "dnll_no": nll_no - np.nanmin(nll_no),
-        "delta_nll_misspec": float(fit_no["neg_log_lik"] - fit_occ["neg_log_lik"]),
+        "dnll_occ": dnll_occ,
+        "dnll_no": dnll_no,
+        "asimov_occ": asimov_occ,
+        "asimov_no": asimov_no,
+        "delta_nll_asimov": float(asimov_no["neg_log_lik"] - asimov_occ["neg_log_lik"]),
+        "trials_occ": tr_occ,
+        "trials_no": tr_no,
     }
 
 
@@ -366,7 +401,7 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
     f2_ex_tot = f2_ex["tot_occ"] / norm_f2
     f2_ex_p2_occ = f2_ex["p2_occ"] / norm_f2
 
-    # 3. Fig. 3: 4D Monte Carlo Relative Obscuration scan on oblate star.
+    # 3. Fig. 3: 4D MC Relative Obscuration scan on oblate star (full zeta in (0, 90) deg).
     rng_scan = np.random.default_rng(child_seeds[0])
     n_scan = cfg["n_scan"]
     cache_obl = gp.OblateRayCache(
@@ -375,7 +410,7 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
     scan_cos_i = rng_scan.uniform(1e-4, 1.0 - 1e-6, size=n_scan)
     scan_cos_th = rng_scan.uniform(-1.0 + 1e-6, 1.0 - 1e-6, size=n_scan)
     scan_r_in = rng_scan.uniform(12.0, 30.0, size=n_scan)
-    scan_zeta_deg = rng_scan.uniform(0.5, 90.0, size=n_scan)
+    scan_zeta_deg = rng_scan.uniform(0.01, 90.0, size=n_scan)
     scan_i_deg = np.degrees(np.arccos(scan_cos_i))
     scan_th_deg = np.degrees(np.arccos(scan_cos_th))
     scan_f_no = np.zeros(n_scan)
@@ -400,9 +435,8 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
     scan_ro = np.where(
         valid_scan, (scan_f_no - scan_f_occ) / np.where(valid_scan, scan_f_no, 1.0), np.nan
     )
-    n_self_eclipsed = int(np.sum(~valid_scan))
 
-    # 4. Fig. 4: Scenario A & B oblate pulse profiles (isotropic h=0 & forward-beamed h=+0.5).
+    # 4. Fig. 4: Scenario A & B oblate pulse profiles (self-normalized & common-normalized).
     inc_sc = float(np.arccos(SCEN_COS_I))
     th_a = float(np.arccos(SCEN_A_COS_TH_P))
     th_b = float(np.arccos(SCEN_B_COS_TH_P))
@@ -422,6 +456,7 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         n_az=cfg["n_az"],
         oblate=True,
         beam_h=0.0,
+        oblate_cache=cache_obl,
     )
     sc_b_iso = _two_spot_bolometric(
         M_BASE_MSUN,
@@ -437,6 +472,7 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         n_az=cfg["n_az"],
         oblate=True,
         beam_h=0.0,
+        oblate_cache=cache_obl,
     )
     sc_a_beam = _two_spot_bolometric(
         M_BASE_MSUN,
@@ -452,6 +488,7 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         n_az=cfg["n_az"],
         oblate=True,
         beam_h=0.5,
+        oblate_cache=cache_obl,
     )
     sc_b_beam = _two_spot_bolometric(
         M_BASE_MSUN,
@@ -467,14 +504,23 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         n_az=cfg["n_az"],
         oblate=True,
         beam_h=0.5,
+        oblate_cache=cache_obl,
     )
 
-    # 5. Controlled Poisson misspecification & (M, R_eq) profile-likelihood bias diagnostic.
-    bias_a = _run_misspecification_experiment(
-        th_a, inc_sc, cfg["n_bias_grid"], np.random.default_rng(child_seeds[1])
+    # 5. Fixed-geometry Asimov + repeated-Poisson (M, R_eq) misspecification diagnostic.
+    bias_a = _run_fixed_geom_bias_diagnostic(
+        th_a,
+        inc_sc,
+        cfg["n_bias_grid"],
+        cfg["n_bias_trials"],
+        np.random.default_rng(child_seeds[1]),
     )
-    bias_b = _run_misspecification_experiment(
-        th_b, inc_sc, cfg["n_bias_grid"], np.random.default_rng(child_seeds[2])
+    bias_b = _run_fixed_geom_bias_diagnostic(
+        th_b,
+        inc_sc,
+        cfg["n_bias_grid"],
+        cfg["n_bias_trials"],
+        np.random.default_rng(child_seeds[2]),
     )
 
     elapsed_s = time.perf_counter() - t0
@@ -502,8 +548,10 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         scan_ro=scan_ro,
         sc_phases=sc_a_iso["phases"],
         sc_a_occ_iso=sc_a_iso["tot_occ"] / float(np.mean(sc_a_iso["tot_occ"])),
+        sc_a_occ_common=sc_a_iso["tot_occ"] / float(np.mean(sc_a_iso["tot_no"])),
         sc_a_no_iso=sc_a_iso["tot_no"] / float(np.mean(sc_a_iso["tot_no"])),
         sc_b_occ_iso=sc_b_iso["tot_occ"] / float(np.mean(sc_b_iso["tot_occ"])),
+        sc_b_occ_common=sc_b_iso["tot_occ"] / float(np.mean(sc_b_iso["tot_no"])),
         sc_b_no_iso=sc_b_iso["tot_no"] / float(np.mean(sc_b_iso["tot_no"])),
         sc_a_occ_beam=sc_a_beam["tot_occ"] / float(np.mean(sc_a_beam["tot_occ"])),
         sc_a_no_beam=sc_a_beam["tot_no"] / float(np.mean(sc_a_beam["tot_no"])),
@@ -511,16 +559,26 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         sc_b_no_beam=sc_b_beam["tot_no"] / float(np.mean(sc_b_beam["tot_no"])),
         bias_m_grid=bias_a["m_grid"],
         bias_r_grid=bias_a["r_grid"],
+        bias_a_lam_asimov=bias_a["lam_asimov"],
+        bias_b_lam_asimov=bias_b["lam_asimov"],
         bias_a_dnll_occ=bias_a["dnll_occ"],
         bias_a_dnll_no=bias_a["dnll_no"],
         bias_b_dnll_occ=bias_b["dnll_occ"],
         bias_b_dnll_no=bias_b["dnll_no"],
+        bias_a_trials_occ=bias_a["trials_occ"],
+        bias_a_trials_no=bias_a["trials_no"],
+        bias_b_trials_occ=bias_b["trials_occ"],
+        bias_b_trials_no=bias_b["trials_no"],
     )
 
     ro_valid = scan_ro[valid_scan]
     hi_i = valid_scan & (scan_i_deg >= 75.0)
     lo_i = valid_scan & (scan_i_deg <= 30.0)
-    south_p = valid_scan & (scan_th_deg >= 155.0)
+    south_p = valid_scan & (scan_th_deg >= 150.0)
+    sec_pos = f2_ex_p2_occ > 1e-3
+    rel_sec = float(
+        np.max(np.abs((f2_p2_occ[sec_pos] - f2_ex_p2_occ[sec_pos]) / f2_ex_p2_occ[sec_pos]))
+    )
 
     summary = {
         "scale": scale_name,
@@ -540,18 +598,23 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
             "primary_min": float(np.min(f2_p1_occ)),
             "secondary_occ_max": float(np.max(f2_p2_occ)),
             "secondary_no_occ_max": float(np.max(f2_p2_no)),
-            "max_abs_diff_eq2_vs_exact_tot": float(np.max(np.abs(f2_tot_occ - f2_ex_tot))),
-            "max_abs_diff_eq2_vs_exact_sec": float(np.max(np.abs(f2_p2_occ - f2_ex_p2_occ))),
+            "max_common_diff_eq2_vs_exact": float(np.max(np.abs(f2_tot_occ - f2_ex_tot))),
+            "max_rel_diff_tot_eq2_vs_exact": float(
+                np.max(np.abs((f2_tot_occ - f2_ex_tot) / f2_ex_tot))
+            ),
+            "max_rel_diff_sec_above_1e3": rel_sec,
         },
         "fig3_scan": {
             "n_draws": n_scan,
-            "n_self_eclipsed": n_self_eclipsed,
+            "n_self_eclipsed": int(np.sum(~valid_scan)),
             "mean_ro_all": float(np.mean(ro_valid)),
-            "mean_ro_low_inc": float(np.mean(scan_ro[lo_i])) if np.any(lo_i) else 0.0,
-            "mean_ro_high_inc": float(np.mean(scan_ro[hi_i])) if np.any(hi_i) else 0.0,
-            "mean_ro_south_pole": float(np.mean(scan_ro[south_p])) if np.any(south_p) else 0.0,
+            "se_ro_all": float(np.std(ro_valid) / np.sqrt(ro_valid.size)),
+            "mean_ro_low_inc_le30": float(np.mean(scan_ro[lo_i])) if np.any(lo_i) else 0.0,
+            "mean_ro_high_inc_ge75": float(np.mean(scan_ro[hi_i])) if np.any(hi_i) else 0.0,
+            "mean_ro_south_ge150": float(np.mean(scan_ro[south_p])) if np.any(south_p) else 0.0,
         },
         "fig4_bias_diagnostic": {
+            "total_counts_asimov": BIAS_TOTAL_COUNTS,
             "scenario_a_ro_bol": float(
                 (np.mean(sc_a_iso["tot_no"]) - np.mean(sc_a_iso["tot_occ"]))
                 / np.mean(sc_a_iso["tot_no"])
@@ -560,12 +623,18 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
                 (np.mean(sc_b_iso["tot_no"]) - np.mean(sc_b_iso["tot_occ"]))
                 / np.mean(sc_b_iso["tot_no"])
             ),
-            "scenario_a_fit_occ": bias_a["fit_occ"],
-            "scenario_a_fit_no_occ": bias_a["fit_no"],
-            "scenario_a_delta_nll": bias_a["delta_nll_misspec"],
-            "scenario_b_fit_occ": bias_b["fit_occ"],
-            "scenario_b_fit_no_occ": bias_b["fit_no"],
-            "scenario_b_delta_nll": bias_b["delta_nll_misspec"],
+            "scenario_a_asimov_occ": bias_a["asimov_occ"],
+            "scenario_a_asimov_no_occ": bias_a["asimov_no"],
+            "scenario_a_delta_nll_asimov": bias_a["delta_nll_asimov"],
+            "scenario_b_asimov_occ": bias_b["asimov_occ"],
+            "scenario_b_asimov_no_occ": bias_b["asimov_no"],
+            "scenario_b_delta_nll_asimov": bias_b["delta_nll_asimov"],
+            "scenario_a_trials_mean_no_occ": [
+                float(x) for x in np.mean(bias_a["trials_no"], axis=0)
+            ],
+            "scenario_b_trials_mean_no_occ": [
+                float(x) for x in np.mean(bias_b["trials_no"], axis=0)
+            ],
         },
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

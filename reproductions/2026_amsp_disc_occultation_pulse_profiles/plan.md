@@ -51,3 +51,13 @@ Strict physical units (`km`, `s`, `rad`, `Msun`, `Hz`) with explicit docstrings 
 6. **4D Relative Obscuration scan statistics (Fig. 3)**: Verify stored 4D scan arrays reproduce the $i \sim 50^\circ\text{–}60^\circ$ transition, south-pole $RO \to \sim 0.5\text{–}0.6$, monotonic decline with $R_{\rm in}$, and zero negative/out-of-bounds $RO$.
 7. **Scenario A & B profiles & misspecification bias (Fig. 4)**: Verify stored Scenario A/B profiles reproduce the A broad single-peak vs. B double-peak shapes and that omitting disc blocking on occulted Poisson data produces statistically significant parameter shift / $\Delta\ln\mathcal{L}$ bias.
 8. **Mesh & ray-table refinement convergence**: Independent refinement of cap mesh and phase count (`test` vs. `default`) changes Fig. 2 normalized profiles by $< 10^{-3}$ of mean flux.
+
+
+## Post-Audit Implementation Sync (`job_7e848057b2`)
+
+Following the independent `read-only` Codex audit (19 findings: 7 High, 8 Medium, 4 Low), all blocking and substantive findings were resolved before publishing:
+
+- **H1–H3 (`astrolab/gr_pulse_profile.py`)**: Implemented escaping oblate inward turning-point branch (verified on Codex's $\theta=45^\circ, \phi=180^\circ, \alpha=92^\circ$ counterexample), added boundary-layer `sinh` regularization + exact $\mathcal{J}_{\rm limb}$ identity, replaced linear $\cos\alpha$ interpolation in `OblateRayCache` with exact-radial-limit $\sin\alpha/\psi_e$ + `atan2(|r x k|, r.k)`, and replaced finite-difference arrival weights with exact analytic $1 - \beta\cos\xi$ (M5).
+- **H4–H5 & H7 (Inference diagnostic & metadata)**: Replaced unconverged single-start 4D Nelder–Mead with converged multi-start fixed-geometry Asimov + 16-trial repeated-Poisson $(M, R_{\rm eq})$ slices (`1.5e5` counts saved in `results.npz` and matched in `meta.yaml`), verifying exact `(1.400, 12.00)` matched recovery and deterministic Scenario A misspecification shift to `(1.10 Msun, 11.88 km)`.
+- **H6 & M1–M8 (Verification, mutation coverage & domain guards)**: Added complete 42-key NPZ schema verification (0 unverified arrays), branch-discriminating crossing test ($\phi=84.208^\circ$), independent approaching/receding Doppler/aberration/normal unit tests, refined Fig. 2 mesh convergence below `< 1e-3` (`9.1e-4`), refined Fig. 3 quadrature (`10 x 14 x 48`) across full $\zeta \in (0.01^\circ, 90^\circ)$, and enforced cache/beam/compactness validation.
+- **L1–L4 (Figures & deferred items)**: Moved all legends clear of curves, added common-normalized Scenario A/B curves, masked `<2`-draw Fig. 3 cells, annotated Fig. 1 60 km cutoff & green/blue ray outcomes, and explicitly documented deferred `diskbb` dilution / two-band / Fisher extras in `meta.yaml`.

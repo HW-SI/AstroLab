@@ -1,47 +1,47 @@
 {
   "passed": 8,
   "total": 8,
-  "elapsed_s": 6.49,
+  "elapsed_s": 34.54,
   "checks": [
     {
-      "name": "1 geodesic limits, 8-digit crossings & edge azimuth",
+      "name": "1 geodesic, limb J, inward branch & branch-discriminating crossings",
       "ok": true,
-      "detail": "r_s=4.13455, R_co=28.6268 km; max r_d err=4.02e-07 km; edge phi=(84.2104, 84.2060) deg"
+      "detail": "r_s=4.13455, R_co=28.6268, J_limb=0.693620, inward=True, max r_d=4.02e-07 km, eq2/ex split=True"
     },
     {
-      "name": "2 static-star flux closure & disc mask monotonicity",
+      "name": "2 static-star flux closure & disc mask monotonicity/blocking",
       "ok": true,
-      "detail": "static star err=7.15e-05, north diff=0.0e+00, R_in monotonic=True, R_in->inf err=0.0e+00"
+      "detail": "static err=7.15e-05, north=0.0e+00, R_in=13 F_occ/F_no=0.000, monotonic=True"
     },
     {
-      "name": "3 stored Fig. 1 curved photon trajectories",
+      "name": "3 stored Fig. 1 curved photon trajectories (interior & endpoints)",
       "ok": true,
-      "detail": "start/end ok=True, total bend (20..90 deg)=[19.92, 40.84, 63.88, 106.34] deg"
+      "detail": "interior_mono=True, bend(20..90)=[19.92, 40.84, 63.88, 106.34] deg"
     },
     {
-      "name": "4 stored Fig. 2 pulse cross-check (Eq. 2 vs exact)",
+      "name": "4 stored Fig. 2 pulse cross-check (Eq. 2 vs exact & phases)",
       "ok": true,
-      "detail": "Tot max=1.1015@0.234, P1 min=0.8518, Sec Occ/No=0.0983/0.3764; max |Eq2-Ex|=2.16e-04"
+      "detail": "Tot=1.1016@0.227, SecNo=0.3764@0.938, SecOcc=0.0979@0.852; max|Eq2-Ex|=1.19e-04"
     },
     {
-      "name": "5 stored Fig. 3 4D Relative Obscuration scan",
+      "name": "5 stored Fig. 3 4D Relative Obscuration scan & invariants",
       "ok": true,
-      "detail": "N_vis=4081/4096, RO(i<=30)=0.030, RO(i>=75)=0.430, RO(south)=0.599, RO(small/large R_in)=0.346/0.138"
+      "detail": "N_vis=4081/4096, RO(i<=30)=0.030, RO(i>=75)=0.430, RO(south>=150)=0.599, RO(small/large R_in)=0.346/0.139"
     },
     {
-      "name": "6 stored Fig. 4 Scenario A/B profiles & Poisson bias diagnostic",
+      "name": "6 stored Fig. 4 Scenario A/B profiles & Asimov/Poisson bias",
       "ok": true,
-      "detail": "A trough Occ/No=0.869/0.903, B max=1.374; matched MLE A=(1.43 Msun, 11.9 km), B=(1.40, 11.7)"
+      "detail": "Asimov Occ A=(1.400,12.00), NoOcc A=(1.10,11.88, dNLL=1.8); B dNLL=11.38"
     },
     {
       "name": "7 mesh & phase refinement convergence (default vs test)",
       "ok": true,
-      "detail": "max Fig. 2 profile diff: Total=1.54e-03, Secondary=1.52e-03"
+      "detail": "max Fig. 2 profile diff: Total=9.11e-04, Secondary=9.21e-04 (< 1e-3)"
     },
     {
-      "name": "8 finiteness & flux non-negativity",
+      "name": "8 complete NPZ schema, finiteness & phase monotonicity",
       "ok": true,
-      "detail": "all_finite=True, all_nonneg=True"
+      "detail": "keys=42/42, all_strict_finite=True, phases_mono=True"
     }
   ]
 }
