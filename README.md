@@ -31,6 +31,9 @@ Use the lab's isolated environment directly (no activation needed):
 ./.conda/bin/python -m pytest
 ./.conda/bin/python scripts/check_lab.py
 ./.conda/bin/python scripts/run_reproductions.py
+
+# Launch the local visual portal (http://127.0.0.1:8000)
+./.conda/bin/mkdocs serve -f docs/site/mkdocs.yml
 ```
 
 ## Core Documents

@@ -1,0 +1,146 @@
+/* AstroLab Gallery & Portal Styling */
+
+.al-hero {
+  padding: 1.4rem 1.6rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(63, 81, 181, 0.10), rgba(0, 150, 136, 0.10));
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  margin-bottom: 1.5rem;
+}
+
+.al-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.8rem;
+  margin-top: 1.1rem;
+}
+
+.al-stat {
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: var(--md-default-bg-color);
+  border: 1px solid rgba(128, 128, 128, 0.20);
+}
+
+.al-stat-num {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.al-stat-label {
+  font-size: 0.75rem;
+  opacity: 0.75;
+  margin-top: 0.2rem;
+}
+
+.al-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 1rem 0 1.2rem 0;
+}
+
+.al-search {
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  min-width: 220px;
+  font-size: 0.85rem;
+}
+
+.al-pill {
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: transparent;
+  color: var(--md-default-fg-color);
+  cursor: pointer;
+  font-size: 0.76rem;
+}
+
+.al-pill.active {
+  background: var(--md-primary-fg-color);
+  color: var(--md-primary-bg-color);
+  border-color: var(--md-primary-fg-color);
+}
+
+.al-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 1.1rem;
+}
+
+.al-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(128, 128, 128, 0.24);
+  background: var(--md-default-bg-color);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.al-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.al-card-thumb {
+  width: 100%;
+  height: 190px;
+  object-fit: contain;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.18);
+  padding: 0.35rem;
+}
+
+.al-card-body {
+  padding: 0.9rem 1rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  flex: 1;
+}
+
+.al-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.al-badge {
+  display: inline-block;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: rgba(63, 81, 181, 0.13);
+}
+
+.al-badge-reproduced { background: rgba(46, 125, 50, 0.18); color: #2e7d32; }
+.al-badge-partial { background: rgba(237, 108, 2, 0.18); color: #e65100; }
+.al-badge-qualitative { background: rgba(2, 136, 209, 0.18); color: #0277bd; }
+
+.al-card-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.al-card-summary {
+  font-size: 0.82rem;
+  opacity: 0.85;
+  margin: 0;
+}
+
+.al-card-meta {
+  font-size: 0.74rem;
+  opacity: 0.72;
+  margin-top: auto;
+  padding-top: 0.35rem;
+}

@@ -22,6 +22,11 @@ dev = [
     "black",
     "ruff",
 ]
+docs = [
+    "mkdocs-material",
+    "mkdocstrings-python",
+    "pymdown-extensions",
+]
 
 [tool.setuptools.packages.find]
 include = ["astrolab*"]

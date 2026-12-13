@@ -1,0 +1,559 @@
+"""MkDocs hook that generates the AstroLab portal dynamically from repository files."""
+
+from __future__ import annotations
+
+import html
+import pathlib
+import posixpath
+import re
+
+import yaml
+from mkdocs.structure.files import File
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+REPRO_DIR = ROOT / "reproductions"
+METHODS_DIR = ROOT / "methods"
+ASTROLAB_DIR = ROOT / "astrolab"
+SCOUTING_DIR = ROOT / "scouting"
+DOCS_DIR = ROOT / "docs"
+IMAGES = {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"}
+MD_LINK = re.compile(r"(\]\()([^)\s]+)(\))")
+
+ABOUT_DOCS = [
+    ("Vision", "docs/vision.md", "about/vision.md"),
+    ("Architecture", "docs/architecture.md", "about/architecture.md"),
+    ("Tri-Agent Workflow", "docs/workflow.md", "about/workflow.md"),
+    ("Reproduction Format", "reproductions/README.md", "about/reproductions.md"),
+    ("Agent Guide", "AGENTS.md", "about/agents.md"),
+]
+
+
+def _public_components() -> list[str]:
+    comps: list[str] = []
+    for py_file in sorted(ASTROLAB_DIR.glob("*.py")):
+        if py_file.stem != "__init__" and not py_file.stem.startswith("_"):
+            comps.append(f"astrolab.{py_file.stem}")
+    return comps
+
+
+def _load_reproductions() -> list[dict]:
+    items: list[dict] = []
+    if not REPRO_DIR.exists():
+        return items
+    for folder in sorted(REPRO_DIR.iterdir(), reverse=True):
+        meta_path = folder / "meta.yaml"
+        if folder.is_dir() and meta_path.exists():
+            meta = yaml.safe_load(meta_path.read_text(encoding="utf-8")) or {}
+            meta["_slug"] = folder.name
+            meta["_dir"] = folder
+            items.append(meta)
+    return items
+
+
+def _load_methods() -> list[pathlib.Path]:
+    if not METHODS_DIR.exists():
+        return []
+    return sorted(p for p in METHODS_DIR.glob("*.md") if p.name not in {"INDEX.md", "TEMPLATE.md"})
+
+
+def _load_scouting() -> tuple[list[dict], list[pathlib.Path]]:
+    queue_path = SCOUTING_DIR / "queue.yaml"
+    candidates: list[dict] = []
+    if queue_path.exists():
+        data = yaml.safe_load(queue_path.read_text(encoding="utf-8")) or {}
+        candidates = data.get("candidates", []) or []
+    surveys_dir = SCOUTING_DIR / "surveys"
+    surveys = sorted(surveys_dir.glob("*.md")) if surveys_dir.exists() else []
+    return candidates, surveys
+
+
+def _first_title(md_path: pathlib.Path, fallback: str) -> str:
+    for line in md_path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("# "):
+            return line[2:].strip()
+    return fallback
+
+
+def _generated_file(path: str, content: str, config) -> File:
+    return File.generated(config, path, content=content)
+
+
+def _relink(text: str, source_repo_path: str, site_page: str, mapping: dict[str, str]) -> str:
+    """Rewrite repo-relative Markdown links to their generated site pages."""
+
+    def repl(match: re.Match[str]) -> str:
+        target = match.group(2)
+        if re.match(r"^[a-z]+:|^#|^/", target):
+            return match.group(0)
+        path_part, sep, anchor = target.partition("#")
+        repo_target = posixpath.normpath(
+            posixpath.join(posixpath.dirname(source_repo_path), path_part)
+        )
+        if repo_target in mapping:
+            rel = posixpath.relpath(mapping[repo_target], posixpath.dirname(site_page) or ".")
+            return f"{match.group(1)}{rel}{sep}{anchor}{match.group(3)}"
+        return match.group(0)
+
+    return MD_LINK.sub(repl, text)
+
+
+def _render_home(
+    repros: list[dict],
+    methods: list[pathlib.Path],
+    components: list[str],
+    candidates: list[dict],
+) -> str:
+    all_tags = sorted({t for r in repros for t in r.get("tags", [])})
+    all_statuses = sorted({r.get("status", "") for r in repros if r.get("status")})
+
+    pills = ['<button class="al-pill active" data-filter-value="all">All</button>']
+    for st in all_statuses:
+        pills.append(
+            f'<button class="al-pill" data-filter-value="status:{html.escape(st)}">'
+            f"{html.escape(st.title())}</button>"
+        )
+    for tag in all_tags:
+        pills.append(
+            f'<button class="al-pill" data-filter-value="tag:{html.escape(tag)}">'
+            f"{html.escape(tag)}</button>"
+        )
+
+    cards: list[str] = []
+    for r in repros:
+        slug = r["_slug"]
+        title = html.escape(r.get("title", slug))
+        summary = html.escape(r.get("summary", ""))
+        status = r.get("status", "partial")
+        evidence = r.get("evidence_level", "L1")
+        year = r.get("year", "")
+        arxiv = r.get("arxiv_id", "")
+        tags = r.get("tags", [])
+        comps = r.get("components", [])
+
+        thumb_html = ""
+        for out in r.get("outputs", []):
+            p = out.get("path", "")
+            if pathlib.Path(p).suffix.lower() in IMAGES:
+                thumb_html = (
+                    f'<img class="al-card-thumb" src="reproductions/{slug}/{p}" '
+                    f'alt="{title}" loading="lazy">'
+                )
+                break
+
+        facets = [f"status:{status}", f"evidence:{evidence}"]
+        facets.extend(f"tag:{t}" for t in tags)
+        facets.extend(f"comp:{c}" for c in comps)
+        search_blob = " ".join(
+            [slug, r.get("title", ""), r.get("summary", ""), str(arxiv), *tags, *comps]
+        )
+
+        badge_cls = f"al-badge al-badge-{html.escape(status)}"
+        badges = [
+            f'<span class="{badge_cls}">{html.escape(status)}</span>',
+            f'<span class="al-badge">{html.escape(evidence)}</span>',
+        ]
+        for t in tags[:3]:
+            badges.append(f'<span class="al-badge">{html.escape(t)}</span>')
+
+        meta_parts = [p for p in [str(year), f"arXiv:{arxiv}" if arxiv else ""] if p]
+        if comps:
+            meta_parts.append(f"{len(comps)} component(s)")
+
+        cards.append(
+            f'<div class="al-card" data-search="{html.escape(search_blob)}" '
+            f'data-facets="{html.escape(",".join(facets))}">\n'
+            f'  <a href="reproductions/{slug}/">{thumb_html}</a>\n'
+            f'  <div class="al-card-body">\n'
+            f'    <div class="al-badges">{"".join(badges)}</div>\n'
+            f'    <h3 class="al-card-title"><a href="reproductions/{slug}/">{title}</a></h3>\n'
+            f'    <p class="al-card-summary">{summary}</p>\n'
+            f'    <div class="al-card-meta">{" · ".join(meta_parts)}</div>\n'
+            f"  </div>\n"
+            f"</div>"
+        )
+
+    if cards:
+        gallery_block = (
+            '<div class="al-filters">\n'
+            '  <input id="al-gallery-search" class="al-search" type="search" '
+            'placeholder="Filter by title, arXiv, tag, component...">\n'
+            f'  {"".join(pills)}\n'
+            "</div>\n\n"
+            '<div class="al-grid">\n' + "\n".join(cards) + "\n</div>"
+        )
+    else:
+        gallery_block = (
+            "> No paper reproductions merged yet. Check the [Scouting Queue](scouting/index.md) "
+            "to follow papers currently being surveyed and reproduced."
+        )
+
+    return f"""---
+hide:
+  - navigation
+  - toc
+---
+
+<div class="al-hero">
+  <h1>AstroLab</h1>
+  <p>
+    An independent, objective research laboratory that surveys and reproduces scientific papers
+    to distill reusable <strong>computational primitives</strong> and
+    <strong>methodology playbooks</strong>.
+  </p>
+  <div class="al-stats">
+    <div class="al-stat">
+      <div class="al-stat-num">{len(repros)}</div>
+      <div class="al-stat-label">Reproductions</div>
+    </div>
+    <div class="al-stat">
+      <div class="al-stat-num">{len(methods)}</div>
+      <div class="al-stat-label">Distilled Methods</div>
+    </div>
+    <div class="al-stat">
+      <div class="al-stat-num">{len(components)}</div>
+      <div class="al-stat-label">Toolkit Modules</div>
+    </div>
+    <div class="al-stat">
+      <div class="al-stat-num">{len(candidates)}</div>
+      <div class="al-stat-label">Scouted Papers</div>
+    </div>
+  </div>
+</div>
+
+## Reproduction Gallery
+
+{gallery_block}
+"""
+
+
+def _render_reproduction_page(r: dict) -> str:
+    slug = r["_slug"]
+    folder: pathlib.Path = r["_dir"]
+    title = r.get("title", slug)
+    authors = ", ".join(r.get("authors", []))
+    url = r.get("url", "")
+    arxiv = r.get("arxiv_id", "")
+    journal = r.get("journal", "")
+    status = r.get("status", "partial")
+    evidence = r.get("evidence_level", "L1")
+
+    lines = [f"# {title}", ""]
+    citation_bits = []
+    if authors:
+        citation_bits.append(authors)
+    if journal:
+        citation_bits.append(journal)
+    if arxiv:
+        citation_bits.append(f"arXiv:{arxiv}")
+    if url:
+        citation_bits.append(f"[Paper Link]({url})")
+    if citation_bits:
+        lines.append(" · ".join(citation_bits))
+        lines.append("")
+
+    lines.append(
+        f"**Status:** `{status}` · **Evidence Level:** `{evidence}` · "
+        f"**Tags:** {', '.join(f'`{t}`' for t in r.get('tags', []))}"
+    )
+    lines.append("")
+
+    if r.get("summary"):
+        lines.append(f"> {r['summary']}")
+        lines.append("")
+
+    outputs = r.get("outputs", [])
+    if outputs:
+        lines.append("## Reproduced Figures & Outputs")
+        lines.append("")
+        for out in outputs:
+            target = out.get("target", "")
+            path = out.get("path", "")
+            if pathlib.Path(path).suffix.lower() in IMAGES:
+                lines.append(f"### {target}")
+                lines.append("")
+                lines.append(f"![{target}]({path})")
+                lines.append("")
+            else:
+                lines.append(f"- **{target}**: `{path}`")
+        lines.append("")
+
+    if r.get("setup"):
+        lines.extend(["## Setup", "", r["setup"], ""])
+    if r.get("description"):
+        lines.extend(["## Agreement, Simplifications & Discrepancies", "", r["description"], ""])
+    if r.get("paper_scale"):
+        lines.extend(["## Paper-Scale Feasibility", "", r["paper_scale"], ""])
+
+    scales = r.get("scales", {})
+    if scales:
+        lines.extend(
+            [
+                "## Scales & Runtimes",
+                "",
+                "| Scale | Device | Runtime | Notes |",
+                "|---|---|---|---|",
+            ]
+        )
+        for sname, sinfo in scales.items():
+            if isinstance(sinfo, dict):
+                lines.append(
+                    f"| `{sname}` | {sinfo.get('device', '-')} | "
+                    f"{sinfo.get('runtime', '-')} | {sinfo.get('memory', '-')} |"
+                )
+        lines.append("")
+
+    comps = r.get("components", [])
+    methods = r.get("methods", [])
+    if comps or methods:
+        lines.append("## Extracted Assets")
+        lines.append("")
+        if comps:
+            comp_links = [f"[`{c}`](../../toolkit/{c.removeprefix('astrolab.')}.md)" for c in comps]
+            lines.append(f"- **Toolkit Components:** {', '.join(comp_links)}")
+        if methods:
+            m_links = [f"[`{pathlib.Path(m).stem}`](../../{m})" for m in methods]
+            lines.append(f"- **Method Cards:** {', '.join(m_links)}")
+        lines.append("")
+
+    readme_path = folder / "README.md"
+    if readme_path.exists():
+        lines.extend(["## Extended Notes", "", readme_path.read_text(encoding="utf-8"), ""])
+
+    plan_path = folder / "plan.md"
+    if plan_path.exists():
+        lines.extend(
+            [
+                '??? note "Reproduction Plan (`plan.md`)"',
+                "",
+                "\n".join(f"    {ln}" for ln in plan_path.read_text(encoding="utf-8").splitlines()),
+                "",
+            ]
+        )
+
+    for code_name in ("main.py", "verify.py", "figures.py"):
+        code_path = folder / code_name
+        if code_path.exists():
+            code_txt = code_path.read_text(encoding="utf-8")
+            lines.extend(
+                [
+                    f'??? code "Source: `{code_name}`"',
+                    "",
+                    "    ```python",
+                    "\n".join(f"    {ln}" for ln in code_txt.splitlines()),
+                    "    ```",
+                    "",
+                ]
+            )
+
+    return "\n".join(lines)
+
+
+def _render_scouting_index(candidates: list[dict], surveys: list[pathlib.Path]) -> str:
+    lines = [
+        "# Scouting Queue & Paper Surveys",
+        "",
+        "Papers discovered autonomously by Codex or submitted manually for survey & reproduction.",
+        "",
+    ]
+    if candidates:
+        lines.extend(
+            [
+                "| Paper | Year | arXiv / DOI | Status | Survey |",
+                "|---|---|---|---|---|",
+            ]
+        )
+        for c in candidates:
+            title = c.get("title", c.get("slug", "Untitled"))
+            year = c.get("year", "-")
+            ref = c.get("arxiv_id") or c.get("doi") or "-"
+            status = c.get("status", "proposed")
+            slug = c.get("slug", "")
+            survey_link = (
+                f"[Survey]({slug}.md)"
+                if slug and (SCOUTING_DIR / "surveys" / f"{slug}.md").exists()
+                else "-"
+            )
+            lines.append(f"| {title} | {year} | `{ref}` | `{status}` | {survey_link} |")
+        lines.append("")
+    else:
+        lines.append("> No papers in the scouting queue yet.")
+        lines.append("")
+
+    if surveys:
+        lines.append("## Deep Survey Cards")
+        lines.append("")
+        for s in surveys:
+            title = _first_title(s, s.stem)
+            lines.append(f"- [{title}]({s.name})")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def on_files(files, config):
+    repros = _load_reproductions()
+    methods = _load_methods()
+    components = _public_components()
+    candidates, surveys = _load_scouting()
+
+    fan_in: dict[str, list[str]] = {c: [] for c in components}
+    for r in repros:
+        for c in r.get("components", []):
+            if c in fan_in:
+                fan_in[c].append(r["_slug"])
+
+    # 1. Home / Gallery
+    files.append(
+        _generated_file("index.md", _render_home(repros, methods, components, candidates), config)
+    )
+
+    # 2. Reproductions + output assets
+    repro_nav: list[dict[str, str]] = []
+    for r in repros:
+        slug = r["_slug"]
+        folder: pathlib.Path = r["_dir"]
+        page_path = f"reproductions/{slug}/index.md"
+        files.append(_generated_file(page_path, _render_reproduction_page(r), config))
+        repro_nav.append({r.get("title", slug): page_path})
+
+        out_dir = folder / "outputs"
+        if out_dir.exists():
+            for asset in sorted(out_dir.rglob("*")):
+                if asset.is_file() and asset.suffix.lower() in IMAGES:
+                    rel = asset.relative_to(folder).as_posix()
+                    files.append(
+                        File.generated(
+                            config,
+                            f"reproductions/{slug}/{rel}",
+                            content=asset.read_bytes(),
+                        )
+                    )
+
+    page_map: dict[str, str] = {
+        "methods/INDEX.md": "methods/index.md",
+        "methods/TEMPLATE.md": "methods/TEMPLATE.md",
+        "scouting/README.md": "scouting/index.md",
+        "docs/records/README.md": "records/index.md",
+    }
+    for _label, src_rel, dest_rel in ABOUT_DOCS:
+        page_map[src_rel] = dest_rel
+    for m in methods:
+        page_map[f"methods/{m.name}"] = f"methods/{m.name}"
+
+    # 3. Methods Knowledge Base
+    methods_index = _relink(
+        (METHODS_DIR / "INDEX.md").read_text(encoding="utf-8"),
+        "methods/INDEX.md",
+        "methods/index.md",
+        page_map,
+    )
+    files.append(_generated_file("methods/index.md", methods_index, config))
+    template_path = METHODS_DIR / "TEMPLATE.md"
+    if template_path.exists():
+        files.append(
+            _generated_file(
+                "methods/TEMPLATE.md", template_path.read_text(encoding="utf-8"), config
+            )
+        )
+    method_nav: list = ["methods/index.md"]
+    for m in methods:
+        files.append(
+            _generated_file(
+                f"methods/{m.name}",
+                _relink(
+                    m.read_text(encoding="utf-8"),
+                    f"methods/{m.name}",
+                    f"methods/{m.name}",
+                    page_map,
+                ),
+                config,
+            )
+        )
+        method_nav.append({_first_title(m, m.stem): f"methods/{m.name}"})
+
+    # 4. Toolkit Component Reference
+    tk_lines = [
+        "# Toolkit Reference (`astrolab`)",
+        "",
+        "Reusable scientific primitives extracted from paper reproductions.",
+        "",
+    ]
+    tk_nav: list = ["toolkit/index.md"]
+    if components:
+        tk_lines.extend(["| Module | Used By (Fan-in) |", "|---|---|"])
+        for comp in components:
+            short = comp.removeprefix("astrolab.")
+            users = fan_in.get(comp, [])
+            user_str = (
+                ", ".join(f"[`{u}`](../reproductions/{u}/index.md)" for u in users)
+                if users
+                else "—"
+            )
+            tk_lines.append(f"| [`{comp}`]({short}.md) | {len(users)} ({user_str}) |")
+
+            comp_md = (
+                f"# `{comp}`\n\n" f"**Used by ({len(users)}):** {user_str}\n\n" f"::: {comp}\n"
+            )
+            files.append(_generated_file(f"toolkit/{short}.md", comp_md, config))
+            tk_nav.append({comp: f"toolkit/{short}.md"})
+    else:
+        tk_lines.append("> No public toolkit modules extracted yet.")
+    files.append(_generated_file("toolkit/index.md", "\n".join(tk_lines), config))
+
+    # 5. Scouting Queue
+    files.append(
+        _generated_file("scouting/index.md", _render_scouting_index(candidates, surveys), config)
+    )
+    scouting_nav: list = ["scouting/index.md"]
+    for s in surveys:
+        files.append(_generated_file(f"scouting/{s.name}", s.read_text(encoding="utf-8"), config))
+        scouting_nav.append({_first_title(s, s.stem): f"scouting/{s.name}"})
+
+    # 6. Records (ADRs & Journal)
+    rec_readme = (DOCS_DIR / "records" / "README.md").read_text(encoding="utf-8")
+    files.append(_generated_file("records/index.md", rec_readme, config))
+    rec_nav: list = ["records/index.md"]
+
+    decisions_dir = DOCS_DIR / "records" / "decisions"
+    decision_nav: list[dict[str, str]] = []
+    if decisions_dir.exists():
+        for d in sorted(decisions_dir.glob("*.md")):
+            files.append(
+                _generated_file(
+                    f"records/decisions/{d.name}", d.read_text(encoding="utf-8"), config
+                )
+            )
+            decision_nav.append({_first_title(d, d.stem): f"records/decisions/{d.name}"})
+    if decision_nav:
+        rec_nav.append({"Decisions": decision_nav})
+
+    journal_dir = DOCS_DIR / "records" / "journal"
+    journal_nav: list[dict[str, str]] = []
+    if journal_dir.exists():
+        for j in sorted(journal_dir.glob("*.md"), reverse=True):
+            files.append(
+                _generated_file(f"records/journal/{j.name}", j.read_text(encoding="utf-8"), config)
+            )
+            journal_nav.append({_first_title(j, j.stem): f"records/journal/{j.name}"})
+    if journal_nav:
+        rec_nav.append({"Journal": journal_nav})
+
+    # 7. About docs
+    about_nav: list[dict[str, str]] = []
+    for label, src_rel, dest_rel in ABOUT_DOCS:
+        src = ROOT / src_rel
+        if src.exists():
+            txt = _relink(src.read_text(encoding="utf-8"), src_rel, dest_rel, page_map)
+            files.append(_generated_file(dest_rel, txt, config))
+            about_nav.append({label: dest_rel})
+
+    nav: list = [{"Gallery": "index.md"}]
+    if repro_nav:
+        nav.append({"Reproductions": repro_nav})
+    nav.append({"Methods": method_nav})
+    nav.append({"Toolkit": tk_nav})
+    nav.append({"Scouting": scouting_nav})
+    nav.append({"Records": rec_nav})
+    nav.append({"About": about_nav})
+    config["nav"] = nav
+
+    return files
