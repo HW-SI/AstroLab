@@ -23,47 +23,44 @@ methods:
 status: "partial"
 evidence_level: "L4"
 scales:
-  test: {device: cpu, runtime: "0.3 s compute (~13 s cold matplotlib)", memory: "174 MiB peak RSS"}
-  default: {device: cpu, runtime: "2.1 s compute (~14 s cold matplotlib)", memory: "375 MiB peak RSS"}
-  paper: {device: cpu, runtime: "7.7 s compute (~18 s cold matplotlib)", memory: "635 MiB peak RSS"}
+  test: {device: cpu, runtime: "0.3 s compute", memory: "174 MiB peak RSS"}
+  default: {device: cpu, runtime: "2.1 s compute", memory: "375 MiB peak RSS"}
+  paper: {device: cpu, runtime: "7.7 s compute", memory: "635 MiB peak RSS"}
 summary: >-
-  Galactic star clusters as a second cosmic-ray population between the knee and the ankle:
-  OB-association source census, eight-species rigidity-cutoff injection, and steady-state
-  thin-disk/diffusive-halo transport with catastrophic losses and causal weak-shock
-  re-acceleration, solved in Hankel space at Earth's off-axis position.
-setup: >-
-  Bronfman Gaussian surface density nu(r) = 14 exp[-(r - 4.675)^2/9] kpc^-2 on a 20 kpc disk;
-  per-cluster injection Q_i(p) = Q0_i (A p)^-q_i exp[-A p/(Z p_max)] with p_max c = 5e7 GeV
-  and Table 1 indices/abundances; f = 0.05 of the quoted <L_w> = 4.5e37 erg/s per cluster
-  (exact L^-2 moment 4.6517e37 erg/s reported separately). Transport: D = 9e28 beta
-  (rho/3 GV)^0.33 cm^2/s, H = 5 kpc, column 7.964e20 cm^-2, zeta = eta V nu_SN = 1.0444e7 cm/s,
-  s = 4.5, p0 = 0.44458 GeV/c (100 MeV/n). sigma(p): Kelner et al. (2006) Eq. 79 for protons,
-  Letaw et al. (1983) with the standard 0.8 He correction (Thoudam & Hoerandel 2013) for A > 1
-  (reconstruction choice). N(r_obs, p) = int k dk S(k) B_k(p)/L_k(p) with the exact azimuthal
-  kernel J0(kr)J0(kr') on an unbounded radial halo with source truncated at R = 20 kpc (imposing
-  an absorbing wall N(R)=0 via discrete Fourier-Bessel modes lowers 50 PeV intensity by 0.07%).
-  B_k(p) uses an O(N_k N_p) locally rescaled causal recurrence. I = v N_E/(4 pi) at kinetic
-  energy per nucleus E (Fig. 4 caption writes c N_E/(4 pi); difference negligible at PeV).
-description: >-
-  Targets Fig. 2 (bottom) and Fig. 3, plus a diagnostic figure: (a) the printed Eq. (4) kernel
-  J0[k(r - r')] gives k S(k) -> 2 r nu(r) = 46.83570 kpc^-1 at Earth, so the printed solution
-  diverges logarithmically with k_max (printed/exact proton density ratios grow 13.8-19.3x over
-  k_max = 12-96 kpc^-1); (b) a reconstructed Thoudam et al. (2016) SNR component + clusters and
-  Galactic <ln A>(E); (c) species-weighting sensitivity across Mode B (phenomenological number
-  weighting int Q_i dp ~ f_i), Mode A (energy weighting ~ f_i), and Mode M (mass-to-number
-  f_i/A_i from Eqs. 13-16). Because Bhadra et al. omit the Q0_i mapping, heavy-ion sigma(p),
-  spatial k cutoff, and extragalactic tables, these remain unresolved reproduction conditions.
-  At f = 0.05 under the convergent azimuthal kernel, Mode B peaks at 69.34 GeV^2 cm^-2 s^-1 sr^-1
-  near 3.94e7 GeV (53.46, 68.68, 57.31, 5.07, 1.33 at 1e7, 5e7, 1e8, 1e9, 2e9 GeV), ~5.2x below
-  the published Fig. 3 peak (~360); Mode M gives 38.23 at 5e7 GeV; even assigning 100% of
-  f <L_w> to protons yields an upper bound of 26.42 at 50 PeV (vs ~115 in Fig. 3).
-  Not reproduced: extragalactic UFA/MPCS components, observational overlays, Figs. 4-6.
-paper_scale: >-
-  The paper reports no grids, k cutoff, runtime or memory. The plan's paper scale (n_r=4096,
-  n_k=2048, n_p=1536, k_max=96 kpc^-1, low-k quadratic clustering) runs in ~7.7 s compute on
-  CPU (635 MiB peak RSS in standalone process; kernel_diagnostics accounts for most memory via
-  8x radial Bessel blocks) and agrees with default scale (2.1 s, 375 MiB RSS) to <= 2.5e-4
-  in total intensity and <= 1.1e-4 in <ln A> across 1e7-1e9 GeV.
+  Semi-analytic 2D Hankel-space model of Galactic star clusters as a second cosmic-ray
+  population between the knee ($3\,\mathrm{PeV}$) and the ankle ($4\times 10^9\,\mathrm{GeV}$),
+  combining rigidity-ordered eight-species injection, thin-disk losses, and weak-shock
+  re-acceleration.
+setup: |-
+  - **Source distribution**: Bronfman Gaussian OB-association surface density on a $20\,\mathrm{kpc}$ disk, evaluated off-axis at Earth ($r_{\mathrm{obs}} = 8.5\,\mathrm{kpc}$, $N_c \simeq 2191.5$ clusters):
+
+      $$
+      \nu(r) = 14 \exp\!\left[-\frac{(r - 4.675)^2}{3^2}\right]\,\mathrm{kpc}^{-2}
+      $$
+
+  - **Per-cluster injection**: Eight primary species (p, He, C, O, Ne, Mg, Si, Fe) with Table 1 slopes $q_i$ and rigidity cutoff $p_{\max} c = 5\times 10^7\,\mathrm{GeV}$, consuming $f = 5\%$ of the quoted mean wind power $\langle L_w \rangle = 4.5\times 10^{37}\,\mathrm{erg\,s}^{-1}$ (exact $L^{-2}$ moment: $4.6517\times 10^{37}\,\mathrm{erg\,s}^{-1}$):
+
+      $$
+      Q_i(p) = Q_{0,i}\,(A_i p)^{-q_i}\exp\!\left(-\frac{A_i p}{Z_i p_{\max}}\right)
+      $$
+
+  - **Halo diffusion & disk processes**: $D(\rho) = 9\times 10^{28}\,\beta\,(\rho / 3\,\mathrm{GV})^{0.33}\,\mathrm{cm}^2\,\mathrm{s}^{-1}$, halo half-height $H = 5\,\mathrm{kpc}$, gas column $n = 7.964\times 10^{20}\,\mathrm{cm}^{-2}$, weak-shock re-acceleration $\zeta = \eta V \nu_{\mathrm{SN}} = 1.0444\times 10^7\,\mathrm{cm\,s}^{-1}$ with $s = 4.5$, and low-energy truncation $p_0 = 0.44458\,\mathrm{GeV}/c$ ($100\,\mathrm{MeV/n}$).
+
+  - **Cross-sections & solver**: Kelner et al. (2006) Eq. (79) for protons and Letaw et al. (1983) with the standard $0.8$ He factor for $A > 1$; solved via the exact azimuthally averaged Hankel transform with an $O(N_k N_p)$ locally rescaled causal recurrence for $\mathcal{B}_k(p)$ and $I(E) = v N_E / (4\pi)$ at kinetic energy per nucleus $E$:
+
+      $$
+      N(r_{\mathrm{obs}}, p) = \frac{1}{\mathrm{kpc}^2}\int_0^\infty k\,dk\,\frac{S(k)\,\mathcal{B}_k(p)}{L_k(p)}, \qquad S(k) = \int_0^R r'\,\nu(r')\,J_0(k r_{\mathrm{obs}})J_0(k r')\,dr'
+      $$
+description: |-
+  - **Reproduced targets**: Fig. 2 (bottom) OB-association radial profile and Fig. 3 eight-species star-cluster spectra $E^3 I(E)$, plus a separate diagnostic figure covering off-axis kernel convergence, Galactic SNR + cluster synthesis with $\langle \ln A \rangle(E)$, and species-weighting sensitivity.
+  - **Agreement & amplitude gap**: Under the convergent azimuthal kernel at $f = 0.05$, Mode B (particle-number weighting $\int Q_i\,dp \propto f_i$, matching the Fig. 3 elemental hierarchy) peaks at $E^3 I = 69.35\,\mathrm{GeV}^2\,\mathrm{cm}^{-2}\,\mathrm{s}^{-1}\,\mathrm{sr}^{-1}$ near $3.94\times 10^7\,\mathrm{GeV}$ ($68.69$ at $50\,\mathrm{PeV}$), about $5.2\times$ below the published Fig. 3 peak ($\sim 360$). Strictly converting Table 1 mass fractions to particle numbers ($f_i/A_i$) yields $38.23$ at $50\,\mathrm{PeV}$; assigning $100\%$ of $f\langle L_w\rangle$ to protons gives an upper bound of $26.41$ at $50\,\mathrm{PeV}$ (vs. $\sim 115$ in Fig. 3).
+  - **Not reproduced**: Extragalactic UFA/MPCS curves (no per-species tables supplied) and observational data overlays (Figs. 4–6).
+caveats:
+  - "Eq. (4) off-axis kernel: the printed $J_0[k(r-r')]$ gives $k S(k) \\to 2 r \\nu(r) = 46.83570\\,\\mathrm{kpc}^{-1}$ at Earth ($r = 8.5\\,\\mathrm{kpc}$), causing logarithmic UV divergence ($13.8\\text{–}19.3\\times$ proton inflation over $k_{\\max} = 12\\text{–}96\\,\\mathrm{kpc}^{-1}$); we use the exact azimuthally averaged kernel $J_0(kr)J_0(kr')$."
+  - "Missing $Q_{0,i}$ prescription & heavy-ion $\\sigma_i(p)$: Table 1 gives wind mass fractions and unequal slopes $q_i$ without specifying the amplitude mapping; we document Mode B (number-weighted baseline), Mode A (energy-weighted), and Mode M ($f_i/A_i$) side by side."
+  - "Cutoff & radial boundary notes: the baseline wind termination shock estimate gives $\\sim 6\\,\\mathrm{PeV}$ for protons vs. the $50\\,\\mathrm{PeV}$ cutoff used in spectral plots; imposing a finite absorbing wall $N(R)=0$ at $R = 20\\,\\mathrm{kpc}$ changes $50\\,\\mathrm{PeV}$ flux by only $0.07\\%$."
+paper_scale: |-
+  The paper reports no grids, $k_{\max}$ cutoff, runtime, or memory. Our `paper` refinement scale ($N_r=4096$, $N_k=2048$, $N_p=1536$, $k_{\max}=96\,\mathrm{kpc}^{-1}$ with quadratic low-$k$ clustering) completes in $7.7\,\mathrm{s}$ compute on CPU ($635\,\mathrm{MiB}$ peak RSS, dominated by $8\times$ radial Bessel blocks in `kernel_diagnostics`) and agrees with `default` ($2.1\,\mathrm{s}$, $375\,\mathrm{MiB}$ RSS) to $\le 2.5\times 10^{-4}$ in total intensity and $\le 1.1\times 10^{-4}$ in $\langle \ln A \rangle$ across $10^7\text{–}10^9\,\mathrm{GeV}$.
 references:
   - path: reference/fig3_raster_points.csv
     source: "Approximate total-curve raster readings (+/-10% reading uncertainty) from Figure 3 (final_all_particle_stellar_wind_50pev.png) of arXiv:2312.06992v1"
@@ -76,5 +73,7 @@ outputs:
     path: outputs/fig_diagnostics.png
   - target: "Numerical arrays"
     path: outputs/results.npz
-  - target: "Summary and raster benchmark comparison"
+  - target: "Summary and diagnostic metrics"
     path: outputs/summary.json
+  - target: "Independent verification report"
+    path: outputs/verification.json

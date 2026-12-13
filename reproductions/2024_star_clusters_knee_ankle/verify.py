@@ -395,6 +395,13 @@ def main() -> int:
 
     failed = [name for name, ok, _ in RESULTS if not ok]
     elapsed = time.perf_counter() - start
+    report = {
+        "passed": len(RESULTS) - len(failed),
+        "total": len(RESULTS),
+        "elapsed_s": round(elapsed, 2),
+        "checks": [{"name": name, "ok": ok, "detail": detail} for name, ok, detail in RESULTS],
+    }
+    (out / "verification.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"{len(RESULTS) - len(failed)}/{len(RESULTS)} checks passed in {elapsed:.1f} s")
     return 1 if failed else 0
 

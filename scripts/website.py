@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import html
+import json
 import pathlib
 import posixpath
 import re
@@ -17,7 +19,9 @@ ASTROLAB_DIR = ROOT / "astrolab"
 SCOUTING_DIR = ROOT / "scouting"
 DOCS_DIR = ROOT / "docs"
 IMAGES = {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"}
+DOWNLOADABLE = IMAGES | {".json", ".npz", ".csv"}
 MD_LINK = re.compile(r"(\]\()([^)\s]+)(\))")
+INLINE_TEX_STRIP = re.compile(r"\$+([^$]+)\$+")
 
 ABOUT_DOCS = [
     ("Vision", "docs/vision.md", "about/vision.md"),
@@ -97,38 +101,65 @@ def _relink(text: str, source_repo_path: str, site_page: str, mapping: dict[str,
     return MD_LINK.sub(repl, text)
 
 
+def _plain_for_search(text: str) -> str:
+    return INLINE_TEX_STRIP.sub(r"\1", text).replace("\\", "")
+
+
+def _facet_row(label: str, group: str, values: list[tuple[str, str]]) -> str:
+    if not values:
+        return ""
+    pills = [
+        f'<button class="al-pill active" data-facet-group="{group}" '
+        'data-filter-value="all">All</button>'
+    ]
+    for value, display in values:
+        pills.append(
+            f'<button class="al-pill" data-facet-group="{group}" '
+            f'data-filter-value="{html.escape(value)}">{html.escape(display)}</button>'
+        )
+    return (
+        '<div class="al-facet-row">'
+        f'<span class="al-facet-label">{html.escape(label)}</span>'
+        f'{"".join(pills)}'
+        "</div>"
+    )
+
+
 def _render_home(
     repros: list[dict],
     methods: list[pathlib.Path],
     components: list[str],
     candidates: list[dict],
 ) -> str:
-    all_tags = sorted({t for r in repros for t in r.get("tags", [])})
     all_statuses = sorted({r.get("status", "") for r in repros if r.get("status")})
+    all_evidence = sorted({r.get("evidence_level", "") for r in repros if r.get("evidence_level")})
+    all_tags = sorted({t for r in repros for t in r.get("tags", [])})
+    all_comps = sorted({c for r in repros for c in r.get("components", [])})
 
-    pills = ['<button class="al-pill active" data-filter-value="all">All</button>']
-    for st in all_statuses:
-        pills.append(
-            f'<button class="al-pill" data-filter-value="status:{html.escape(st)}">'
-            f"{html.escape(st.title())}</button>"
-        )
-    for tag in all_tags:
-        pills.append(
-            f'<button class="al-pill" data-filter-value="tag:{html.escape(tag)}">'
-            f"{html.escape(tag)}</button>"
-        )
+    facet_rows = [
+        _facet_row("Status", "status", [(f"status:{s}", s.title()) for s in all_statuses]),
+        _facet_row("Evidence", "evidence", [(f"evidence:{e}", e) for e in all_evidence]),
+        _facet_row("Topic", "tag", [(f"tag:{t}", t) for t in all_tags]),
+        _facet_row(
+            "Toolkit",
+            "comp",
+            [(f"comp:{c}", c.removeprefix("astrolab.")) for c in all_comps],
+        ),
+    ]
+    facet_html = "\n  ".join(row for row in facet_rows if row)
 
     cards: list[str] = []
     for r in repros:
         slug = r["_slug"]
         title = html.escape(r.get("title", slug))
-        summary = html.escape(r.get("summary", ""))
+        summary_raw = r.get("summary", "")
         status = r.get("status", "partial")
         evidence = r.get("evidence_level", "L1")
         year = r.get("year", "")
         arxiv = r.get("arxiv_id", "")
         tags = r.get("tags", [])
         comps = r.get("components", [])
+        m_cards = r.get("methods", [])
 
         thumb_html = ""
         for out in r.get("outputs", []):
@@ -143,43 +174,49 @@ def _render_home(
         facets = [f"status:{status}", f"evidence:{evidence}"]
         facets.extend(f"tag:{t}" for t in tags)
         facets.extend(f"comp:{c}" for c in comps)
-        search_blob = " ".join(
-            [slug, r.get("title", ""), r.get("summary", ""), str(arxiv), *tags, *comps]
+        search_blob = _plain_for_search(
+            " ".join([slug, r.get("title", ""), summary_raw, str(arxiv), *tags, *comps])
         )
 
         badge_cls = f"al-badge al-badge-{html.escape(status)}"
         badges = [
             f'<span class="{badge_cls}">{html.escape(status)}</span>',
-            f'<span class="al-badge">{html.escape(evidence)}</span>',
+            f'<span class="al-badge al-badge-evidence">{html.escape(evidence)}</span>',
         ]
         for t in tags[:3]:
             badges.append(f'<span class="al-badge">{html.escape(t)}</span>')
 
         meta_parts = [p for p in [str(year), f"arXiv:{arxiv}" if arxiv else ""] if p]
         if comps:
-            meta_parts.append(f"{len(comps)} component(s)")
+            meta_parts.append(f"{len(comps)} toolkit module(s)")
+        if m_cards:
+            meta_parts.append(f"{len(m_cards)} method card(s)")
 
         cards.append(
-            f'<div class="al-card" data-search="{html.escape(search_blob)}" '
+            f'<div class="al-card" markdown="1" data-search="{html.escape(search_blob)}" '
             f'data-facets="{html.escape(",".join(facets))}">\n'
-            f'  <a href="reproductions/{slug}/">{thumb_html}</a>\n'
-            f'  <div class="al-card-body">\n'
-            f'    <div class="al-badges">{"".join(badges)}</div>\n'
-            f'    <h3 class="al-card-title"><a href="reproductions/{slug}/">{title}</a></h3>\n'
-            f'    <p class="al-card-summary">{summary}</p>\n'
-            f'    <div class="al-card-meta">{" · ".join(meta_parts)}</div>\n'
-            f"  </div>\n"
+            f'<a href="reproductions/{slug}/">{thumb_html}</a>\n'
+            f'<div class="al-card-body" markdown="1">\n'
+            f'<div class="al-badges">{"".join(badges)}</div>\n'
+            f'<h3 class="al-card-title"><a href="reproductions/{slug}/">{title}</a></h3>\n'
+            f'<div class="al-card-summary" markdown="1">\n\n{summary_raw}\n\n</div>\n'
+            f'<div class="al-card-meta">{" · ".join(meta_parts)}</div>\n'
+            f"</div>\n"
             f"</div>"
         )
 
     if cards:
         gallery_block = (
             '<div class="al-filters">\n'
-            '  <input id="al-gallery-search" class="al-search" type="search" '
-            'placeholder="Filter by title, arXiv, tag, component...">\n'
-            f'  {"".join(pills)}\n'
+            '  <div class="al-filter-bar">\n'
+            '    <input id="al-gallery-search" class="al-search" type="search" '
+            'placeholder="Search title, arXiv, topic, toolkit module...">\n'
+            '    <span id="al-gallery-count" class="al-filter-count"></span>\n'
+            '    <button id="al-gallery-reset" class="al-reset-btn" type="button">Reset</button>\n'
+            "  </div>\n"
+            f"  {facet_html}\n"
             "</div>\n\n"
-            '<div class="al-grid">\n' + "\n".join(cards) + "\n</div>"
+            '<div class="al-grid" markdown="1">\n' + "\n".join(cards) + "\n</div>"
         )
     else:
         gallery_block = (
@@ -197,7 +234,7 @@ hide:
   <h1>AstroLab</h1>
   <p>
     An independent, objective research laboratory that surveys and reproduces scientific papers
-    to distill reusable <strong>computational primitives</strong> and
+    to distill reusable <strong>computational toolkits</strong> and
     <strong>methodology playbooks</strong>.
   </p>
   <div class="al-stats">
@@ -226,6 +263,65 @@ hide:
 """
 
 
+def _benchmark_table_md(folder: pathlib.Path) -> list[str]:
+    """Build a compact benchmark table when summary.json + a reference CSV are present."""
+    summary_path = folder / "outputs" / "summary.json"
+    ref_csv = folder / "reference" / "fig3_raster_points.csv"
+    if not (summary_path.exists() and ref_csv.exists()):
+        return []
+
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    computed_map = summary.get("cluster_total_e3i_at_ref_energies")
+    if not isinstance(computed_map, dict):
+        return []
+
+    rows: list[str] = [
+        "### Benchmark Comparison (Default Scale vs. Paper Raster)",
+        "",
+        "| Energy ($\\mathrm{GeV}$) | Computed $E^3 I$ | Paper Raster (±10%) | Ratio |",
+        "|---:|---:|---:|---:|",
+    ]
+    with ref_csv.open(encoding="utf-8") as fh:
+        for rec in csv.DictReader(fh):
+            e_val = float(rec["energy_gev"])
+            paper_val = float(rec["total_e3i_gev2_cm2_s_sr"])
+            key = f"{e_val:.0e}"
+            comp_val = computed_map.get(key)
+            if comp_val is None:
+                continue
+            ratio = comp_val / paper_val if paper_val else 0.0
+            rows.append(f"| `{key}` | `{comp_val:.2f}` | `{paper_val:.0f}` | `{ratio:.3f}×` |")
+    if len(rows) <= 4:
+        return []
+    rows.append("")
+    return rows
+
+
+def _verification_table_md(folder: pathlib.Path) -> tuple[str, list[str]]:
+    """Load real verification.json generated by verify.py (never hardcoded)."""
+    ver_path = folder / "outputs" / "verification.json"
+    if not ver_path.exists():
+        return "—", []
+    data = json.loads(ver_path.read_text(encoding="utf-8"))
+    passed = data.get("passed", 0)
+    total = data.get("total", 0)
+    elapsed = data.get("elapsed_s", "-")
+    kpi = f"{passed}/{total} pass"
+    lines = [
+        f"### Independent Verification (`verify.py`, {passed}/{total} passed in {elapsed} s)",
+        "",
+        "| Status | Check | Measured Result |",
+        "|:---:|---|---|",
+    ]
+    for item in data.get("checks", []):
+        icon = "PASS" if item.get("ok") else "FAIL"
+        name = str(item.get("name", "")).replace("|", "\\|")
+        detail = str(item.get("detail", "")).replace("|", "\\|")
+        lines.append(f"| `{icon}` | {name} | `{detail}` |")
+    lines.append("")
+    return kpi, lines
+
+
 def _render_reproduction_page(r: dict) -> str:
     slug = r["_slug"]
     folder: pathlib.Path = r["_dir"]
@@ -236,89 +332,164 @@ def _render_reproduction_page(r: dict) -> str:
     journal = r.get("journal", "")
     status = r.get("status", "partial")
     evidence = r.get("evidence_level", "L1")
+    tags = r.get("tags", [])
+    comps = r.get("components", [])
+    methods = r.get("methods", [])
+    outputs = r.get("outputs", [])
+    scales = r.get("scales", {})
+
+    ver_kpi, ver_lines = _verification_table_md(folder)
+    fig_outputs = [o for o in outputs if pathlib.Path(o.get("path", "")).suffix.lower() in IMAGES]
+    data_outputs = [
+        o for o in outputs if pathlib.Path(o.get("path", "")).suffix.lower() not in IMAGES
+    ]
+    default_rt = scales.get("default", {}).get("runtime", "—") if isinstance(scales, dict) else "—"
 
     lines = [f"# {title}", ""]
-    citation_bits = []
-    if authors:
-        citation_bits.append(authors)
-    if journal:
-        citation_bits.append(journal)
-    if arxiv:
-        citation_bits.append(f"arXiv:{arxiv}")
+
+    citation_bits = [b for b in [authors, journal, f"arXiv:{arxiv}" if arxiv else ""] if b]
     if url:
-        citation_bits.append(f"[Paper Link]({url})")
+        citation_bits.append(f'<a href="{html.escape(url)}" target="_blank">Paper Link</a>')
     if citation_bits:
-        lines.append(" · ".join(citation_bits))
+        lines.append(f'<div class="al-citation">{" · ".join(citation_bits)}</div>')
         lines.append("")
 
-    lines.append(
-        f"**Status:** `{status}` · **Evidence Level:** `{evidence}` · "
-        f"**Tags:** {', '.join(f'`{t}`' for t in r.get('tags', []))}"
-    )
+    badge_cls = f"al-badge al-badge-{html.escape(status)}"
+    badge_html = [
+        f'<span class="{badge_cls}">{html.escape(status)}</span>',
+        f'<span class="al-badge al-badge-evidence">Evidence {html.escape(evidence)}</span>',
+    ]
+    badge_html.extend(f'<span class="al-badge">{html.escape(t)}</span>' for t in tags)
+    lines.append(f'<div class="al-badges">{"".join(badge_html)}</div>')
     lines.append("")
 
     if r.get("summary"):
-        lines.append(f"> {r['summary']}")
+        lines.extend([f"> {r['summary']}", ""])
+
+    lines.extend(
+        [
+            '<div class="al-kpi-strip">',
+            f'  <div class="al-kpi"><div class="al-kpi-val">{len(fig_outputs)}</div>'
+            '<div class="al-kpi-label">Figures</div></div>',
+            f'  <div class="al-kpi"><div class="al-kpi-val">{html.escape(ver_kpi)}</div>'
+            '<div class="al-kpi-label">Verification</div></div>',
+            f'  <div class="al-kpi"><div class="al-kpi-val">{len(comps)}</div>'
+            '<div class="al-kpi-label">Toolkit Modules</div></div>',
+            f'  <div class="al-kpi"><div class="al-kpi-val">{len(methods)}</div>'
+            '<div class="al-kpi-label">Method Cards</div></div>',
+            f'  <div class="al-kpi"><div class="al-kpi-val">{html.escape(str(default_rt))}</div>'
+            '<div class="al-kpi-label">Default Runtime</div></div>',
+            "</div>",
+            "",
+        ]
+    )
+
+    # 1. Reusable Assets first (learning & toolkit focus)
+    if methods or comps:
+        lines.extend(["## Reusable Assets Extracted", ""])
+        lines.append('<div class="al-assets-grid">')
+        if methods:
+            m_items = []
+            for m in methods:
+                m_path = ROOT / m
+                m_slug = pathlib.Path(m).stem
+                m_title = _first_title(m_path, m_slug) if m_path.exists() else m_slug
+                m_items.append(
+                    f'<li><a href="../../methods/{html.escape(m_slug)}/">'
+                    f"{html.escape(m_title)}</a></li>"
+                )
+            lines.append(
+                '<div class="al-asset-card">'
+                "<h4>Method Playbooks</h4>"
+                f'<ul>{"".join(m_items)}</ul>'
+                "</div>"
+            )
+        if comps:
+            c_items = [
+                f'<li><a href="../../toolkit/{c.removeprefix("astrolab.")}/">'
+                f"<code>{html.escape(c)}</code></a></li>"
+                for c in comps
+            ]
+            lines.append(
+                '<div class="al-asset-card">'
+                "<h4>Toolkit Primitives (<code>astrolab</code>)</h4>"
+                f'<ul>{"".join(c_items)}</ul>'
+                "</div>"
+            )
+        lines.append("</div>")
         lines.append("")
 
-    outputs = r.get("outputs", [])
-    if outputs:
-        lines.append("## Reproduced Figures & Outputs")
-        lines.append("")
-        for out in outputs:
+    # 2. Reproduced Figures + Downloadable Artifacts
+    if fig_outputs or data_outputs:
+        lines.extend(["## Reproduced Figures & Outputs", ""])
+        for out in fig_outputs:
             target = out.get("target", "")
             path = out.get("path", "")
-            if pathlib.Path(path).suffix.lower() in IMAGES:
-                lines.append(f"### {target}")
-                lines.append("")
-                lines.append(f"![{target}]({path})")
-                lines.append("")
-            else:
-                lines.append(f"- **{target}**: `{path}`")
-        lines.append("")
+            lines.extend(
+                [
+                    '<div class="al-figure-card">',
+                    '  <div class="al-figure-header">',
+                    f'    <span class="al-figure-title">{html.escape(target)}</span>',
+                    '    <span class="al-figure-hint">Click figure to zoom</span>',
+                    "  </div>",
+                    f'  <img class="al-figure-img" src="{html.escape(path)}" '
+                    f'alt="{html.escape(target)}" data-caption="{html.escape(target)}" '
+                    'loading="lazy">',
+                    "</div>",
+                    "",
+                ]
+            )
+        dl_links = []
+        for out in outputs:
+            path = out.get("path", "")
+            fname = pathlib.Path(path).name
+            dl_links.append(
+                f'<a class="al-dl-link" href="{html.escape(path)}" download>'
+                f"{html.escape(fname)}</a>"
+            )
+        if dl_links:
+            lines.append(f'<div class="al-downloads">{"".join(dl_links)}</div>')
+            lines.append("")
 
+    # 3. Physical Setup & Equations
     if r.get("setup"):
-        lines.extend(["## Setup", "", r["setup"], ""])
+        lines.extend(["## Physical Setup & Governing Equations", "", r["setup"], ""])
+
+    # 4. Results, Benchmarks, Verification & Calm Paper Notes
+    lines.extend(["## Results & Verification", ""])
     if r.get("description"):
-        lines.extend(["## Agreement, Simplifications & Discrepancies", "", r["description"], ""])
-    if r.get("paper_scale"):
-        lines.extend(["## Paper-Scale Feasibility", "", r["paper_scale"], ""])
+        lines.extend([r["description"], ""])
+    lines.extend(_benchmark_table_md(folder))
+    lines.extend(ver_lines)
 
-    scales = r.get("scales", {})
-    if scales:
-        lines.extend(
-            [
-                "## Scales & Runtimes",
-                "",
-                "| Scale | Device | Runtime | Notes |",
-                "|---|---|---|---|",
-            ]
-        )
-        for sname, sinfo in scales.items():
-            if isinstance(sinfo, dict):
-                lines.append(
-                    f"| `{sname}` | {sinfo.get('device', '-')} | "
-                    f"{sinfo.get('runtime', '-')} | {sinfo.get('memory', '-')} |"
-                )
+    caveats = r.get("caveats", [])
+    if caveats:
+        lines.append('!!! note "Paper Notes & Caveats"')
+        lines.append("")
+        for item in caveats:
+            lines.append(f"    - {item}")
         lines.append("")
 
-    comps = r.get("components", [])
-    methods = r.get("methods", [])
-    if comps or methods:
-        lines.append("## Extracted Assets")
-        lines.append("")
-        if comps:
-            comp_links = [f"[`{c}`](../../toolkit/{c.removeprefix('astrolab.')}.md)" for c in comps]
-            lines.append(f"- **Toolkit Components:** {', '.join(comp_links)}")
-        if methods:
-            m_links = [f"[`{pathlib.Path(m).stem}`](../../{m})" for m in methods]
-            lines.append(f"- **Method Cards:** {', '.join(m_links)}")
-        lines.append("")
+    # 5. Scales & Paper-Scale Feasibility
+    if scales or r.get("paper_scale"):
+        lines.extend(["## Scales & Paper-Scale Feasibility", ""])
+        if scales:
+            lines.extend(["| Scale | Device | Runtime | Peak Memory |", "|---|---|---|---|"])
+            for sname, sinfo in scales.items():
+                if isinstance(sinfo, dict):
+                    lines.append(
+                        f"| `{sname}` | {sinfo.get('device', '-')} | "
+                        f"{sinfo.get('runtime', '-')} | {sinfo.get('memory', '-')} |"
+                    )
+            lines.append("")
+        if r.get("paper_scale"):
+            lines.extend([r["paper_scale"], ""])
 
     readme_path = folder / "README.md"
     if readme_path.exists():
         lines.extend(["## Extended Notes", "", readme_path.read_text(encoding="utf-8"), ""])
 
+    # 6. Collapsible Plan & Source Code
     plan_path = folder / "plan.md"
     if plan_path.exists():
         lines.extend(
@@ -408,7 +579,7 @@ def on_files(files, config):
         _generated_file("index.md", _render_home(repros, methods, components, candidates), config)
     )
 
-    # 2. Reproductions + output assets
+    # 2. Reproductions + output assets (figures + downloadable data)
     repro_nav: list[dict[str, str]] = []
     for r in repros:
         slug = r["_slug"]
@@ -420,7 +591,7 @@ def on_files(files, config):
         out_dir = folder / "outputs"
         if out_dir.exists():
             for asset in sorted(out_dir.rglob("*")):
-                if asset.is_file() and asset.suffix.lower() in IMAGES:
+                if asset.is_file() and asset.suffix.lower() in DOWNLOADABLE:
                     rel = asset.relative_to(folder).as_posix()
                     files.append(
                         File.generated(

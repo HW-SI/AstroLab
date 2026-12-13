@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import io
 import pathlib
+import re
 import sys
 import tokenize
 
@@ -44,6 +45,44 @@ REQUIRED_META_KEYS = {
     "paper_scale",
     "outputs",
 }
+
+FENCED_CODE_RE = re.compile(r"```.*?```", re.DOTALL)
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+URL_RE = re.compile(r"https?://\S+")
+DISPLAY_MATH_RE = re.compile(r"\$\$.*?\$\$", re.DOTALL)
+INLINE_MATH_RE = re.compile(r"(?<!\\)\$[^$\n]+?(?<!\\)\$")
+ANGLE_TAG_RE = re.compile(r"</?([A-Za-z][A-Za-z0-9_ -]{0,24})>")
+SAFE_HTML_TAGS = {"a", "br", "code", "em", "strong", "sub", "sup", "span", "div"}
+BARE_ASCII_MATH_RE = re.compile(
+    r"\b(?:kpc|cm|pc|GeV|TeV|PeV|erg|sr|s)\^[-+]?\d+\b" r"|\b[QBLN]_[A-Za-z0-9]+\([A-Za-z0-9_, ]+\)"
+)
+
+
+def check_markdown_math_hygiene(text: str, label: str, errors: list[str]) -> None:
+    """Catch unclosed math delimiters, swallowed <...> tags, and bare ASCII math."""
+    cleaned = FENCED_CODE_RE.sub(" ", text)
+    cleaned = INLINE_CODE_RE.sub(" ", cleaned)
+    cleaned = URL_RE.sub(" ", cleaned)
+    cleaned = DISPLAY_MATH_RE.sub(" ", cleaned)
+    cleaned = INLINE_MATH_RE.sub(" ", cleaned)
+
+    unescaped_dollars = re.findall(r"(?<!\\)\$", cleaned)
+    if unescaped_dollars:
+        errors.append(f"{label}: unbalanced or unclosed '$' math delimiter.")
+
+    for match in ANGLE_TAG_RE.finditer(cleaned):
+        tag_name = match.group(1).strip().split()[0].lower()
+        if tag_name not in SAFE_HTML_TAGS:
+            errors.append(
+                f"{label}: bare angle-bracket expression '{match.group(0)}' outside math/code "
+                "(wrap in LaTeX e.g. $\\langle ... \\rangle$ so HTML does not swallow it)."
+            )
+
+    for match in BARE_ASCII_MATH_RE.finditer(cleaned):
+        errors.append(
+            f"{label}: bare ASCII math '{match.group(0)}' outside LaTeX delimiters "
+            "(wrap in $...$)."
+        )
 
 
 def count_code_lines(path: pathlib.Path) -> int:
@@ -154,6 +193,20 @@ def check_reproductions(
         if meta["evidence_level"] not in valid_evidence:
             errors.append(f"{rel}/meta.yaml: invalid evidence_level '{meta['evidence_level']}'.")
 
+        for field in ("summary", "setup", "description", "paper_scale"):
+            if isinstance(meta.get(field), str):
+                check_markdown_math_hygiene(meta[field], f"{rel}/meta.yaml:{field}", errors)
+
+        if "caveats" in meta:
+            caveats = meta["caveats"]
+            if not isinstance(caveats, list) or not all(
+                isinstance(c, str) and c.strip() for c in caveats
+            ):
+                errors.append(f"{rel}/meta.yaml: caveats must be a list of non-empty strings.")
+            else:
+                for idx, item in enumerate(caveats):
+                    check_markdown_math_hygiene(item, f"{rel}/meta.yaml:caveats[{idx}]", errors)
+
         for comp in meta["components"]:
             if comp not in public_components:
                 errors.append(f"{rel}/meta.yaml: unknown public component '{comp}'.")
@@ -220,6 +273,16 @@ def main() -> int:
     taxonomy = yaml.safe_load(TAXONOMY_PATH.read_text(encoding="utf-8"))
     public_components = check_astrolab_imports(errors)
     fan_in = check_reproductions(taxonomy, public_components, errors)
+
+    if METHODS_DIR.exists():
+        for m_path in sorted(METHODS_DIR.glob("*.md")):
+            if m_path.name in {"INDEX.md", "TEMPLATE.md"}:
+                continue
+            check_markdown_math_hygiene(
+                m_path.read_text(encoding="utf-8"),
+                str(m_path.relative_to(ROOT)),
+                errors,
+            )
 
     if public_components:
         print("\nComponent fan-in:")

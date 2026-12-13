@@ -12,6 +12,8 @@ import pytest
 from astrolab._io import add_output_argument, output_directory
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import check_lab  # noqa: E402
 
 
 def test_output_directory_defaults_and_protection(tmp_path: pathlib.Path) -> None:
@@ -43,3 +45,26 @@ def test_check_lab_passes() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_markdown_math_hygiene_catches_garbled_and_allows_latex() -> None:
+    """Math hygiene check flags swallowed HTML tags, bare ASCII math, and unclosed $."""
+    good = (
+        "Mean power $\\langle L_w \\rangle = 4.5\\times 10^{37}\\,\\mathrm{erg\\,s}^{-1}$ "
+        "on a $20\\,\\mathrm{kpc}$ disk (`kpc^-2` inside code is fine)."
+    )
+    errs: list[str] = []
+    check_lab.check_markdown_math_hygiene(good, "good", errs)
+    assert errs == []
+
+    bad_cases = [
+        "quoted <L_w> = 4.5e37 erg/s",
+        "Galactic <ln A>(E) composition",
+        "surface density in kpc^-2 units",
+        "injection Q_i(p) power law",
+        "unclosed $E = mc^2 formula",
+    ]
+    for sample in bad_cases:
+        errs = []
+        check_lab.check_markdown_math_hygiene(sample, "bad", errs)
+        assert errs, f"Expected hygiene failure for: {sample}"

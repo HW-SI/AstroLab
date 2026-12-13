@@ -1,1 +1,23 @@
 {% extends "base.html" %}
+
+{% block scripts %}
+  {{ super() }}
+  {% if page and 'class="arithmatex"' in page.content %}
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [["\\(", "\\)"], ["$", "$"]],
+          displayMath: [["\\[", "\\]"], ["$$", "$$"]],
+          processEscapes: true,
+          processEnvironments: true
+        },
+        options: {
+          ignoreHtmlClass: ".*|",
+          processHtmlClass: "arithmatex|md-ellipsis",
+          enableMenu: false
+        }
+      };
+    </script>
+    <script src="{{ 'vendor/mathjax/tex-svg-full.js' | url }}" async></script>
+  {% endif %}
+{% endblock %}

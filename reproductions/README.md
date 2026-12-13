@@ -60,11 +60,15 @@ paper_scale: >-
 outputs:
   - target: "Figure 2(a,b)"
     path: outputs/fig2.png
+# caveats:                                # optional brief notes on paper gaps, typos, or tensions (use LaTeX $...$)
+#   - "Brief caveat with proper LaTeX math."
 # references:
 #   - {path: reference/fig2_points.csv, source: "Digitized from Fig. 2 of arXiv:2501.01234v2"}
 # cold_run_reference: "Reason test scale needs declared reference data."
 # budget_note: "Required if counted lines in main.py exceed 400."
 ```
+
+**Formatting rule for portal text**: Use proper LaTeX (`$...$` and `$$...$$`) in all `meta.yaml` Markdown fields (`summary`, `setup`, `description`, `paper_scale`, `caveats`) and `methods/*.md`. Never write bare HTML-like angle brackets (e.g., `<L_w>`, `<ln A>`) or bare ASCII math (`kpc^-2`, `Q_i(p)`) outside code spans or LaTeX delimiters (`scripts/check_lab.py` enforces this).
 
 ## Evidence Levels
 

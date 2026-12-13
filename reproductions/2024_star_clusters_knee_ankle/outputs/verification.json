@@ -1,0 +1,47 @@
+{
+  "passed": 8,
+  "total": 8,
+  "elapsed_s": 2.21,
+  "checks": [
+    {
+      "name": "1 cluster census",
+      "ok": true,
+      "detail": "N_c=2191.4790 (quad 2191.4790), nu peak 4.67500, dN/dr peak 5.49407 (analytic 5.49407), nu(8.5)/S0=0.196789"
+    },
+    {
+      "name": "2 power budget & linearity",
+      "ok": true,
+      "detail": "<L_w>=4.6516871e+37 erg/s (quoted 4.5e37), sum A T_n Q / (f<L_w>) = 1.00000000, number/f_i spread 2.6e-10, |N(2Q)/N(Q)-2|=0.0e+00"
+    },
+    {
+      "name": "3 shock E_max & cutoff",
+      "ok": true,
+      "detail": "B_c=315.25 muG, E_WTS=5.837 PeV, Eq.12 4.313-8.082 PeV, cutoff ratio 0.367879, Fe cut 1.3e+09 GeV"
+    },
+    {
+      "name": "4 spatial response & UV divergence",
+      "ok": true,
+      "detail": "disk err 4.0e-09, sheet N/(Q H/2D)-1 = 1.1e-06, printed kS(256)=46.83556 -> 2r nu=46.83570, survey dev 2.7e-06, stored dev 5.0e-09, exact |kS|(k>=64) <= 1.0e-05"
+    },
+    {
+      "name": "5 re-acceleration & loss limits",
+      "ok": true,
+      "detail": "zeta=0 vs direct loss-only 2.0e-15; cumulative vs nested quad max 1.9e-05 at p=1..1e3 GeV/c (k=0.5/kpc, B/Q at 1 GeV/c = 2.731)"
+    },
+    {
+      "name": "6 spectral slope & composition bounds",
+      "ok": true,
+      "detail": "proton slope(1e4-1e5 GeV)=-2.5999 (expect -2.58), <lnA> in [0.034, 3.953] within [0, 4.025]"
+    },
+    {
+      "name": "7 resolution & k_max convergence (1e7-1e9 GeV)",
+      "ok": true,
+      "detail": "n_r x2: dI 7.0e-09, dlnA 1.0e-10; n_k x2: dI 3.0e-09, dlnA 4.1e-12; n_p x2: dI 2.4e-04, dlnA 1.1e-04; k_max x2: dI 5.6e-09, dlnA 3.6e-11; stored outputs reproduce to 0.0e+00"
+    },
+    {
+      "name": "8 end-to-end absolute E^3 I & cross-sections",
+      "ok": true,
+      "detail": "p@50PeV stored=15.241 vs indep=15.117 (diff 8.20e-03); Fe@500PeV stored=1.677 vs indep=1.664 (diff 8.09e-03); sigma(p<th)=0.0, sigma_He=96.52 mb, sigma_Fe=763.4 mb"
+    }
+  ]
+}
