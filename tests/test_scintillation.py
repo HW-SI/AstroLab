@@ -121,6 +121,12 @@ def test_two_screen_geometry_and_symmetry() -> None:
         rtol=1e-12,
         atol=0.0,
     )
+    # Exact finite-distance factor L_eff^2 = g * h * (1 - g/D) / (1 - h/D) != g * h at large h/D.
+    g_far, h_far = 0.2 * d_m, 0.5 * d_m
+    geom_far = two_screen_geometry(d_m, g_far, h_far, nu, b1, b2, c1=1.0, c2=1.0)
+    expected_leff_sq = g_far * h_far * (1.0 - g_far / d_m) / (1.0 - h_far / d_m)
+    assert np.isclose(float(geom_far["l_eff_sq_m2"]), expected_leff_sq, rtol=1e-14, atol=0.0)
+    assert not np.isclose(float(geom_far["l_eff_sq_m2"]), g_far * h_far, rtol=1e-2, atol=0.0)
     # Exact finite-distance reciprocity: L_eff^2(g, h) * L_eff^2(h, g) == (g * h)^2.
     geom_swap = two_screen_geometry(d_m, h_m, g_m, nu, b1, b2, c1=1.0, c2=1.0)
     assert np.isclose(
@@ -213,6 +219,23 @@ def test_simulated_scintillation_statistics_and_lorentzian_acf() -> None:
         m4_vals.append(float(np.std(spec4) / np.mean(spec4)))
     assert np.isclose(float(np.mean(m4_vals)), 0.5, atol=0.025, rtol=0.0)
 
+    # 3. Deterministic anti-aliasing & small-N time-step check on the discrete FFT grid:
+    # verify narrow HWHM (oversamp > 1) has negligible endpoint wrap and N=8 wide HWHM is accurate.
+    from scipy.fft import next_fast_len
+
+    for n_case, df_case, g_case, lag_k in ((1024, 1.0e3, 200.0, 1023), (8, 1.0e3, 12.0e3, 5)):
+        tau_c = 1.0 / (2.0 * np.pi * g_case)
+        ov = max(1, int(np.ceil(12.0 * tau_c * df_case)))
+        t_sp = ov / df_case
+        m_c = int(next_fast_len(max(4 * ov * n_case, int(np.ceil(20.0 * t_sp / tau_c)))))
+        dt_c = t_sp / m_c
+        q_c = np.exp(-dt_c / tau_c)
+        rho_disc = ((1.0 - q_c) ** 2) / (
+            1.0 - 2.0 * q_c * np.cos(2.0 * np.pi * lag_k * ov / m_c) + q_c * q_c
+        )
+        rho_cont = 1.0 / (1.0 + ((lag_k * df_case) / g_case) ** 2)
+        assert abs(rho_disc - rho_cont) < 2e-3
+
 
 def test_validation_errors() -> None:
     with pytest.raises(ValueError):
@@ -223,3 +246,11 @@ def test_validation_errors() -> None:
         two_screen_geometry(100.0, 60.0, 50.0, 600e6, 6e3, 124e3)
     with pytest.raises(ValueError):
         masked_spectral_acf(np.array([1.0, 1.0]), 1.0, off_mean=1.0)
+    with pytest.raises(ValueError):
+        masked_spectral_acf(np.array([1.0, 2.0, 3.0]), 1.0, mask=np.array([1.0, np.nan, 1.0]))
+    with pytest.raises(ValueError):
+        masked_spectral_acf(np.array([1.0, 2.0, 3.0]), 1.0, mask=np.array([1.0, 2.0, 1.0]))
+    with pytest.raises(ValueError):
+        simulate_scintillated_spectrum(
+            64, 1e3, 10e3, np.random.default_rng(0), n_patches=1, patch_weights=[np.nan]
+        )

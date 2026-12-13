@@ -109,3 +109,14 @@ Target outputs declared in `meta.yaml`:
 
 After Codex's independent `read-only` review and resolution of all findings, create:
 - **`methods/two_screen_scintillation_lensing.md`** — *Two-Screen Scintillation Lensing, Finite-Source Decoherence & Masked Spectral Autocorrelation* (indexed in `methods/INDEX.md`, linked to `astrolab.scintillation`).
+
+
+## Post-Audit Implementation Sync (`job_4df5545fed`)
+
+Following the independent `read-only` Codex audit (15 findings: 4 High, 7 Medium, 4 Low), all 15 items were resolved before publishing:
+
+- **High #1–#2 (2-screen ACF & identifiability)**: Replaced the unidentifiable 3-Lorentzian 0.55 MHz fit with an identifiable 2-Lorentzian + baseline short-lag ensemble (`test`: 16, `default`: 64, `paper`: 128 trials at `24576 / 49152 / 65536` channels), achieving 0% bound hits and median recovery `3.19 / 59.8 kHz` vs. injected `3.18 / 60.3 kHz`.
+- **High #3 (Mutation-proof verification)**: Rewrote `verify.py` so every stored array (`r_ed4_*`, `fb_fit`, `fb_gammas_khz`, `rec_bw_masked_khz`, `b_res_*`, `m2_*`) is independently checked; verified 7/7 Codex mutation-injected corruptions now fail.
+- **High #4 (Blind fitters & NaN guards)**: Removed injected truth from initial guesses (`_data_driven_hwhm_guess` / blind fixed initial guess) and enforced strict minimum finite-lag counts raising `ValueError`.
+- **Medium #5 & #11 (Component API)**: Enforced independent FFT padding + time-step resolution (`M >= max(pf * oversamp * N, ceil(20 T / tau))`) cutting endpoint aliasing to `3.1e-5`, and strictly rejected `NaN` / non-binary masks and `NaN` patch weights.
+- **Medium #6–#10 & Low #12–#15**: Restored full 8-subband generation with 7-band power-law fitting (`paper` = 100 trials matching ED Fig. 3), extracted `reference/figED4_paper_curves.csv` (with explicit CC BY 4.0 attribution), added a Fig. 3 residual inset, separated host-depth vs. coherence shading and `h > D` extrapolation, and corrected `C_2` and reduced-$\chi^2$ attribution in `meta.yaml`.

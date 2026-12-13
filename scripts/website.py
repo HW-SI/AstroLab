@@ -611,6 +611,10 @@ def on_files(files, config):
         page_map[src_rel] = dest_rel
     for m in methods:
         page_map[f"methods/{m.name}"] = f"methods/{m.name}"
+    for r in repros:
+        r_slug = r["_slug"]
+        page_map[f"reproductions/{r_slug}"] = f"reproductions/{r_slug}/index.md"
+        page_map[f"reproductions/{r_slug}/index.md"] = f"reproductions/{r_slug}/index.md"
 
     # 3. Methods Knowledge Base
     methods_index = _relink(
@@ -678,10 +682,11 @@ def on_files(files, config):
     )
     scouting_nav: list = ["scouting/index.md"]
     for s in surveys:
-        survey_md = (
-            s.read_text(encoding="utf-8")
-            .replace("(../../methods/", "(../methods/")
-            .replace("(../../reproductions/", "(../reproductions/")
+        survey_md = _relink(
+            s.read_text(encoding="utf-8"),
+            f"scouting/surveys/{s.name}",
+            f"scouting/{s.name}",
+            page_map,
         )
         files.append(_generated_file(f"scouting/{s.name}", survey_md, config))
         scouting_nav.append({_first_title(s, s.stem): f"scouting/{s.name}"})

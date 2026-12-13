@@ -100,7 +100,13 @@ def masked_spectral_acf(
         m_arr = np.asarray(mask)
         if m_arr.shape != (n,):
             raise ValueError("mask must match spectrum shape")
-        w = np.where(m_arr.astype(bool), 1.0, 0.0)
+        if m_arr.dtype == np.bool_:
+            w = m_arr.astype(np.float64)
+        else:
+            m_flt = np.asarray(m_arr, dtype=np.float64)
+            if not np.all(np.isfinite(m_flt)) or not np.all((m_flt == 0.0) | (m_flt == 1.0)):
+                raise ValueError("mask must be boolean or a finite binary {0, 1} array")
+            w = m_flt
 
     valid_ch = w > 0.0
     n_valid = int(np.sum(valid_ch))
@@ -385,21 +391,30 @@ def simulate_scintillated_spectrum(
         weights = np.full(k_patches, 1.0 / k_patches, dtype=np.float64)
     else:
         weights = np.asarray(patch_weights, dtype=np.float64)
-        if weights.ndim != 1 or weights.size != k_patches or np.any(weights < 0.0):
-            raise ValueError("patch_weights must be a 1D non-negative array of length n_patches")
+        if (
+            weights.ndim != 1
+            or weights.size != k_patches
+            or not np.all(np.isfinite(weights))
+            or np.any(weights < 0.0)
+        ):
+            raise ValueError(
+                "patch_weights must be a 1D finite non-negative array of length n_patches"
+            )
         w_sum = float(np.sum(weights))
-        if w_sum <= 0.0:
-            raise ValueError("patch_weights must sum to a strictly positive value")
+        if not np.isfinite(w_sum) or w_sum <= 0.0:
+            raise ValueError("patch_weights must sum to a finite strictly positive value")
         weights = weights / w_sum
 
     tau = 1.0 / (2.0 * np.pi * gamma)
-    # Choose time-grid length M so total span T = 1/df resolves exponential decay well
-    # and frequency spacing df_sim = df (exactly matching requested df_hz!).
-    # Wait: discrete FFT of length M with dt = 1 / (M * df) has frequency spacing df!
-    # Ensure T_max = 1 / df >= 10 * tau (equivalently df <= gamma / 1.6); if tau is large,
-    # refine frequency grid by integer oversampling factor so T_max >= 12 * tau cleanly.
+    # Two independent discretization requirements for a causal exponential delay spectrum:
+    # 1. Total time span T = oversamp / df >= 12 * tau so exp(-T / tau) < 1e-5.
+    # 2. FFT length M >= max(pf * oversamp * n, ceil(20 * T / tau)) so:
+    #    - extracted n channels span at most 1 / pf of the FFT period (zero circular aliasing),
+    #    - time step dt = T / M <= tau / 20 resolves the exponential impulse response cleanly.
     oversamp = max(1, int(np.ceil(12.0 * tau * df)))
-    m_fft = int(next_fast_len(max(pf * n, oversamp * n)))
+    t_span = oversamp / df
+    min_m_time = int(np.ceil(20.0 * t_span / tau))
+    m_fft = int(next_fast_len(max(pf * oversamp * n, min_m_time)))
     df_sim = df / oversamp
     dt = 1.0 / (m_fft * df_sim)
     t_grid = np.arange(m_fft, dtype=np.float64) * dt

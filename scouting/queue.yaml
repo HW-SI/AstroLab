@@ -39,9 +39,10 @@ candidates:
     url: "https://arxiv.org/abs/2406.11053"
     tags: [compact-objects, plasma-physics, statistical-inference]
     focus: "Two-screen scintillation lensing and coherence scale constraints on compact emission region size."
-    status: planned
+    status: completed
     survey: scouting/surveys/2025_frb_two_screen_scintillation.md
     reproduction: reproductions/2025_frb_two_screen_scintillation
+    methods: [methods/two_screen_scintillation_lensing.md]
 
   - slug: 2026_amsp_disc_occultation_pulse_profiles
     title: "Pulse profile modelling of accreting millisecond pulsars with disc occultation and its impact on parameter inference"

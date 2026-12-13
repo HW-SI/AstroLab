@@ -4,9 +4,10 @@
     "n_grid": 1024,
     "n_chan_sub": 49152,
     "n_trials": 24,
+    "n_two_scr": 64,
     "n_mc_decoh": 2500
   },
-  "runtime_s": 4.058,
+  "runtime_s": 5.487,
   "seed": 240611053,
   "benchmarks": {
     "p_v1_kpc2": 8.782518490066666,
@@ -22,25 +23,42 @@
       109506.61313363681,
       346290.316353201
     ],
+    "m2_screen_unanchored_600": 0.3672345627527062,
     "r_em_direct_from_30000km_km": 750519.2141958422
   },
-  "synthetic_fullband_fit": {
-    "gammas_khz": [
-      2.9633423273469597,
-      35.31021446961448,
-      2000.000000000361
+  "two_screen_ensemble": {
+    "injected_gammas_khz": [
+      3.18,
+      60.3
     ],
-    "modulations": [
-      1.2277141833675245,
-      0.8291603855815756,
-      0.24665563711569366
-    ]
+    "median_acf_fit_gammas_khz": [
+      3.190390634495793,
+      59.79565410692331
+    ],
+    "median_acf_fit_mods": [
+      1.2714239172998376,
+      0.7673762127385613
+    ],
+    "trial_median_gammas_khz": [
+      3.0789834822932534,
+      59.1474297977616
+    ],
+    "trial_q16_g2_khz": 47.34972710502519,
+    "trial_q84_g2_khz": 72.96596250460361,
+    "trial_median_mods": [
+      1.2676260417750178,
+      0.7699349185854956
+    ],
+    "fit_success_rate": 1.0,
+    "bound_hit_rate": 0.0
   },
   "synthetic_ensemble": {
-    "median_b600_masked_khz": 116.72533846186911,
-    "median_b600_unmasked_khz": 123.18691244968369,
-    "median_alpha_masked": 3.8883475766794455,
-    "median_alpha_unmasked": 3.954686282770573,
-    "median_m_masked": 0.776948390057614
+    "median_b600_masked_khz": 124.72173808197323,
+    "median_b600_unmasked_khz": 120.94166971225383,
+    "median_alpha_masked": 4.104870443900383,
+    "median_alpha_unmasked": 3.959278487826457,
+    "paired_delta_alpha_median": -0.004479026579549128,
+    "median_m_masked": 0.7755021790512047,
+    "subband_fit_failures": 0
   }
 }
