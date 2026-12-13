@@ -1,0 +1,47 @@
+{
+  "passed": 8,
+  "total": 8,
+  "elapsed_s": 6.49,
+  "checks": [
+    {
+      "name": "1 geodesic limits, 8-digit crossings & edge azimuth",
+      "ok": true,
+      "detail": "r_s=4.13455, R_co=28.6268 km; max r_d err=4.02e-07 km; edge phi=(84.2104, 84.2060) deg"
+    },
+    {
+      "name": "2 static-star flux closure & disc mask monotonicity",
+      "ok": true,
+      "detail": "static star err=7.15e-05, north diff=0.0e+00, R_in monotonic=True, R_in->inf err=0.0e+00"
+    },
+    {
+      "name": "3 stored Fig. 1 curved photon trajectories",
+      "ok": true,
+      "detail": "start/end ok=True, total bend (20..90 deg)=[19.92, 40.84, 63.88, 106.34] deg"
+    },
+    {
+      "name": "4 stored Fig. 2 pulse cross-check (Eq. 2 vs exact)",
+      "ok": true,
+      "detail": "Tot max=1.1015@0.234, P1 min=0.8518, Sec Occ/No=0.0983/0.3764; max |Eq2-Ex|=2.16e-04"
+    },
+    {
+      "name": "5 stored Fig. 3 4D Relative Obscuration scan",
+      "ok": true,
+      "detail": "N_vis=4081/4096, RO(i<=30)=0.030, RO(i>=75)=0.430, RO(south)=0.599, RO(small/large R_in)=0.346/0.138"
+    },
+    {
+      "name": "6 stored Fig. 4 Scenario A/B profiles & Poisson bias diagnostic",
+      "ok": true,
+      "detail": "A trough Occ/No=0.869/0.903, B max=1.374; matched MLE A=(1.43 Msun, 11.9 km), B=(1.40, 11.7)"
+    },
+    {
+      "name": "7 mesh & phase refinement convergence (default vs test)",
+      "ok": true,
+      "detail": "max Fig. 2 profile diff: Total=1.54e-03, Secondary=1.52e-03"
+    },
+    {
+      "name": "8 finiteness & flux non-negativity",
+      "ok": true,
+      "detail": "all_finite=True, all_nonneg=True"
+    }
+  ]
+}

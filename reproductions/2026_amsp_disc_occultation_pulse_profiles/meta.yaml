@@ -1,0 +1,71 @@
+title: "Pulse profile modelling of accreting millisecond pulsars with disc occultation and its impact on parameter inference"
+arxiv_id: "2606.14493"
+journal: "MNRAS 554(1), stag2157 (2026/2027)"
+url: "https://arxiv.org/abs/2606.14493"
+year: 2026
+authors:
+  - "Ying-Han Mao"
+  - "Bas Dorsman"
+  - "Anna L. Watts"
+  - "Tuomo Salmi"
+  - "Juri Poutanen"
+  - "Xiang-Dong Li"
+tags:
+  - "compact-objects"
+  - "accretion-physics"
+  - "statistical-inference"
+  - "numerical-methods"
+components:
+  - "astrolab.gr_pulse_profile"
+methods: []
+status: "partial"
+evidence_level: "L4"
+budget_note: >-
+  `main.py` is 523 counted lines (>400 guideline) because it orchestrates five distinct paper
+  targets (Fig. 1 ray tracing, Fig. 2 Eq. 2 vs. exact geodesic cross-check, Fig. 3 4D MC
+  Relative Obscuration scan, Fig. 4 Scenario A/B beaming baselines, and a 2D/4D Poisson
+  misspecification diagnostic); all reusable relativistic ray-bending, oblate-surface, and
+  disc-crossing physics lives in `astrolab/gr_pulse_profile.py`.
+scales:
+  test: {device: cpu, runtime: "8s", memory: "0.40 GB"}
+  default: {device: cpu, runtime: "13s", memory: "0.90 GB"}
+  paper: {device: cpu, runtime: "24s", memory: "2.30 GB"}
+summary: >-
+  Oblate Schwarzschild light-bending, thin equatorial accretion-disc geometric occultation,
+  4D Relative Obscuration Monte Carlo survey, and controlled Poisson-likelihood misspecification
+  diagnostics reproducing Mao et al. (2026) from published equations under Apache-2.0.
+setup: |-
+  - **Oblate Schwarzschild spacetime & surface**: Neutron star of mass $M = 1.4\,M_\odot$ ($r_{\rm s} = 4.1346\,\mathrm{km}$), equatorial radius $R_{\rm eq} = 12\,\mathrm{km}$, and spin $f = 447.9\,\mathrm{Hz}$ ($R_{\rm co} = 28.627\,\mathrm{km}$), with AlGendy & Morsink (2014) oblateness $R(\theta) = R_{\rm eq}(1 + o_2\cos^2\theta)$ ($R_{\rm pole} = 11.460\,\mathrm{km}$, $\beta_{\rm eq} = 0.13914$).
+  - **Null geodesics & equatorial disc occultation**: Outward Schwarzschild deflection $\Psi(R; b) = \psi_e$ and arrival delay $\Delta t$ are evaluated via singularity-free 48-point Gauss–Legendre quadrature ($t = R/r = 1 - s^2$). For southern-hemisphere rays ($\cos\theta < 0$) viewed at $0 \le i < \pi/2$, the ray-plane equatorial crossing angle $\psi_d$ and cancellation-resistant Beloborodov (2002) radius $r_d$ are cross-checked against the exact radius-free geodesic inequality $\psi_d \le \Psi(R_{\rm in}; b)$:
+
+      $$
+      b = \frac{R\sin\alpha}{\sqrt{1 - r_{\rm s}/R}}, \qquad
+      r_d(\psi_d) = \frac{b^2/\sin^2\psi_d}{\sqrt{B^2 + b^2/\sin^2\psi_d} + B}, \qquad
+      B = \frac{r_{\rm s}(1 - \cos\psi_d)}{2(1 + \cos\psi_d)}
+      $$
+
+  - **Relativistic surface transfer & synthetic bias test**: Comoving intensity is boosted via $dF_{\rm bol} = A_R \delta^4 I'(\mu') \mu' \mathcal{J} dS'/D^2$ with $\mu' = \delta\mu$ and periodic arrival-phase remapping $\Phi_{\rm arr} = (\Phi_{\rm em} + f\Delta t)\bmod 1$. A controlled 32-phase-bin Poisson count experiment ($2\times 10^6$ counts) tests parameter recovery and $(M, R_{\rm eq})$ profile-likelihood shifts when occulted Scenario A/B data are fitted without disc blocking.
+description: |-
+  - **Reproduced targets**: Fig. 1 curved Schwarzschild photon trajectories and inner-hole crossings ($R_{\rm in} = 24.5\,\mathrm{km}$), Fig. 2 spherical-star pulse profile cross-check ($i = 58^\circ$, $\theta_{\rm p} = 14^\circ$, $\zeta = 33^\circ$, $h = -0.65$) matching the paper's Total/Primary/Secondary peaks and troughs and verifying Beloborodov Eq. (2) vs. exact geodesic crossing to $< 4\times 10^{-3}$, Fig. 3 4D Monte Carlo Relative Obscuration survey over $(i, \theta, R_{\rm in}, \zeta)$ reproducing the $i \sim 50^\circ\text{–}60^\circ$ transition and south-pole occultation peak, and Fig. 4 Scenario A/B oblate bolometric profiles paired with controlled Poisson $(M, R_{\rm eq})$ misspecification contours.
+  - **Not reproduced**: Full 19-parameter MultiNest nested sampling with `Bobrikova2023` Comptonized hot-electron slab atmosphere tables, `tbnew` ISM absorption, and NICER RMF/ARF calibration files (up to $64{,}000$ CPU core-hours per run; Zenodo archive `10.5281/zenodo.20642751` is external and unbundled).
+caveats:
+  - "Atmosphere beaming in Fig. 4: Mao et al. Fig. 4 uses the energy-dependent Bobrikova et al. (2023) Comptonized slab atmosphere ($T_{\\rm bb}=1\\,\\mathrm{keV}, T_{\\rm e}=50\\,\\mathrm{keV}, \\tau=1$) folded through NICER; our Scenario A/B profiles show uncalibrated bolometric isotropic ($h=0$) and forward-beamed ($h=+0.5$) baselines without tuning."
+  - "License boundary: X-PSI is GPL-3.0 and MultiNest is non-commercial; all code in `astrolab/gr_pulse_profile.py` and this reproduction is implemented cleanly from scratch from published equations under Apache-2.0."
+  - "Manuscript sign note: the prose around Eq. (6) describes $\\mathbf{N} \\times \\hat{\\mathbf{z}}$, which points opposite to the printed Eq. (6) $\\hat{\\mathbf{d}} = (\\cos i\\,\\hat{\\mathbf{r}} - \\cos\\theta\\,\\hat{\\mathbf{k}})/H$; our implementation uses the printed Eqs. (6) and (8) satisfying $0 \\le \\psi_d \\le \\psi_e$."
+paper_scale: |-
+  The paper's full 4D Relative Obscuration scan uses $20{,}000$ geometries (run directly by our `--scale paper` via `OblateRayCache` on CPU), whereas the full 19-parameter NICER MultiNest runs require $2{,}100\text{–}64{,}000$ CPU core-hours on Snellius HPC nodes and are out of local scope.
+outputs:
+  - target: "Figure 1 (Curved Schwarzschild photon trajectories & disc hole)"
+    path: outputs/fig1_ray_trajectories.png
+  - target: "Figure 2 (Spherical-star pulse cross-check: Eq. 2 vs. exact geodesic)"
+    path: outputs/fig2_cross_check_profiles.png
+  - target: "Figure 3 (4D Monte Carlo Relative Obscuration triangle)"
+    path: outputs/fig3_relative_obscuration.png
+  - target: "Figure 4 & Diagnostic (Scenario A/B profiles & Poisson misspecification shift)"
+    path: outputs/fig4_scenarios_and_inference_bias.png
+  - target: "Numerical arrays"
+    path: outputs/results.npz
+  - target: "Summary benchmarks and MLE fits"
+    path: outputs/summary.json
+  - target: "Independent verification report"
+    path: outputs/verification.json

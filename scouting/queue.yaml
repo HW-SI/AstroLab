@@ -46,13 +46,17 @@ candidates:
 
   - slug: 2026_amsp_disc_occultation_pulse_profiles
     title: "Pulse profile modelling of accreting millisecond pulsars with disc occultation and its impact on parameter inference"
-    authors: ["Ying-Han Mao", "et al."]
+    authors: ["Ying-Han Mao", "Bas Dorsman", "Anna L. Watts", "Tuomo Salmi", "Juri Poutanen", "Xiang-Dong Li"]
     year: 2026
+    journal: "MNRAS 554(1), stag2157 (January 2027 issue, online 2026)"
+    doi: "10.1093/mnras/stag2157"
     arxiv_id: "2606.14493"
     url: "https://arxiv.org/abs/2606.14493"
     tags: [compact-objects, accretion-physics, statistical-inference, numerical-methods]
     focus: "General-relativistic light bending, thin accretion disc geometric occultation pulse profile synthesis, and parameter inference bias."
-    status: proposed
+    status: planned
+    survey: scouting/surveys/2026_amsp_disc_occultation_pulse_profiles.md
+    reproduction: reproductions/2026_amsp_disc_occultation_pulse_profiles
 
   - slug: 2024_ns_burst_jet_speed
     title: "Thermonuclear explosions on neutron stars reveal the speed of their jets"

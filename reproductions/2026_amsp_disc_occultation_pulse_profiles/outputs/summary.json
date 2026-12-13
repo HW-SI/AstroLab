@@ -1,0 +1,73 @@
+{
+  "scale": "default",
+  "grid": {
+    "n_rad": 44,
+    "n_az": 48,
+    "n_ph": 128,
+    "n_scan": 4096,
+    "scan_rad": 6,
+    "scan_az": 10,
+    "scan_ph": 32,
+    "n_bias_grid": 21
+  },
+  "runtime_s": 11.782,
+  "seed": 260614493,
+  "star_benchmarks": {
+    "r_s_km": 4.13455010654035,
+    "r_co_km": 28.6267867417532,
+    "r_pole_km": 11.460321972978983,
+    "beta_eq": 0.1391394596937527
+  },
+  "fig2_cross_check": {
+    "total_max": 1.1014597592670754,
+    "total_max_phase": 0.234375,
+    "total_min": 0.9354985045440545,
+    "primary_min": 0.8518031618493452,
+    "secondary_occ_max": 0.09826349097317126,
+    "secondary_no_occ_max": 0.37643416348932524,
+    "max_abs_diff_eq2_vs_exact_tot": 0.00021554820744262848,
+    "max_abs_diff_eq2_vs_exact_sec": 0.0002155482074424897
+  },
+  "fig3_scan": {
+    "n_draws": 4096,
+    "n_self_eclipsed": 15,
+    "mean_ro_all": 0.22208479156928465,
+    "mean_ro_low_inc": 0.029676244867971185,
+    "mean_ro_high_inc": 0.42974962911051356,
+    "mean_ro_south_pole": 0.630657540828036
+  },
+  "fig4_bias_diagnostic": {
+    "scenario_a_ro_bol": 0.07123570821185572,
+    "scenario_b_ro_bol": 0.008102694167040675,
+    "scenario_a_fit_occ": {
+      "mass_msun": 1.4292852372266784,
+      "r_eq_km": 11.871766912165825,
+      "theta_s_deg": 164.04401493303146,
+      "zeta_s_deg": 29.631011419471548,
+      "neg_log_lik": 174.3462495004096
+    },
+    "scenario_a_fit_no_occ": {
+      "mass_msun": 1.2738780499922542,
+      "r_eq_km": 11.474064404783283,
+      "theta_s_deg": 169.37345006979808,
+      "zeta_s_deg": 27.845517655921885,
+      "neg_log_lik": 174.60022310534623
+    },
+    "scenario_a_delta_nll": 0.25397360493661836,
+    "scenario_b_fit_occ": {
+      "mass_msun": 1.4038079981472342,
+      "r_eq_km": 11.74313945710212,
+      "theta_s_deg": 116.13244221498739,
+      "zeta_s_deg": 31.08646499950838,
+      "neg_log_lik": 174.26129276753636
+    },
+    "scenario_b_fit_no_occ": {
+      "mass_msun": 1.4124464017238192,
+      "r_eq_km": 11.809636302309222,
+      "theta_s_deg": 116.67577426858391,
+      "zeta_s_deg": 31.23260927471336,
+      "neg_log_lik": 174.13237497445152
+    },
+    "scenario_b_delta_nll": -0.1289177930848382
+  }
+}
