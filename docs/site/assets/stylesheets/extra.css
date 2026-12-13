@@ -43,11 +43,26 @@
   line-height: 1.68;
 }
 
+.md-typeset div.arithmatex {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.md-typeset div.arithmatex > mjx-container[display="true"],
 .md-typeset mjx-container[display="true"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0.45rem 0;
   margin: 0.65rem 0;
+}
+
+@media screen and (max-width: 44.984375em) {
+  .md-typeset div.arithmatex > mjx-container[display="true"] {
+    width: 100%;
+  }
 }
 
 /* Hero & Stats */
