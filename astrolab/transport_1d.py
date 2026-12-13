@@ -5,15 +5,19 @@ line density `N(E, z, t) = d^2 N / (dz dE)` in `cm^-1 erg^-1`:
 
     dN/dt + d/dz [v(z) N - D(E) dN/dz] + d/dE [-b(E) N] = Q(E, z, t)
 
-using Strang operator splitting:
+using operator splitting (symmetric Strang arrangement around a first-order
+backward-Euler spatial step, giving overall first-order `O(dt)` time accuracy
+with reduced splitting error):
 - Spatial advection-diffusion: implicit backward-Euler finite-volume scheme with
   Scharfetter-Gummel (exponentially fitted) face fluxes, pre-factorized once per
   run via `scipy.sparse.linalg.splu`. Unconditionally non-negative (M-matrix) for
-  all Peclet numbers, second-order centered when Pe << 1, and exact upwind as D -> 0.
-- Continuous energy cooling: exact conservative semi-Lagrangian characteristic
-  backtracking remap along `tau(E) = int_E^{E_top} dE' / b(E')`, yielding a
-  sparse column-stochastic matrix with zero CFL restriction and exact tracking
-  of low-energy outflow below `E_min`.
+  all Peclet numbers, second-order centered in space when Pe << 1, and exact
+  upwind as D -> 0. Open exterior boundaries impose zero-density ghost cells
+  located half a grid spacing outside the physical domain edges.
+- Continuous energy cooling: conservative, positivity-preserving second-order
+  TVD (van Leer slope-limited) semi-Lagrangian remap in the cooling-time
+  coordinate `tau(E) = int_E^{E_top} dE' / b(E')`, with zero CFL restriction
+  and exact tracking of low-energy outflow below `E_min`.
 
 Also provides flux-conserving 1D Gaussian PSF bin integration and spatial moments.
 """
@@ -84,6 +88,88 @@ def _piecewise_cooling_tau(
     return tau, p_b, ln_e
 
 
+def _build_tvd_cooling_operators(
+    energy_edges_erg: FloatArray,
+    loss_rate_edges_erg_s: FloatArray,
+    dt_s: float,
+) -> tuple[csr_matrix, csr_matrix, FloatArray, FloatArray, FloatArray, FloatArray]:
+    """Build conservative TVD linear-reconstruction cooling operators in `tau(E)` space.
+
+    Returns `(r_const, r_slope, out_const, out_slope, dtau, tau_centers)` such that
+    for cell counts `M` (shape `(N_E, N_z)`), `u = M / dtau[:, None]`, and
+    positivity-limited slope `s = _limited_slope_tau(u, tau_centers, dtau)`:
+        M_new = r_const @ M + r_slope @ s
+        outflow = out_const * sum_z(M) + out_slope * sum_z(s)
+    is strictly non-negative and conserves particles to machine precision for any `dt_s`.
+    """
+    n_e = energy_edges_erg.size - 1
+    zero_mat = csr_matrix((n_e, n_e), dtype=np.float64)
+    zeros = np.zeros(n_e, dtype=np.float64)
+    if dt_s == 0.0 or np.all(loss_rate_edges_erg_s == 0.0):
+        return eye(n_e, format="csr", dtype=np.float64), zero_mat, zeros, zeros, np.ones(n_e), zeros
+
+    tau_edges, _, _ = _piecewise_cooling_tau(energy_edges_erg, loss_rate_edges_erg_s)
+    lo_src = tau_edges[1:]
+    hi_src = tau_edges[:-1]
+    dtau = hi_src - lo_src
+    tau_c = 0.5 * (lo_src + hi_src)
+
+    # Outflow below E_0 (tau > tau_0) comes from source tau in [tau_0 - dt, tau_0].
+    a_out = np.maximum(lo_src, tau_edges[0] - dt_s)
+    b_out = np.minimum(hi_src, tau_edges[0])
+    ov_out = np.maximum(0.0, b_out - a_out)
+    out_const = np.clip(ov_out / dtau, 0.0, 1.0)
+    out_slope = ov_out * (0.5 * (a_out + b_out) - tau_c)
+
+    rows: list[int] = []
+    cols: list[int] = []
+    d_const: list[float] = []
+    d_slope: list[float] = []
+    for m in range(n_e):
+        t_lo = max(float(tau_edges[m + 1]) - dt_s, 0.0)
+        t_hi = float(tau_edges[m]) - dt_s
+        if t_hi <= 0.0:
+            continue
+        a = np.maximum(lo_src, t_lo)
+        b = np.minimum(hi_src, t_hi)
+        ov = np.maximum(0.0, b - a)
+        nz = np.flatnonzero(ov > 0.0)
+        for i in nz:
+            rows.append(m)
+            cols.append(int(i))
+            d_const.append(float(ov[i] / dtau[i]))
+            d_slope.append(float(ov[i] * (0.5 * (a[i] + b[i]) - tau_c[i])))
+
+    r_const = csr_matrix((d_const, (rows, cols)), shape=(n_e, n_e), dtype=np.float64)
+    r_slope = csr_matrix((d_slope, (rows, cols)), shape=(n_e, n_e), dtype=np.float64)
+    return r_const, r_slope, out_const, out_slope, dtau, tau_c
+
+
+def _limited_slope_tau(u: FloatArray, tau_centers: FloatArray, dtau: FloatArray) -> FloatArray:
+    """Van Leer TVD slope in `tau` with strict positivity cap `|s_i| * dtau_i / 2 <= u_i`."""
+    s = np.zeros_like(u, dtype=np.float64)
+    if u.shape[0] < 3:
+        return s
+    # tau_centers decreases with energy index i.
+    dt_left = tau_centers[1:-1] - tau_centers[2:]
+    dt_right = tau_centers[:-2] - tau_centers[1:-1]
+    if u.ndim == 2:
+        d_left = (u[1:-1] - u[2:]) / dt_left[:, None]
+        d_right = (u[:-2] - u[1:-1]) / dt_right[:, None]
+        cap = 2.0 * u[1:-1] / dtau[1:-1, None]
+    else:
+        d_left = (u[1:-1] - u[2:]) / dt_left
+        d_right = (u[:-2] - u[1:-1]) / dt_right
+        cap = 2.0 * u[1:-1] / dtau[1:-1]
+
+    prod = d_left * d_right
+    pos = prod > 0.0
+    denom = np.where(pos, d_left + d_right, 1.0)
+    s_mid = np.where(pos, 2.0 * prod / denom, 0.0)
+    s[1:-1] = np.clip(s_mid, -cap, cap)
+    return s
+
+
 def build_cooling_remap_matrix(
     energy_edges_erg: ArrayLike,
     loss_rate_edges_erg_s: ArrayLike,
@@ -91,17 +177,13 @@ def build_cooling_remap_matrix(
 ) -> tuple[csr_matrix, FloatArray]:
     """Build exact conservative sparse cooling remap matrix `R(dt)` and outflow vector.
 
-    For cell particle inventories `M` on `N_E` energy cells, one pure cooling step
-    of duration `dt_s` maps `M_new = R @ M` while `outflow_frac @ M` exits through
-    the lower boundary `E_0`.
+    For cell particle inventories `M` on `N_E` energy cells, one first-order
+    piecewise-constant cooling step of duration `dt_s` maps `M_new = R @ M` while
+    `outflow_frac @ M` exits through the lower boundary `E_0`.
 
-    Constructed directly in the cooling-time coordinate `tau(E) = int_E^{E_top} dE'/b(E')`,
-    where continuous cooling is exact unit-speed translation `tau -> tau + dt_s`.
-    Source cell `i` spans `[tau_{i+1}, tau_i]` with width `dtau_i = tau_i - tau_{i+1}`
-    and maps onto target cells via exact interval overlap in `tau`. Every column `i`
-    satisfies `sum(R[:, i]) + outflow_frac[i] == 1.0` to machine precision, with
-    `R >= 0`, exact cell-center cooling rate scaling `dtau_i = dE_i / b(E_c)` for
-    quadratic losses, and zero CFL restriction.
+    Constructed directly in the cooling-time coordinate `tau(E) = int_E^{E_top} dE'/b(E')`.
+    Every column `i` satisfies `sum(R[:, i]) + outflow_frac[i] == 1.0` to machine
+    precision, with `R >= 0` and zero CFL restriction.
     """
     edges = np.asarray(energy_edges_erg, dtype=np.float64)
     b_edges = np.asarray(loss_rate_edges_erg_s, dtype=np.float64)
@@ -114,44 +196,11 @@ def build_cooling_remap_matrix(
         raise ValueError("loss_rate_edges_erg_s must match energy_edges_erg and be >= 0")
     if not np.isfinite(dt) or dt < 0.0:
         raise ValueError("dt_s must be finite and non-negative")
-
-    n_e = edges.size - 1
-    if dt == 0.0 or np.all(b_edges == 0.0):
-        return eye(n_e, format="csr", dtype=np.float64), np.zeros(n_e, dtype=np.float64)
-    if np.any(b_edges <= 0.0):
+    if dt > 0.0 and not np.all(b_edges == 0.0) and np.any(b_edges <= 0.0):
         raise ValueError("loss_rate_edges_erg_s must be either all zero or strictly positive")
 
-    tau_edges, _, _ = _piecewise_cooling_tau(edges, b_edges)
-    # Source cell i occupies [lo_src[i], hi_src[i]] = [tau[i+1], tau[i]] (decreasing with i).
-    lo_src = tau_edges[1:]
-    hi_src = tau_edges[:-1]
-    dtau = hi_src - lo_src
-
-    # Outflow below E_0 (tau > tau_0) originates from source tau in [tau_0 - dt, tau_0].
-    out_lo = tau_edges[0] - dt
-    out_overlap = np.maximum(0.0, np.minimum(hi_src, tau_edges[0]) - np.maximum(lo_src, out_lo))
-    outflow_frac = np.clip(out_overlap / dtau, 0.0, 1.0)
-
-    # Target cell m occupies [tau[m+1], tau[m]], with pre-image [tau[m+1] - dt, tau[m] - dt].
-    rows: list[int] = []
-    cols: list[int] = []
-    data: list[float] = []
-
-    for m in range(n_e):
-        t_lo = float(tau_edges[m + 1]) - dt
-        t_hi = float(tau_edges[m]) - dt
-        if t_hi <= 0.0:
-            continue
-        t_lo = max(t_lo, 0.0)
-        overlap = np.maximum(0.0, np.minimum(hi_src, t_hi) - np.maximum(lo_src, t_lo))
-        nz = np.flatnonzero(overlap > 0.0)
-        for i in nz:
-            rows.append(m)
-            cols.append(int(i))
-            data.append(float(overlap[i] / dtau[i]))
-
-    remap = csr_matrix((data, (rows, cols)), shape=(n_e, n_e), dtype=np.float64)
-    return remap, outflow_frac
+    r_const, _, out_const, _, _, _ = _build_tvd_cooling_operators(edges, b_edges, dt)
+    return r_const, out_const
 
 
 def _build_spatial_operator(
@@ -334,9 +383,14 @@ def solve_advection_diffusion_cooling_1d(
     )
     spatial_lu = splu(spatial_mat)
 
-    # Precompute cooling remap matrix once.
+    # Precompute conservative second-order TVD cooling operators once.
     dt_cool = 0.5 * dt if splitting == "strang" else dt
-    remap_cool, outflow_cool = build_cooling_remap_matrix(e_edges, b_edges, dt_cool)
+    has_cooling = not np.all(b_edges == 0.0)
+    if has_cooling and np.any(b_edges <= 0.0):
+        raise ValueError("loss_rate_edges_erg_s must be either all zero or strictly positive")
+    r_const, r_slope, out_const, out_slope, dtau_cool, tau_c_cool = _build_tvd_cooling_operators(
+        e_edges, b_edges, dt_cool
+    )
 
     # Also evaluate cell-center loss rate for independent continuous radiation estimate.
     b_centers = (
@@ -363,12 +417,22 @@ def solve_advection_diffusion_cooling_1d(
 
     def _apply_cooling(state: FloatArray) -> FloatArray:
         nonlocal n_cooled_out, e_cooled_out, e_radiated_discrete, e_radiated_continuous
+        if not has_cooling:
+            return state
         sum_before = np.sum(state, axis=1)
         e_before = float(np.dot(e_mean, sum_before))
         p_before = float(np.dot(b_centers, sum_before))
-        out_n_per_e = outflow_cool * sum_before
-        dn_out = float(np.sum(out_n_per_e))
-        next_state = remap_cool @ state
+
+        u_bar = state / dtau_cool[:, None]
+        slope = _limited_slope_tau(u_bar, tau_c_cool, dtau_cool)
+        dn_out = float(np.dot(out_const, sum_before) + np.dot(out_slope, np.sum(slope, axis=1)))
+        next_state = r_const @ state + r_slope @ slope
+        min_c = float(np.min(next_state))
+        if min_c < -1e-12 * max(float(np.max(next_state)), 1.0):
+            raise RuntimeError(f"TVD cooling step produced negative density: {min_c:.3e}")
+        if min_c < 0.0:
+            next_state = np.maximum(next_state, 0.0)
+
         sum_after = np.sum(next_state, axis=1)
         e_after = float(np.dot(e_mean, sum_after))
         p_after = float(np.dot(b_centers, sum_after))
@@ -535,6 +599,7 @@ def profile_spatial_moments(
     x_centers: ArrayLike,
     profile_density: ArrayLike,
     outward_sign: float = 1.0,
+    cell_widths: ArrayLike | None = None,
 ) -> dict[str, float | int | None]:
     """Compute spatial moments, mode, and downstream `1/e` scale of a 1D profile.
 
@@ -543,9 +608,13 @@ def profile_spatial_moments(
     x_centers : array_like
         Strictly increasing spatial coordinates.
     profile_density : array_like
-        Non-negative profile density (flux per unit `x` or per uniform bin).
+        Non-negative profile density (flux per unit `x`). When `cell_widths` is
+        provided, integrates as exact finite-volume `sum(cell_widths * profile_density)`
+        without halving boundary cells; otherwise uses trapezoidal quadrature.
     outward_sign : float, optional
         `+1.0` to search downstream toward increasing `x`, `-1.0` toward decreasing `x`.
+    cell_widths : array_like or None, optional
+        Optional positive finite-volume cell widths `dx` matching `x_centers`.
     """
     xc = np.asarray(x_centers, dtype=np.float64)
     prof = np.asarray(profile_density, dtype=np.float64)
@@ -556,12 +625,17 @@ def profile_spatial_moments(
     if outward_sign not in (1.0, -1.0):
         raise ValueError("outward_sign must be +1.0 or -1.0")
 
-    dx = np.diff(xc)
-    w = np.zeros_like(xc)
-    w[0] = 0.5 * dx[0]
-    w[-1] = 0.5 * dx[-1]
-    if xc.size > 2:
-        w[1:-1] = 0.5 * (dx[:-1] + dx[1:])
+    if cell_widths is not None:
+        w = np.asarray(cell_widths, dtype=np.float64)
+        if w.shape != xc.shape or not np.all(np.isfinite(w)) or np.any(w <= 0.0):
+            raise ValueError("cell_widths must match x_centers and be finite > 0")
+    else:
+        dx = np.diff(xc)
+        w = np.zeros_like(xc)
+        w[0] = 0.5 * dx[0]
+        w[-1] = 0.5 * dx[-1]
+        if xc.size > 2:
+            w[1:-1] = 0.5 * (dx[:-1] + dx[1:])
 
     total = float(np.sum(w * prof))
     if total <= 0.0:
@@ -584,11 +658,12 @@ def profile_spatial_moments(
         x_out = xc[: peak_idx + 1][::-1]
         p_out = prof[: peak_idx + 1][::-1]
 
+    # Count downward crossings strictly once even when a grid sample lands exactly on target.
     crossings: list[float] = []
     for k in range(p_out.size - 1):
         p0, p1 = float(p_out[k]), float(p_out[k + 1])
-        if (p0 >= target and p1 < target) or (p0 > target and p1 <= target):
-            frac = (target - p0) / (p1 - p0) if p1 != p0 else 0.0
+        if p0 > target and p1 <= target:
+            frac = (target - p0) / (p1 - p0)
             x_cross = float(x_out[k] + frac * (x_out[k + 1] - x_out[k]))
             crossings.append(abs(x_cross - mode))
 

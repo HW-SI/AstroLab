@@ -35,6 +35,10 @@ def test_output_directory_defaults_and_protection(tmp_path: pathlib.Path) -> Non
     with pytest.raises(SystemExit):
         output_directory(parser, fake_script, tmp_path / "outputs", scale="test")
 
+    for main_py in (ROOT / "reproductions").glob("*/main.py"):
+        src = main_py.read_text(encoding="utf-8")
+        assert "scale=" in src, f"{main_py} must forward scale= to output_directory"
+
 
 def test_check_lab_passes() -> None:
     """Structural and metadata validator passes on the current repository state."""

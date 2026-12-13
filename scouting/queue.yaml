@@ -25,9 +25,10 @@ candidates:
     url: "https://arxiv.org/abs/2401.16019"
     tags: [relativistic-jets, particle-acceleration, particle-transport, radiative-processes, compact-objects]
     focus: "1D relativistic electron advection-diffusion-cooling transport and energy-dependent gamma-ray spatial morphology inversion."
-    status: planned
+    status: completed
     survey: scouting/surveys/2024_ss433_jet_electron_transport.md
     reproduction: reproductions/2024_ss433_jet_electron_transport
+    methods: [methods/leptonic_1d_jet_transport.md]
 
   - slug: 2025_frb_two_screen_scintillation
     title: "Magnetospheric origin of a fast radio burst constrained using scintillation"

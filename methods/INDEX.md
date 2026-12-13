@@ -9,6 +9,7 @@ When starting a new study or solving a technical bottleneck, search this index f
 | Method | Category | Source Paper(s) | Linked `astrolab/` Components | Best Used For | Key Failure Boundary |
 |---|---|---|---|---|---|
 | [Thin-Disk Diffusive-Halo CR Transport with Weak-Shock Re-Acceleration](thin_disk_cr_transport.md) | `cosmic-rays`, `particle-transport` | Bhadra et al. (2024), `arXiv:2312.06992` | `astrolab.cr_kinematics`, `astrolab.cr_transport`, `astrolab.cr_composition` | Steady axisymmetric Galactic CR spectra & $\langle\ln A\rangle(E)$ from distributed disk sources | No radiative cooling (leptons), no secondary fragmentation network, breaks down in trans-ballistic regime; off-axis $J_0[k(r-r')]$ is UV-divergent |
+| [Finite-Age 1D Leptonic Advection–Diffusion–Cooling Transport & Morphology Inversion](leptonic_1d_jet_transport.md) | `relativistic-jets`, `particle-transport`, `radiative-processes` | H.E.S.S. Collaboration (2024), `arXiv:2401.16019` | `astrolab.leptonic_radiation`, `astrolab.transport_1d` | Extended non-thermal jets, PWNe & SNR halos: synchrotron + KN IC SEDs and energy-dependent 1D $\gamma$-ray morphology | Non-relativistic bulk flow ($\Gamma_{\mathrm{bulk}}\approx 1$), isotropic seeds, no SSC or $\gamma\gamma$ absorption, spatially uniform $B$ and seed field per channel |
 
 ## Maintenance Rules
 

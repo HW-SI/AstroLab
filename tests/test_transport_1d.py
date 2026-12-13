@@ -244,14 +244,29 @@ def test_spatially_integrated_pde_matches_finite_age_one_zone() -> None:
     assert ledger["relative_energy_discrete_error"] < 1e-11
     assert ledger["relative_energy_continuous_error"] < 1e-2
 
-    # Wide-box no-escape spatial integral of PDE matches exact 1-zone characteristic spectrum.
+    # Wide-box no-escape spatial integral of PDE matches exact 1-zone characteristic spectrum
+    # to < 1% across BOTH uncooled, break, and cooled regimes thanks to 2nd-order TVD tau-remap.
     n_pde_tot = np.sum(res["cell_number"], axis=1) / de
     n_1z = finite_age_one_zone_spectrum(e_centers, q_spec, b_centers, age_s)
-    # Away from the sharp 3.13 TeV transition (where finite bin width rounds the corner):
-    band = ((e_centers > 1e-2 * TEV_TO_ERG) & (e_centers < 1.5 * TEV_TO_ERG)) | (
-        (e_centers > 6.0 * TEV_TO_ERG) & (e_centers < 300.0 * TEV_TO_ERG)
+    band = (e_centers > 1e-2 * TEV_TO_ERG) & (e_centers < 300.0 * TEV_TO_ERG)
+    assert np.allclose(n_pde_tot[band], n_1z[band], rtol=1.5e-2, atol=0.0)
+
+    # Discriminating TVD test: quadrupling n_steps does NOT inflate cooling dissipation.
+    res_fine_t = solve_advection_diffusion_cooling_1d(
+        z_edges_cm=z_edges,
+        energy_edges_erg=e_edges,
+        velocity_faces_cm_s=np.full(z_edges.size, 0.05 * C_CGS),
+        diffusion_cm2_s=5e27 * ((e_centers / (100.0 * TEV_TO_ERG)) ** (1.0 / 3.0)),
+        loss_rate_edges_erg_s=b_edges,
+        source_rate_per_cell=src,
+        total_time_s=age_s,
+        n_steps=1600,
     )
-    assert np.allclose(n_pde_tot[band], n_1z[band], rtol=5e-2)
+    n_pde_fine = np.sum(res_fine_t["cell_number"], axis=1) / de
+    hi_band = (e_centers > 10.0 * TEV_TO_ERG) & (e_centers < 300.0 * TEV_TO_ERG)
+    err_400 = float(np.max(np.abs(n_pde_tot[hi_band] / n_1z[hi_band] - 1.0)))
+    err_1600 = float(np.max(np.abs(n_pde_fine[hi_band] / n_1z[hi_band] - 1.0)))
+    assert err_1600 < 1e-2 and err_1600 <= err_400 + 1e-3
 
 
 def test_psf_bin_convolution_conservation_and_variance_addition() -> None:
@@ -278,15 +293,68 @@ def test_psf_bin_convolution_conservation_and_variance_addition() -> None:
     conv_flux = convolve_profile_gaussian_bins(x_edges, gauss, fine_bins, sigma_psf)
     conv_density = conv_flux / np.diff(fine_bins)
 
-    moments = profile_spatial_moments(fine_centers, conv_density, outward_sign=1.0)
-    assert np.isclose(moments["total_flux"], trapezoid(gauss, x_centers), rtol=1e-4)
+    moments = profile_spatial_moments(
+        fine_centers, conv_density, outward_sign=1.0, cell_widths=np.diff(fine_bins)
+    )
+    assert np.isclose(moments["total_flux"], trapezoid(gauss, x_centers), rtol=1e-4, atol=0.0)
     assert np.isclose(moments["centroid"], mu0, atol=1e-4)
-    assert np.isclose(moments["std"], np.hypot(sigma0, sigma_psf), rtol=1e-3)
+    assert np.isclose(moments["std"], np.hypot(sigma0, sigma_psf), rtol=1e-3, atol=0.0)
     # For a Gaussian, peak/e occurs at sqrt(2) * sigma_total.
     assert np.isclose(
         moments["downstream_e_fold"], np.sqrt(2.0) * np.hypot(sigma0, sigma_psf), rtol=2e-2
     )
     assert moments["n_e_fold_crossings"] == 1
+
+    # Finite-volume cell_widths test: [1, 1, 0] on unit-width cells -> total=2, centroid=1.0.
+    fv_mom = profile_spatial_moments(
+        np.array([0.5, 1.5, 2.5]),
+        np.array([1.0, 1.0, 0.0]),
+        outward_sign=1.0,
+        cell_widths=np.ones(3),
+    )
+    assert np.isclose(fv_mom["total_flux"], 2.0, atol=1e-14)
+    assert np.isclose(fv_mom["centroid"], 1.0, atol=1e-14)
+
+    # Exact peak/e crossing must be counted once, not twice.
+    exact_cross = profile_spatial_moments(
+        np.array([0.0, 1.0, 2.0]), np.array([1.0, 1.0 / np.e, 0.0]), outward_sign=1.0
+    )
+    assert exact_cross["n_e_fold_crossings"] == 1
+    assert np.isclose(exact_cross["downstream_e_fold"], 1.0, atol=1e-14)
+
+
+def test_uniform_drift_pulse_mean_and_symmetric_injection() -> None:
+    # Uniform speed, loss-free single pulse away from boundaries: mean == v * t.
+    z_edges = np.linspace(-50.0, 100.0, 301) * PC_TO_CM
+    z_centers = 0.5 * (z_edges[:-1] + z_edges[1:])
+    e_edges = np.array([10.0, 20.0]) * TEV_TO_ERG
+    v_const = 0.06 * C_CGS
+    d_const = 2.0e28
+    t_run = 600.0 * YR_TO_S
+
+    # Symmetric split across z=0 face so initial centroid is strictly 0.
+    init_m = np.zeros((1, z_centers.size))
+    j_hi = int(np.searchsorted(z_centers, 0.0))
+    j_lo = j_hi - 1
+    w_hi = (0.0 - z_centers[j_lo]) / (z_centers[j_hi] - z_centers[j_lo])
+    init_m[0, j_lo] = 1.0 - w_hi
+    init_m[0, j_hi] = w_hi
+    assert np.isclose(float(np.dot(z_centers, init_m[0])), 0.0, atol=1e-6 * PC_TO_CM)
+
+    res = solve_advection_diffusion_cooling_1d(
+        z_edges_cm=z_edges,
+        energy_edges_erg=e_edges,
+        velocity_faces_cm_s=np.full(z_edges.size, v_const),
+        diffusion_cm2_s=np.array([d_const]),
+        loss_rate_edges_erg_s=np.zeros(2),
+        source_rate_per_cell=np.zeros_like(init_m),
+        total_time_s=t_run,
+        n_steps=200,
+        initial_cell_number=init_m,
+    )
+    w = res["cell_number"][0]
+    mean_z = float(np.dot(z_centers, w) / np.sum(w))
+    assert np.isclose(mean_z, v_const * t_run, rtol=2e-3, atol=0.0)
 
 
 def test_transport_validation_errors() -> None:

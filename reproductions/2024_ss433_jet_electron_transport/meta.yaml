@@ -15,13 +15,19 @@ tags:
 components:
   - "astrolab.leptonic_radiation"
   - "astrolab.transport_1d"
-methods: []
+methods:
+  - "methods/leptonic_1d_jet_transport.md"
 status: "partial"
 evidence_level: "L4"
 scales:
-  test: {device: cpu, runtime: "1.4 s compute", memory: "272 MiB peak RSS"}
-  default: {device: cpu, runtime: "9.1 s compute", memory: "597 MiB peak RSS"}
-  paper: {device: cpu, runtime: "57.1 s compute", memory: "1049 MiB peak RSS"}
+  test: {device: cpu, runtime: "2.9 s compute", memory: "272 MiB peak RSS"}
+  default: {device: cpu, runtime: "15.4 s compute", memory: "600 MiB peak RSS"}
+  paper: {device: cpu, runtime: "75 s compute (est. w/ TVD)", memory: "1050 MiB peak RSS"}
+budget_note: >-
+  425 counted lines cover SS 433-specific two-jet orchestration across three dynamical
+  modes (decelerating, constant speed, pure diffusion), Fig. S13 timescales, Fig. S10/S11
+  SEDs, exact-energy benchmarks, and full+window finite-volume projection; all reusable
+  radiation and 1D PDE primitives live in astrolab.leptonic_radiation and astrolab.transport_1d.
 summary: >-
   Deterministic conservative 1D finite-age advection–diffusion–cooling reproduction of
   relativistic electrons in the eastern and western outer jets of SS 433, combining exact
@@ -34,7 +40,7 @@ setup: |-
       Q(E,z,t) = K E^{-\Gamma_e}\exp\!\left(-\frac{E}{E_{\mathrm{cut}}}\right)\delta_{\mathrm{D}}(z)\,\mathbf{1}_{(0,T)}(t)
       $$
 
-  - **Conservative 1D Fokker–Planck PDE**: Solved via Strang operator splitting with pre-factorized Scharfetter–Gummel implicit spatial advection–diffusion and exact $\tau(E)$-coordinate conservative cooling remap on $z \in [-40, +160]\,\mathrm{pc}$ with open boundaries and Kolmogorov diffusion $D(E) = D_{100}(E / 100\,\mathrm{TeV})^{1/3}$:
+  - **Conservative 1D Fokker–Planck PDE**: Solved via symmetric operator splitting combining an implicit backward-Euler Scharfetter–Gummel spatial advection–diffusion step (overall first-order $O(\Delta t)$ in time, zero-density exterior ghost cells half a grid spacing outside $z \in [-40, +160]\,\mathrm{pc}$) with a positivity-preserving second-order TVD (van Leer slope-limited) conservative $\tau(E)$-coordinate cooling remap, exact zero-first-moment linear point-source deposition at $z = 0$, and Kolmogorov diffusion $D(E) = D_{100}(E / 100\,\mathrm{TeV})^{1/3}$:
 
       $$
       \partial_t N + \partial_z\!\left(v(z)N - D(E)\partial_z N\right) + \partial_E\!\left(-b(E)N\right) = Q(E,z,t)
@@ -42,15 +48,22 @@ setup: |-
 
   - **Radiation fields & dynamical models**: Self-contained 4-component thermal/greybody Galactic ISRF approximating Fig. S9 ($U_{\mathrm{rad}} \simeq 2.18\,\mathrm{eV\,cm}^{-3}$ central; $0.94\times$ east, $1.06\times$ west for non-CMB components) with exact isotropic pitch-angle synchrotron (`astrolab.leptonic_radiation`) and Blumenthal–Gould (1970) Klein–Nishina IC. Compares the decelerating baseline ($v_0 = 0.083c$, $D_{100} = 2.3\times 10^{28}\,\mathrm{cm}^2\,\mathrm{s}^{-1}$, analytic Fig. S14 $\Lambda(z)$), constant-speed benchmark ($v_0 = 0.061c$, $D_{100} = 4.7\times 10^{27}\,\mathrm{cm}^2\,\mathrm{s}^{-1}$), and pure-diffusion null ($v_0 = 0$).
 description: |-
-  - **Reproduced targets**: Fig. S13 cooling and DSA acceleration timescales ($u_1 = 0.26c$, $\eta = 0.01, 0.1, 1$), Fig. S10 (A–B) multi-wavelength synchrotron + KN IC SEDs with Fig. S11 duration sensitivity ($1\text{–}100\,\mathrm{kyr}$), Fig. 4 (A–C) energy-dependent 1D $\gamma$-ray flux profiles in `0.8–2.5`, `2.5–10`, and `10–100 TeV` convolved with band-specific Gaussian PSFs over $0.14^\circ$ extraction boxes, plus a 4-panel diagnostic figure.
-  - **Key physical findings**: Both the decelerating and constant-speed flows reproduce the energy-dependent inward shift of the $\gamma$-ray emission toward the outer jet bases, whereas pure diffusion ($v_0 = 0$) remains centered at the injection site. Spatially integrated PDE electron spectra match the independent finite-age one-zone characteristic solution, and both jets satisfy Effelsberg $11\,\mathrm{cm}$ upper limits while matching Table S2 H.E.S.S. TeV fluxes.
-  - **Not reproduced**: Raw H.E.S.S. event/likelihood maps (Figs. 1–2, S1–S5), external Popescu (2017) tabulated ISRF and raw X-ray width arrays (approximated transparently with smooth analytic models), and full 765-point Fig. S15 likelihood profiling.
+  - **Reproduced targets**: Fig. S13 cooling, conical-expansion adiabatic guide ($z_0 = 25\,\mathrm{pc}$), and DSA acceleration timescales ($u_1 = 0.26c$, $\eta = 0.01, 0.1, 1$); Fig. S10 (A–B) multi-wavelength synchrotron + KN IC SEDs with an Eastern Fig. S11A duration sweep ($1\text{–}100\,\mathrm{kyr}$, without western panel or GeV upper limits); Fig. 4 (A–C) energy-dependent 1D $\gamma$-ray flux profiles in `0.8–2.5`, `2.5–10`, and `10–100 TeV` convolved with band-specific Gaussian PSFs over $0.14^\circ$ extraction boxes alongside vector-extracted paper curves and a separate Table S4 sky-centroid strip; plus a 4-panel diagnostic figure.
+  - **Key physical findings**: Both the decelerating and constant-speed flows reproduce the energy-dependent inward shift of the $\gamma$-ray emission toward the outer jet bases, whereas pure diffusion ($v_0 = 0$) remains centered at the injection site. With the second-order TVD $\tau$-remap, spatially integrated 1D PDE electron spectra match the independent finite-age one-zone characteristic solution to $< 1\%$ across uncooled, break, and cooled regimes. Input-sensitivity checks show that replacing our analytic 4-component ISRF and smooth $\Lambda(z)$ with the digitized Fig. S9 and Fig. S14 PDF curves accounts for the $\sim 5\text{–}15\%$ peak differences relative to the paper's Fig. 4 curves.
+  - **Not reproduced**: Raw H.E.S.S. event/likelihood maps (Figs. 1–2, S1–S5), Fermi-LAT GeV upper limits and Fig. S11B western panel, Fig. S10 C–D residual panels, and full 765-point Fig. S15 likelihood profiling.
 caveats:
-  - "External inputs approximated analytically: the exact Popescu et al. (2017) ISRF table (Fig. S9) and raw X-ray width arrays (Fig. S14) are distributed outside the TeX without an explicit redistribution license; we use a self-contained 4-component Galactic ISRF and smooth analytic $\\Lambda(z)$ alongside the table-free constant-speed benchmark ($v_0 = 0.061c$)."
-  - "Advection–diffusion scale separation (L1495): the manuscript states $D \\ll t_{\\mathrm{cool}} v_0^2 / 2$, whereas at $100\\,\\mathrm{TeV}$ and $20\\,\\mu\\mathrm{G}$ with $v_0 = 0.083c$ and $D_{100} = 2.3\\times 10^{28}\\,\\mathrm{cm}^2\\,\\mathrm{s}^{-1}$, synchrotron cooling alone gives $2 D_{100} / (t_{\\mathrm{syn}} v_0^2) \\simeq 0.75$ (order unity, not $\\ll 1$)."
+  - "External inputs approximated analytically: the exact Popescu et al. (2017) ISRF table (Fig. S9) and raw X-ray width arrays (Fig. S14) are distributed outside the TeX without an explicit redistribution license; `main.py` uses a self-contained 4-component Galactic ISRF and smooth analytic $\\Lambda(z)$ alongside the table-free constant-speed benchmark ($v_0 = 0.061c$), while `verify.py` quantifies their exact sensitivity against digitized PDF curves in `reference/`."
+  - "Advection–diffusion scale separation (L1495): the manuscript states $D \\ll t_{\\mathrm{cool}} v_0^2 / 2$, whereas at $100\\,\\mathrm{TeV}$ and $20\\,\\mu\\mathrm{G}$ with $v_0 = 0.083c$ and $D_{100} = 2.3\\times 10^{28}\\,\\mathrm{cm}^2\\,\\mathrm{s}^{-1}$, synchrotron cooling alone gives $2 D_{100} / (t_{\\mathrm{syn}} v_0^2) = 0.752$ (order unity, not $\\ll 1$)."
   - "Minor manuscript typographical notes: Eq. S1 prose defines $\\eta = \\lambda / r_g$, reciprocal to the displayed $D = D_{\\mathrm{Bohm}} / \\eta$ (we use the displayed equation); Table S3 western minor angle $0.046^\\circ$ converts to $4.42\\,\\mathrm{pc}$ at $5.5\\,\\mathrm{kpc}$ rather than the printed $5.37\\,\\mathrm{pc}$; Table S5 constrains only $E_{\\mathrm{cut}} > 200\\,\\mathrm{TeV}$."
 paper_scale: |-
-  The companion Monte Carlo advances up to $2.5\times 10^5$ packets over $2500$ steps ($4\,\mathrm{yr}$ spacing). Our deterministic Strang-split Scharfetter–Gummel + $\tau$-remap PDE solver reaches full spatial/energy resolution at `paper` scale ($N_z=800$, $N_E=280$, $N_t=2000$) in $57.1\,\mathrm{s}$ compute on CPU ($1049\,\mathrm{MiB}$ peak RSS across all six East/West dynamical runs) and agrees with `default` ($9.1\,\mathrm{s}$, $597\,\mathrm{MiB}$ RSS) to $\le 0.24\%$ in band peak fluxes and $\le 0.00056^\circ$ in band centroids, with strict particle-number conservation ($< 10^{-13}$) and zero Monte Carlo noise.
+  The companion Monte Carlo advances up to $2.5\times 10^5$ packets over $2500$ steps ($4\,\mathrm{yr}$ spacing); our `paper` scale is a high-resolution deterministic PDE configuration ($N_z=800$, $N_E=280$, $N_t=2000$, not the original Monte Carlo). Comparing `default` vs. `paper` per side and per model gives max peak flux differences of $\le 0.32\%$ (decelerating), $\le 0.21\%$ (constant speed), and $\le 0.91\%$ (pure diffusion), with max centroid shifts $\le 0.0012^\circ$ and strict particle-number conservation ($< 10^{-13}$).
+references:
+  - path: reference/fig4_paper_model.csv
+    source: "Tick-calibrated vector model curves extracted directly from Figure4.pdf of arXiv:2401.16019v1 (used only in figures.py and verify.py)"
+  - path: reference/figS9_isrf_curves.csv
+    source: "Tick-calibrated vector ambient radiation energy density curves extracted directly from FigS9.pdf of arXiv:2401.16019v1 (used only in figures.py and verify.py)"
+  - path: reference/figS14_velocity_curves.csv
+    source: "Tick-calibrated vector deceleration profiles Lambda(z) extracted directly from FigS14.pdf of arXiv:2401.16019v1 (used only in figures.py and verify.py)"
 outputs:
   - target: "Figure S13 (Cooling & DSA timescales)"
     path: outputs/figS13_timescales.png

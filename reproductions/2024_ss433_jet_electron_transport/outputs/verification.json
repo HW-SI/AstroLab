@@ -1,32 +1,32 @@
 {
-  "passed": 8,
-  "total": 8,
-  "elapsed_s": 1.82,
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 5.51,
   "checks": [
     {
       "name": "1 pure advection + cooling analytic",
       "ok": true,
-      "detail": "loss-free max |vN/q - 1|=1.20e-14; cooled N/N_exact=1.0042 (err 0.42%)"
+      "detail": "loss-free max |vN/q - 1|=1.20e-14; cooled N/N_exact=1.0048 (err 0.48%)"
     },
     {
       "name": "2 pure diffusion + cooling variance",
       "ok": true,
-      "detail": "loss-free var err=0.00%; cooled var/(lambda^2/2)=0.9986 (err 0.14%)"
+      "detail": "loss-free var err=0.00%; cooled var/(lambda^2/2)=1.0021 (err 0.21%)"
     },
     {
-      "name": "3 finite-age 1-zone & cooling break",
+      "name": "3 finite-age 1-zone & TVD cooling (<2%)",
       "ok": true,
-      "detail": "PDE/1z max err lo=0.09%, hi=5.02%; E_b(20uG,10kyr)=3.132 TeV; cooled slope=-3.010"
+      "detail": "PDE/1z max err lo=0.00%, break=1.35%, hi=0.19%; closed-form E1 err@60TeV=1.30e-05; E_b=3.132 TeV"
     },
     {
       "name": "4 synchrotron & KN IC radiative closure",
       "ok": true,
-      "detail": "G_iso err=6.5e-14, syn closure=3.0e-05, t_syn(100TeV,20uG)=313.2 yr, Thomson b_IC/b_syn=0.99998, KN closure=4.11e-03 (supp=2.349e-05)"
+      "detail": "G_iso err=6.5e-14, syn closure=2.9e-05, t_syn(100TeV,20uG)=313.2 yr, Thomson b_IC/b_syn=0.99998, KN closure=4.11e-03 (supp=2.349e-05)"
     },
     {
-      "name": "5 PDE particle & energy conservation",
+      "name": "5 raw-ledger conservation & positivity",
       "ok": true,
-      "detail": "max number err=2.19e-14, discrete E err=1.27e-13, continuous E err=0.79%"
+      "detail": "finite=True, min=0.0e+00; raw N err=2.32e-14, disc E=1.14e-13, cont E=0.05%, discrete L_e*T err=7.03e-04"
     },
     {
       "name": "6 PSF flux conservation & variance addition",
@@ -34,14 +34,24 @@
       "detail": "impulse flux err=2.04e-14, mean err=5.55e-17, std rel err=7.04e-04"
     },
     {
-      "name": "7 grid & step convergence (default vs test)",
+      "name": "7 Fig. 4 absolute flux closure & paper curves",
       "ok": true,
-      "detail": "max band peak diff=2.01%, max centroid shift=0.0039 deg"
+      "detail": "full-domain flux closure max err=1.75e-03; 6-curve peak vs Fig.4 PDF [E-L:-12.4%, W-L:-6.8%, E-M:+5.3%, W-M:+2.6%, E-H:+10.0%, W-H:+11.8%]"
     },
     {
-      "name": "8 physical benchmarks & L1495 diagnostic",
+      "name": "8 S9 & S14 input-approximation sensitivity",
       "ok": true,
-      "detail": "L_e err=1.95e-05; inward shift E=19.0 pc, W=15.1 pc; 1 TeV IC/S2 E=1.48, W=1.13; radio UL ok=True; 2D/(t_syn v0^2)@100TeV=0.728"
+      "detail": "S9 PDF ISRF shifts East 10 TeV SED by -10.0% (1.466e-13->1.320e-13); S14 PDF velocity shifts East low-band peak by +20.2%"
+    },
+    {
+      "name": "9 per-side convergence (default vs test) & dt x2",
+      "ok": true,
+      "detail": "18-curve max peak diff=1.25%, max centroid shift=0.0019 deg, indep 2x n_steps diff=0.87%"
+    },
+    {
+      "name": "10 physical benchmarks (1/10 TeV S2 & L1495)",
+      "ok": true,
+      "detail": "L_e err=1.11e-16; shift E=20.4 pc, W=15.0 pc; IC/S2 [E1=1.50, E10=0.99, W1=1.14, W10=1.19]; radio UL=True; 2D/(t_syn v0^2)@100TeV=0.75157"
     }
   ]
 }

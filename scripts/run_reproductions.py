@@ -41,6 +41,10 @@ def run_cold(repro_folder: pathlib.Path) -> None:
             check=True,
             cwd=work,
         )
+        # Copy reference/ only after main.py completes so main.py cannot secretly read it,
+        # while verify.py can run all external-benchmark comparisons cleanly.
+        if (repro_folder / "reference").exists() and not (work / "reference").exists():
+            shutil.copytree(repro_folder / "reference", work / "reference")
         print(f"[cold] {repro_folder.name}: verify.py")
         subprocess.run(
             [sys.executable, str(work / "verify.py"), "--out", str(out_dir)],

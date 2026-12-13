@@ -678,7 +678,12 @@ def on_files(files, config):
     )
     scouting_nav: list = ["scouting/index.md"]
     for s in surveys:
-        files.append(_generated_file(f"scouting/{s.name}", s.read_text(encoding="utf-8"), config))
+        survey_md = (
+            s.read_text(encoding="utf-8")
+            .replace("(../../methods/", "(../methods/")
+            .replace("(../../reproductions/", "(../reproductions/")
+        )
+        files.append(_generated_file(f"scouting/{s.name}", survey_md, config))
         scouting_nav.append({_first_title(s, s.stem): f"scouting/{s.name}"})
 
     # 6. Records (ADRs & Journal)

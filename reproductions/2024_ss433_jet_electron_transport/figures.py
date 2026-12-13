@@ -2,13 +2,14 @@
 
 Generates:
 - outputs/figS13_timescales.png : Cooling & DSA acceleration timescales (Fig. S13)
-- outputs/figS10_mwl_sed.png    : Multi-wavelength SEDs + S11 duration sweep (Fig. S10 + S11)
+- outputs/figS10_mwl_sed.png    : Multi-wavelength SEDs + East S11 duration sweep (Fig. S10 + S11)
 - outputs/fig4_gamma_profiles.png : Energy-dependent 1D gamma-ray flux profiles (Fig. 4 A-C)
-- outputs/fig_diagnostics.png   : ISRF/S14 inputs, centroid shifts, L1495 ratio & ledger checks
+- outputs/fig_diagnostics.png   : ISRF/S14 inputs vs PDF curves, centroid shifts & L1495 check
 """
 
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -18,6 +19,9 @@ matplotlib.use("Agg")
 import main as m  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.patches import Rectangle  # noqa: E402
+
+REF_DIR = Path(__file__).resolve().parent / "reference"
 
 plt.rcParams.update(
     {
@@ -34,9 +38,25 @@ plt.rcParams.update(
 )
 
 
+def _load_csv_grouped(
+    path: Path, key_col: str, x_col: str, y_col: str
+) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """Load grouped `(x, y)` reference curves from `reference/*.csv` if present."""
+    if not path.exists():
+        return {}
+    buckets: dict[str, list[tuple[float, float]]] = {}
+    with path.open(encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            buckets.setdefault(row[key_col], []).append((float(row[x_col]), float(row[y_col])))
+    return {
+        k: (np.array([p[0] for p in pts]), np.array([p[1] for p in pts]))
+        for k, pts in buckets.items()
+    }
+
+
 def plot_fig_s13(res: dict[str, np.ndarray], out_dir: Path) -> None:
-    """Figure S13: Eastern jet electron cooling, adiabatic guide, and DSA timescales."""
-    fig, ax = plt.subplots(figsize=(6.4, 5.4), dpi=180)
+    """Figure S13: Eastern jet electron cooling, conical adiabatic guide, and DSA timescales."""
+    fig, ax = plt.subplots(figsize=(6.6, 5.5), dpi=180)
     e = res["e_s13_tev"]
 
     ax.loglog(e, res["t_ic_yr"], color="#f29f05", lw=2.3, label=r"$t_{\mathrm{IC}}$ (KN)")
@@ -60,16 +80,22 @@ def plot_fig_s13(res: dict[str, np.ndarray], out_dir: Path) -> None:
         e, res["t_cool_yr"], color="#111111", lw=2.4, ls="--", label=r"$t_{\mathrm{cool}}$ (total)"
     )
 
-    # Conical-expansion adiabatic timescale guides t_ad ~ (3/2) z_0 / v_0 with z_0 = 23 pc.
-    z_ad_cm = 23.0 * m.lr.PC_TO_CM
-    for v_c, col in ((0.01, "#00e600"), (0.10, "#2ea870"), (0.26, "#0b5e20")):
+    # Conical-expansion adiabatic guide t_ad = (3/2) z_0 / v_0 with z_0 = 25 pc,
+    # matching Fig. S13 reference lines (~12.2, 1.22, 0.47 kyr); distinct from the
+    # zero-adiabatic incompressible decelerating transport baseline.
+    z_ad_cm = 25.0 * m.lr.PC_TO_CM
+    for idx_v, (v_c, col) in enumerate(((0.01, "#00d400"), (0.10, "#2ea870"), (0.26, "#0b5e20"))):
         t_ad_yr = 1.5 * z_ad_cm / (v_c * m.lr.C_CGS * m.lr.YR_TO_S)
-        ax.axhline(t_ad_yr, color=col, lw=2.0, ls="-.")
+        lbl = (
+            r"$t_{\mathrm{ad}} = \frac{3}{2}z_0/v_0$ ($z_0=25\,\mathrm{pc}$)"
+            if idx_v == 1
+            else None
+        )
+        ax.axhline(t_ad_yr, color=col, lw=2.0, ls="-.", label=lbl)
         ax.text(
             2.5e-4, t_ad_yr * 1.18, rf"$v_0 = {v_c:g}c$", color=col, fontsize=9, fontweight="bold"
         )
 
-    # DSA timescales at u_1 = 0.26c for eta = 0.01, 0.1, 1.
     for key, eta_lbl, col, x_txt in (
         ("t_acc_eta_001_yr", r"$\eta = 0.01$", "#e88b72", 2.0),
         ("t_acc_eta_01_yr", r"$\eta = 0.1$", "#b84545", 22.0),
@@ -79,7 +105,6 @@ def plot_fig_s13(res: dict[str, np.ndarray], out_dir: Path) -> None:
         y_txt = float(np.interp(x_txt, e, res[key]))
         ax.text(x_txt * 0.85, y_txt * 2.0, eta_lbl, color=col, fontsize=9, rotation=32)
 
-    # Shaded E > 200 TeV lower-limit region and hatched attainable window (t_acc < t_cool).
     ax.axvspan(200.0, 6e3, color="#d9dfe6", alpha=0.55, zorder=0)
     mask_hat = (e >= 200.0) & (res["t_cool_yr"] >= res["t_acc_eta_1_yr"])
     ax.fill_between(
@@ -99,18 +124,23 @@ def plot_fig_s13(res: dict[str, np.ndarray], out_dir: Path) -> None:
     ax.set_xlabel("Electron energy (TeV)")
     ax.set_ylabel("Timescale (yr)")
     ax.set_title(r"Fig. S13: Cooling & Acceleration Timescales (East, $B = 19.5\,\mu\mathrm{G}$)")
-    ax.legend(loc="upper right", frameon=True, framealpha=0.92)
+    ax.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=8.0)
     fig.tight_layout()
     fig.savefig(out_dir / "figS13_timescales.png")
     plt.close(fig)
 
 
 def plot_fig_s10(res: dict[str, np.ndarray], out_dir: Path) -> None:
-    """Figure S10 (A-B) multi-wavelength SEDs + Fig. S11 injection-duration sensitivity."""
+    """Figure S10 (A-B) multi-wavelength SEDs + East Fig. S11 duration sensitivity."""
     fig, axes = plt.subplots(2, 2, figsize=(11.2, 7.6), dpi=180, height_ratios=[1.25, 1.0])
     k = res["k_sed_tev"]
 
-    # Top row: East (A) and West (B) full MWL SED.
+    # Physical data-coordinate X-ray bands from Fig. S8 (East XMM e2-sub, West Chandra FoV-corr).
+    xray_boxes = {
+        "east": (2.0e-9, 6.0e-9, 3.8e-12, 5.2e-12, "XMM (2–6 keV,\ne2-subtracted)"),
+        "west": (2.0e-9, 6.0e-9, 3.9e-12, 4.9e-12, "Chandra (2–6 keV,\nFoV-corrected)"),
+    }
+
     for col_idx, (side, title, col_main, b_lbl) in enumerate(
         (
             ("east", "A — East jet", "#1a237e", r"$B_{\mathrm{E}} = 19.5\,\mu\mathrm{G}$"),
@@ -133,7 +163,6 @@ def plot_fig_s10(res: dict[str, np.ndarray], out_dir: Path) -> None:
                 label=r"$E_{\mathrm{cut}} = 200\,\mathrm{TeV}$",
             )
 
-        # Table S2 H.E.S.S. best-fit power-law band (1 - 30 TeV).
         s2 = m.TABLE_S2[side]
         e_hess = np.geomspace(1.0, 30.0, 40)
         sed_hess = s2["phi0"] * (e_hess ** (2.0 - s2["gamma"]))
@@ -148,10 +177,9 @@ def plot_fig_s10(res: dict[str, np.ndarray], out_dir: Path) -> None:
         )
         ax.loglog(e_hess, sed_hess, color=col_main, lw=1.1, alpha=0.8)
 
-        # Effelsberg 11 cm radio upper limit (2.7 GHz ~ 1.13e-17 TeV).
         ul_val = m.EFFELSBERG_11CM_UL_TEV_CM2_S[side]
         ax.errorbar(
-            [1.13e-17],
+            [m.lr.H_PLANCK_ERG_S * (m.lr.C_CGS / 11.0) / m.lr.TEV_TO_ERG],
             [ul_val],
             yerr=[[0.55 * ul_val], [0.0]],
             uplims=[True],
@@ -160,9 +188,21 @@ def plot_fig_s10(res: dict[str, np.ndarray], out_dir: Path) -> None:
             color="#0284c7" if side == "east" else "#e11d48",
             label="Effelsberg 11 cm UL",
         )
-        # X-ray 2-6 keV reference box (Fig. S8: ~3.8-5.2e-12 TeV cm^-2 s^-1).
-        ax.axvspan(2e-9, 6e-9, ymin=0.86, ymax=0.95, color="#334155", alpha=0.25)
-        ax.text(1.5e-8, 5.5e-12, "XMM/Chandra\n(2–6 keV)", fontsize=7.8, color="#334155")
+
+        x0, x1, y0, y1, x_lbl = xray_boxes[side]
+        ax.add_patch(
+            Rectangle(
+                (x0, y0),
+                x1 - x0,
+                y1 - y0,
+                facecolor="#334155",
+                edgecolor="#1e293b",
+                alpha=0.35,
+                lw=0.9,
+                zorder=4,
+            )
+        )
+        ax.text(1.8e-8, 3.5e-12, x_lbl, fontsize=7.6, color="#334155")
 
         ax.set_xlim(1e-18, 1e3)
         ax.set_ylim(1e-15, 1.2e-11)
@@ -172,7 +212,7 @@ def plot_fig_s10(res: dict[str, np.ndarray], out_dir: Path) -> None:
         ax.set_title(title, fontweight="bold")
         ax.legend(loc="lower center", frameon=True, framealpha=0.92, ncol=2)
 
-    # Bottom-left: Fig. S11 injection duration sweep (1 - 100 kyr) on East IC SED.
+    # Bottom-left: Fig. S11A East duration sensitivity (West panel and GeV ULs omitted).
     ax_age = axes[1, 0]
     cmap = plt.cm.viridis(np.linspace(0.1, 0.9, res["age_sweep_kyr"].size))
     for i, age_kyr in enumerate(res["age_sweep_kyr"]):
@@ -195,10 +235,10 @@ def plot_fig_s10(res: dict[str, np.ndarray], out_dir: Path) -> None:
     ax_age.set_ylabel(
         r"$E_\gamma^2\, d\Phi_{\mathrm{IC}}/dE_\gamma\ (\mathrm{TeV\,cm^{-2}\,s^{-1}})$"
     )
-    ax_age.set_title("C — Fig. S11: Injection Duration Sensitivity (East IC)", fontweight="bold")
+    ax_age.set_title("C — Fig. S11A Demo: East IC Duration Sweep (no GeV ULs)", fontweight="bold")
     ax_age.legend(loc="lower left", frameon=True, ncol=2)
 
-    # Bottom-right: Electron spectrum comparison (1-zone exact vs 1D PDE integrated).
+    # Bottom-right: Cooled electron spectrum (1-zone exact vs 1D PDE spatial integral).
     ax_e = axes[1, 1]
     e_tev = res["e_centers_tev"]
     ax_e.loglog(
@@ -214,7 +254,7 @@ def plot_fig_s10(res: dict[str, np.ndarray], out_dir: Path) -> None:
         color="#0f8a8a",
         lw=1.7,
         ls="--",
-        label="1D PDE spatial integral",
+        label="1D PDE spatial integral (TVD)",
     )
     ax_e.axvline(
         3.13, color="#64748b", lw=1.2, ls=":", label=r"Synchrotron break ($3.13\,\mathrm{TeV}$)"
@@ -232,49 +272,87 @@ def plot_fig_s10(res: dict[str, np.ndarray], out_dir: Path) -> None:
 
 
 def plot_fig4(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: Path) -> None:
-    """Figure 4 (A-C): Energy-dependent 1D gamma-ray spatial flux profiles."""
-    fig, axes = plt.subplots(3, 1, figsize=(8.2, 8.6), dpi=180, sharex=True)
+    """Figure 4 (A-C): Energy-dependent 1D gamma-ray spatial flux profiles + separate S4 strip."""
+    paper_ref = _load_csv_grouped(
+        REF_DIR / "fig4_paper_model.csv", "band", "theta_deg", "flux_1e14_cm2_s"
+    )
+    fig, axes = plt.subplots(
+        4, 1, figsize=(8.4, 9.4), dpi=180, sharex=True, height_ratios=[0.42, 1.0, 1.0, 1.0]
+    )
     th = res["theta_eval_deg"]
 
+    # Dedicated top position strip for Table S4 2D sky centroids (never mixed with flux y-axis).
+    ax_s4 = axes[0]
+    for idx_b, (lbl_b, col_b) in enumerate(
+        (("L (0.8–2.5)", "#0f8a8a"), ("M (2.5–10)", "#d99b16"), ("H (>10 TeV)", "#9b111e"))
+    ):
+        e_cen, e_err = m.TABLE_S4_DEG["east"][idx_b]
+        w_cen, w_err = m.TABLE_S4_DEG["west"][idx_b]
+        ax_s4.errorbar(
+            [e_cen, -w_cen],
+            [idx_b, idx_b],
+            xerr=[e_err, w_err],
+            fmt="o",
+            ms=4.8,
+            capsize=2.8,
+            color=col_b,
+            lw=1.3,
+        )
+    for kpos in m.KNOTS_DEG.values():
+        ax_s4.axvline(kpos, color="#94a3b8", lw=1.0, ls=":", zorder=0)
+    ax_s4.set_yticks([0, 1, 2])
+    ax_s4.set_yticklabels(["L", "M", "H"], fontsize=8.5, fontweight="bold")
+    ax_s4.set_ylim(-0.6, 2.6)
+    ax_s4.set_ylabel("Table S4\ncentroid", fontsize=8.5)
+
+    ax_top = ax_s4.twiny()
+    ax_top.set_xlim(-0.8 * m.DEG_TO_PC, 0.8 * m.DEG_TO_PC)
+    ax_top.set_xlabel("Distance from central binary (pc)  [west < 0 | east > 0]")
+
     band_specs = [
-        ("low", "A — 0.8–2.5 TeV", "#0f8a8a", (0.0, 22.0), 0),
-        ("mid", "B — 2.5–10 TeV", "#d99b16", (0.0, 4.6), 1),
-        ("high", "C — 10–100 TeV (> 10 TeV)", "#9b111e", (-0.15, 1.05), 2),
+        ("low", "A — 0.8–2.5 TeV", "#0f8a8a", (0.0, 16.0), 0),
+        ("mid", "B — 2.5–10 TeV", "#d99b16", (0.0, 4.2), 1),
+        ("high", "C — 10–100 TeV (> 10 TeV)", "#9b111e", (-0.12, 0.72), 2),
     ]
 
     for bname, label, col_band, ylim, idx in band_specs:
-        ax = axes[idx]
-        f_decel = res[f"prof_decelerating_{bname}"] * 1e14
-        f_const = res[f"prof_constant_{bname}"] * 1e14
-        f_diff = res[f"prof_pure_diffusion_{bname}"] * 1e14
-
+        ax = axes[idx + 1]
+        if bname in paper_ref:
+            rx, ry = paper_ref[bname]
+            ax.plot(
+                rx,
+                ry,
+                color="#94a3b8",
+                lw=2.8,
+                alpha=0.65,
+                label="Paper Fig. 4 model (arXiv:2401.16019)",
+            )
         ax.plot(
             th,
-            f_decel,
+            res[f"prof_decelerating_{bname}"] * 1e14,
             color=col_band,
-            lw=2.5,
-            label=r"Decelerating ($v_0=0.083c$, $D_{100}=2.3\times 10^{28}$)",
+            lw=2.3,
+            label=r"Decelerating PDE ($v_0=0.083c$, $D_{100}=2.3\times 10^{28}$)",
         )
         ax.plot(
             th,
-            f_const,
+            res[f"prof_constant_{bname}"] * 1e14,
             color="#1e293b",
-            lw=1.6,
+            lw=1.5,
             ls="--",
             label=r"Constant speed ($v_0=0.061c$, $D_{100}=4.7\times 10^{27}$)",
         )
         ax.plot(
             th,
-            f_diff,
+            res[f"prof_pure_diffusion_{bname}"] * 1e14,
             color="#64748b",
-            lw=1.4,
+            lw=1.3,
             ls=":",
             label=r"Pure diffusion ($v_0=0$, $D_{100}=2.3\times 10^{28}$)",
         )
 
-        # Knot locations (w2, w1, e1, e2).
         for kname, kpos in m.KNOTS_DEG.items():
-            ax.axvline(kpos, color="#94a3b8", lw=1.2, ls=":", zorder=0)
+            ax.axvline(kpos, color="#94a3b8", lw=1.1, ls=":", zorder=0)
             if idx == 2:
                 ax.text(
                     kpos - 0.015,
@@ -287,96 +365,95 @@ def plot_fig4(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
                     ha="right",
                 )
 
-        # Table S4 measured centroids (horizontal error markers placed cleanly clear of text).
-        y_mark = ylim[0] + 0.78 * (ylim[1] - ylim[0])
-        e_cen, e_err = m.TABLE_S4_DEG["east"][idx]
-        w_cen, w_err = m.TABLE_S4_DEG["west"][idx]
-        ax.errorbar(
-            [e_cen, -w_cen],
-            [y_mark, y_mark],
-            xerr=[e_err, w_err],
-            fmt="o",
-            ms=4.5,
-            capsize=3,
-            color="#111111",
-            label="Table S4 sky centroid" if idx == 0 else None,
-        )
-
         ax.set_ylim(*ylim)
         ax.set_ylabel(r"Flux ($10^{-14}\,\mathrm{cm^{-2}\,s^{-1}}$)")
-        ax.text(0.02, 0.87, label, transform=ax.transAxes, fontweight="bold", fontsize=10.5)
+        ax.text(0.02, 0.85, label, transform=ax.transAxes, fontweight="bold", fontsize=10.2)
 
-    handles, labels = axes[0].get_legend_handles_labels()
+    handles, labels = axes[1].get_legend_handles_labels()
     fig.legend(
         handles,
         labels,
         loc="upper center",
-        bbox_to_anchor=(0.5, 0.942),
+        bbox_to_anchor=(0.5, 0.946),
         ncol=2,
         frameon=True,
         framealpha=0.95,
-        fontsize=8.3,
+        fontsize=8.2,
     )
 
-    axes[2].set_xlim(-0.8, 0.8)
-    axes[2].set_xlabel("Signed angular distance from central binary (deg)")
-
-    # Secondary top axis in pc (west negative, east positive).
-    ax_top = axes[0].twiny()
-    ax_top.set_xlim(-0.8 * m.DEG_TO_PC, 0.8 * m.DEG_TO_PC)
-    ax_top.set_xlabel("Distance from central binary (pc)  [west < 0 | east > 0]")
-
+    axes[3].set_xlim(-0.8, 0.8)
+    axes[3].set_xlabel("Signed angular distance from central binary (deg)")
     fig.suptitle(
         r"Fig. 4: Energy-Dependent 1D $\gamma$-Ray Profiles ($0.14^\circ$ box, PSF-convolved)",
         y=0.988,
         fontweight="bold",
     )
-    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.885))
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.888))
     fig.savefig(out_dir / "fig4_gamma_profiles.png")
     plt.close(fig)
 
 
 def plot_diagnostics(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: Path) -> None:
-    """4-panel diagnostic supplement: ISRF, S14 profiles, centroid shifts, L1495 ratio."""
+    """4-panel diagnostic supplement: ISRF vs S9, S14 vs analytic, centroid shifts, L1495 check."""
+    s9_ref = _load_csv_grouped(
+        REF_DIR / "figS9_isrf_curves.csv", "site", "energy_erg", "u_dln_e_erg_cm3"
+    )
+    s14_ref = _load_csv_grouped(
+        REF_DIR / "figS14_velocity_curves.csv", "side", "theta_deg", "lambda_norm"
+    )
     fig, axes = plt.subplots(2, 2, figsize=(11.0, 7.6), dpi=180)
 
-    # Panel (a): Ambient 4-component Galactic ISRF approximation (Fig. S9A).
+    # Panel (a): 4-component Galactic ISRF approximation vs Fig. S9A central curve.
     ax = axes[0, 0]
     eps = res["seed_energy_erg"]
-    ax.loglog(eps, res["isrf_central_erg_cm3"], color="#0f8a8a", lw=2.2, label="Central SS 433")
+    if "central" in s9_ref:
+        ax.loglog(
+            *s9_ref["central"],
+            color="#94a3b8",
+            lw=2.6,
+            alpha=0.75,
+            label="Paper Fig. S9A (central)",
+        )
     ax.loglog(
-        eps, res["isrf_east_erg_cm3"], color="#d99b16", lw=1.6, ls="-.", label="East (0.94× Gal)"
+        eps, res["isrf_central_erg_cm3"], color="#0f8a8a", lw=2.0, label="4-comp analytic (central)"
     )
     ax.loglog(
-        eps, res["isrf_west_erg_cm3"], color="#9b111e", lw=1.6, ls="--", label="West (1.06× Gal)"
+        eps, res["isrf_east_erg_cm3"], color="#d99b16", lw=1.4, ls="-.", label="East (0.94× Gal)"
+    )
+    ax.loglog(
+        eps, res["isrf_west_erg_cm3"], color="#9b111e", lw=1.4, ls="--", label="West (1.06× Gal)"
     )
     ax.set_xlim(1e-16, 2e-11)
     ax.set_ylim(1e-15, 5e-12)
     ax.set_xlabel("Seed photon energy (erg)")
     ax.set_ylabel(r"$\epsilon^2 n(\epsilon)\ (\mathrm{erg\,cm^{-3}})$")
-    ax.set_title("(a) 4-Component Galactic ISRF Approximation (cf. Fig. S9A)")
-    ax.legend(loc="lower right", frameon=True)
+    ax.set_title("(a) Analytic Galactic ISRF vs. Paper Fig. S9A")
+    ax.legend(loc="lower right", frameon=True, fontsize=7.8)
 
-    # Panel (b): Analytic smooth Fig. S14 deceleration profiles.
+    # Panel (b): Analytic smooth Fig. S14 deceleration profiles vs paper curves.
     ax = axes[0, 1]
+    if "east" in s14_ref:
+        ax.plot(*s14_ref["east"], color="#0f8a8a", lw=2.8, alpha=0.35, label="Paper Fig. S14 East")
+    if "west" in s14_ref:
+        ax.plot(*s14_ref["west"], color="#d95f02", lw=2.8, alpha=0.35, label="Paper Fig. S14 West")
     ax.plot(
-        res["s14_theta_e"], res["s14_lam_e"], color="#0f8a8a", lw=2.3, label="East analytic S14"
+        res["s14_theta_e"], res["s14_lam_e"], color="#0f8a8a", lw=2.0, label="Analytic S14 East"
     )
     ax.plot(
         res["s14_theta_w"],
         res["s14_lam_w"],
         color="#d95f02",
-        lw=2.3,
+        lw=2.0,
         ls="--",
-        label="West analytic S14",
+        label="Analytic S14 West",
     )
-    ax.axhline(1.0, color="#64748b", lw=1.1, ls=":", label="Constant speed (benchmark)")
+    ax.axhline(1.0, color="#64748b", lw=1.0, ls=":")
     ax.set_xlim(0.22, 0.78)
     ax.set_ylim(0.0, 1.08)
     ax.set_xlabel("Distance from binary (deg)")
     ax.set_ylabel(r"Normalized velocity profile $\Lambda(z)$")
-    ax.set_title("(b) Analytic Deceleration Shapes (cf. Fig. S14)")
-    ax.legend(loc="upper right", frameon=True)
+    ax.set_title("(b) Analytic Deceleration Shapes vs. Paper Fig. S14")
+    ax.legend(loc="upper right", frameon=True, fontsize=7.8)
 
     # Panel (c): Energy-dependent band centroids vs Table S4 (cf. Fig. S6).
     ax = axes[1, 0]
@@ -453,9 +530,9 @@ def plot_diagnostics(res: dict[str, np.ndarray], summary: dict[str, object], out
     ax.axvline(100.0, color="#64748b", lw=1.0, ls=":")
     r100 = summary["scale_separation_at_100tev_20uG"]["decel_syn_only"]
     ax.annotate(
-        rf"At $100\,\mathrm{{TeV}}$: {r100:.2f} (not $\ll 1$)",
+        rf"At $100\,\mathrm{{TeV}}$: {r100:.3f} (not $\ll 1$)",
         xy=(100.0, r100),
-        xytext=(12.0, 1.8),
+        xytext=(10.0, 1.8),
         arrowprops={"arrowstyle": "->", "color": "#111111", "lw": 1.0},
         fontsize=8.5,
     )

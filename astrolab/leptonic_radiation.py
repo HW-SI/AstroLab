@@ -403,6 +403,23 @@ def cutoff_power_law_injection(
     return out
 
 
+def _power_law_segment_integral(e0: float, e1: float, q0: float, q1: float) -> float:
+    """Exact integral `int_{e0}^{e1} q(E) dE` for piecewise power-law `q(E)` on `[e0, e1]`.
+
+    Falls back to trapezoidal integration in `E` if either endpoint is zero.
+    """
+    if e1 <= e0 or (q0 == 0.0 and q1 == 0.0):
+        return 0.0
+    if q0 > 0.0 and q1 > 0.0:
+        dln_e = float(np.log(e1 / e0))
+        slope = float(np.log(q1 / q0)) / dln_e
+        alpha = slope + 1.0
+        if abs(alpha * dln_e) < 1e-7:
+            return q0 * e0 * dln_e * (1.0 + 0.5 * alpha * dln_e)
+        return q0 * e0 * float(np.expm1(alpha * dln_e)) / alpha
+    return 0.5 * (q0 + q1) * (e1 - e0)
+
+
 def finite_age_one_zone_spectrum(
     energy_erg: ArrayLike,
     q_erg_s: ArrayLike,
@@ -416,7 +433,8 @@ def finite_age_one_zone_spectrum(
     where `int_E^{E_u} dE' / b(E') = T` (capped at `energy_erg[-1]`).
 
     Uses exact piecewise power-law cooling-time inversion on the log-energy grid
-    and piecewise power-law quadrature of `q(E)`.
+    and exact piecewise power-law quadrature of `q(E)` on positive segments
+    (trapezoidal fallback on segments touching zero).
     """
     e_arr = _positive_1d(energy_erg, "energy_erg")
     q_arr = _non_negative_1d(q_erg_s, "q_erg_s")
@@ -449,49 +467,63 @@ def finite_age_one_zone_spectrum(
     tau = np.zeros(n, dtype=np.float64)
     tau[:-1] = np.cumsum(dtau[::-1])[::-1]
 
-    # Cumulative injection integral from E[i] up to E[-1] using trapezoid in ln(E):
-    # int_{E_i}^{E_{i+1}} q(E) dE = int E q(E) d(ln E).
-    eq = e_arr * q_arr
-    dq_seg = 0.5 * (eq[:-1] + eq[1:]) * dln_e
+    # Exact piecewise power-law cumulative injection integral from E[i] up to E[-1].
+    dq_seg = np.array(
+        [
+            _power_law_segment_integral(
+                float(e_arr[k]), float(e_arr[k + 1]), float(q_arr[k]), float(q_arr[k + 1])
+            )
+            for k in range(n - 1)
+        ],
+        dtype=np.float64,
+    )
     q_cum_from_top = np.zeros(n, dtype=np.float64)
     q_cum_from_top[:-1] = np.cumsum(dq_seg[::-1])[::-1]
 
     # For each E_i, find E_u where tau(E_u) = max(tau[i] - age_s, 0).
     tau_u = np.maximum(tau - t_age, 0.0)
-    # Invert tau(E) piecewise-analytically.
-    tau_asc = tau[::-1]  # ascending: tau_asc[0] = 0 (at E[-1]), tau_asc[-1] = tau[0]
+    tau_asc = tau[::-1]
     idx_asc = np.searchsorted(tau_asc, tau_u, side="right") - 1
     idx_asc = np.clip(idx_asc, 0, n - 2)
-    # Map ascending index back to interval [j, j+1] in original order:
-    # tau_asc[k] = tau[n - 1 - k], so interval between tau[j+1] and tau[j] has j = n - 2 - idx_asc.
     j_arr = (n - 2) - idx_asc
 
-    q_u_from_top = np.zeros(n, dtype=np.float64)
+    integral_e_to_eu = np.zeros(n, dtype=np.float64)
     at_top = tau_u <= 0.0
     for i in range(n):
         if at_top[i]:
-            q_u_from_top[i] = 0.0
+            integral_e_to_eu[i] = float(q_cum_from_top[i])
             continue
         j = int(j_arr[i])
-        # Cooling time from E_u up to E[j+1] is tau_u[i] - tau[j+1] >= 0,
-        # equivalently from E[j] to E_u is rem_from_j = tau[j] - tau_u[i] >= 0.
-        rem_from_j = max(tau[j] - tau_u[i], 0.0)
-        pj = p_b[j]
-        scale = b_arr[j] / e_arr[j]
+        rem_from_j = t_age if j == i else max(tau[j] - tau_u[i], 0.0)
+        pj = float(p_b[j])
+        scale = float(b_arr[j] / e_arr[j])
         if abs(pj - 1.0) < 1e-7:
-            ln_eu = ln_e[j] + rem_from_j * scale
+            ln_eu = float(ln_e[j]) + rem_from_j * scale
         else:
             omp = 1.0 - pj
-            term = max(1.0 + omp * rem_from_j * scale, 1e-300)
-            ln_eu = ln_e[j] + np.log(term) / omp
-        ln_eu = float(np.clip(ln_eu, ln_e[j], ln_e[j + 1]))
+            delta = omp * rem_from_j * scale
+            ln_eu = (
+                float(ln_e[j])
+                + (float(np.log1p(delta)) if delta > -1.0 + 1e-300 else np.log(1e-300)) / omp
+            )
+        ln_eu = float(np.clip(ln_eu, float(ln_e[j]), float(ln_e[j + 1])))
+        eu = float(np.exp(ln_eu))
 
-        # Linearly interpolate E*q(E) in ln(E) across [ln_e[j], ln_e[j+1]] for exact
-        # sub-cell trapezoidal integration from ln_eu to ln_e[j+1].
-        frac = (ln_eu - ln_e[j]) / dln_e[j]
-        eq_u = eq[j] + frac * (eq[j + 1] - eq[j])
-        sub_int = 0.5 * (eq_u + eq[j + 1]) * (ln_e[j + 1] - ln_eu)
-        q_u_from_top[i] = q_cum_from_top[j + 1] + sub_int
+        # Exact sub-cell piecewise power-law (or linear fallback) integral.
+        qj, qj1 = float(q_arr[j]), float(q_arr[j + 1])
+        if qj > 0.0 and qj1 > 0.0:
+            frac = (ln_eu - float(ln_e[j])) / float(dln_e[j])
+            qu = float(np.exp(np.log(qj) + frac * (np.log(qj1) - np.log(qj))))
+        else:
+            frac_e = (eu - float(e_arr[j])) / (float(e_arr[j + 1]) - float(e_arr[j]))
+            qu = qj + frac_e * (qj1 - qj)
 
-    integral_e_to_eu = np.maximum(q_cum_from_top - q_u_from_top, 0.0)
+        if j == i:
+            # Direct integration on [E[i], eu] avoids catastrophic cancellation as age_s -> 0.
+            integral_e_to_eu[i] = _power_law_segment_integral(float(e_arr[i]), eu, qj, qu)
+        else:
+            sub_int = _power_law_segment_integral(eu, float(e_arr[j + 1]), qu, qj1)
+            q_u_from_top = float(q_cum_from_top[j + 1]) + sub_int
+            integral_e_to_eu[i] = max(float(q_cum_from_top[i]) - q_u_from_top, 0.0)
+
     return integral_e_to_eu / b_arr
