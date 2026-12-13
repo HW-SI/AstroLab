@@ -1,4 +1,15 @@
 # Master paper scouting queue.
 # Statuses: proposed | surveyed | planned | active | completed | archived
 
-candidates: []
+candidates:
+  - title: 'Between the Cosmic-Ray “Knee” and the “Ankle”: Contribution from Star Clusters'
+    authors: [Sourav Bhadra, Satyendra Thoudam, Biman B. Nath, Prateek Sharma]
+    year: 2024
+    journal: "ApJ 961(2), 215"
+    doi: "10.3847/1538-4357/ad1605"
+    arxiv_id: "2312.06992"
+    url: "https://arxiv.org/abs/2312.06992"
+    tags: [cosmic-rays, particle-acceleration, particle-transport, galactic-astrophysics, supernova-remnants]
+    status: planned
+    survey: scouting/surveys/2024_star_clusters_knee_ankle.md
+    reproduction: reproductions/2024_star_clusters_knee_ankle
