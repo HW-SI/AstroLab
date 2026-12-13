@@ -45,3 +45,5 @@ Use the lab's isolated environment directly (no activation needed):
 - [docs/records/README.md](docs/records/README.md) — Architecture decision records (ADRs) and periodic journals
 - [reproductions/README.md](reproductions/README.md) — Reproduction structure, scales, and `meta.yaml` schema
 - [methods/INDEX.md](methods/INDEX.md) — Index of distilled methods
+
+**Live Portal**: [hw-si.github.io/AstroLab](https://hw-si.github.io/AstroLab/) · Licensed under the [Apache License 2.0](LICENSE).

@@ -1,8 +1,12 @@
 site_name: AstroLab
 site_description: Objective research laboratory reproducing scientific papers to distill reusable methods and computational toolkits.
+site_url: https://hw-si.github.io/AstroLab/
+repo_name: HW-SI/AstroLab
+repo_url: https://github.com/HW-SI/AstroLab
 docs_dir: assets
 site_dir: ../../site
 edit_uri: ""
+copyright: Copyright 2026 AstroLab · Apache License 2.0
 
 hooks:
   - ../../scripts/website.py
