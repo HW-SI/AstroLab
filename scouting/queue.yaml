@@ -61,14 +61,17 @@ candidates:
 
   - slug: 2024_ns_burst_jet_speed
     title: "Thermonuclear explosions on neutron stars reveal the speed of their jets"
-    authors: ["Thomas D. Russell", "Nathalie Degenaar", "et al."]
+    authors: ["Thomas D. Russell", "Nathalie Degenaar", "Jakob van den Eijnden", "Thomas Maccarone", "Alexandra J. Tetarenko", "Celia Sánchez-Fernández", "James C. A. Miller-Jones", "Erik Kuulkers", "Melania Del Santo"]
     year: 2024
-    journal: "Nature"
+    journal: "Nature 627(8005), 763-766"
+    doi: "10.1038/s41586-024-07133-5"
     arxiv_id: "2403.18135"
     url: "https://arxiv.org/abs/2403.18135"
     tags: [relativistic-jets, compact-objects, radiative-processes, statistical-inference]
     focus: "Multi-frequency flare cross-correlation lag (CCF) and self-absorbed jet optical-depth scaling for jet speed inversion."
-    status: proposed
+    status: planned
+    survey: scouting/surveys/2024_ns_burst_jet_speed.md
+    reproduction: reproductions/2024_ns_burst_jet_speed
 
   - slug: 2025_resistive_rmhd_without_ampere
     title: "Resistive Relativistic Magnetohydrodynamics without Ampère's Law"

@@ -1,0 +1,48 @@
+{
+  "scale": "default",
+  "passed": 8,
+  "total": 8,
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "npz_schema_and_inputs",
+      "passed": true,
+      "detail": "All 102 NPZ keys present, finite, and matching ED Table 4"
+    },
+    {
+      "name": "jet_kinematics_and_counterjet",
+      "passed": true,
+      "detail": "closure=1.3e-16, ratio_err=4.4e-16, inv_err=2.2e-16, counterjet=6.5e-16, F_a/F_r(25-53deg)=2.54-4.21"
+    },
+    {
+      "name": "equipartition_c1_self_consistency",
+      "passed": true,
+      "detail": "Z(4mJy,5.2kpc,p=2.6)=1.893e+22 cm Hz, R_base=3.155e+08 cm, exp_errs=(0.0e+00,0.0e+00), nu_b_inv=0.0e+00"
+    },
+    {
+      "name": "synthetic_stack_zdcf_recovery",
+      "passed": true,
+      "detail": "pairs=(x9:+3.00, x55:+4.00, r955:+1.00), MC mean=[2.88, 3.9, 1.02] vs nl=[2.65, 3.65, 1.0], cov=[0.98, 0.88, 0.98], closure_mean=0.00 min"
+    },
+    {
+      "name": "slope_only_likelihood_controls",
+      "passed": true,
+      "detail": "norms=[1.0, 1.0, 1.0], peaks=[19.45, 19.6, 19.65] min GHz, s_unw=19.539, rank2_broader=True"
+    },
+    {
+      "name": "bayesian_posterior_and_det_quadrature",
+      "passed": true,
+      "detail": "MC-vs-Det max diff (beta=0.0005, Gamma=0.0003), min_ESS=8330, beta_dop=0.389, beta_p26=0.430, beta_prose=0.220, S_post=4.73 mJy"
+    },
+    {
+      "name": "systematics_degeneracy_and_energetics",
+      "passed": true,
+      "detail": "flat_beta=0.393 < base=0.430; q(0.95/1.05)=0.306/0.583; tau0(0.5/1.0)=0.496/0.602; Tb(60s)=1.09e+10 K"
+    },
+    {
+      "name": "rendered_figures",
+      "passed": true,
+      "detail": "All 3 figures present ([319.6, 386.2, 231.6] KiB)"
+    }
+  ]
+}
