@@ -1,0 +1,68 @@
+title: "Acceleration and transport of relativistic electrons in the jets of the microquasar SS 433"
+arxiv_id: "2401.16019"
+journal: "Science 383(6681), 402–406 (2024)"
+url: "https://arxiv.org/abs/2401.16019"
+year: 2024
+authors:
+  - "H.E.S.S. Collaboration (F. Aharonian et al.)"
+  - "Laura Olivera-Nieto (lead)"
+tags:
+  - "relativistic-jets"
+  - "particle-acceleration"
+  - "particle-transport"
+  - "radiative-processes"
+  - "compact-objects"
+components:
+  - "astrolab.leptonic_radiation"
+  - "astrolab.transport_1d"
+methods: []
+status: "partial"
+evidence_level: "L4"
+scales:
+  test: {device: cpu, runtime: "1.4 s compute", memory: "272 MiB peak RSS"}
+  default: {device: cpu, runtime: "9.1 s compute", memory: "597 MiB peak RSS"}
+  paper: {device: cpu, runtime: "57.1 s compute", memory: "1049 MiB peak RSS"}
+summary: >-
+  Deterministic conservative 1D finite-age advection–diffusion–cooling reproduction of
+  relativistic electrons in the eastern and western outer jets of SS 433, combining exact
+  isotropic synchrotron and Blumenthal–Gould Klein–Nishina inverse-Compton radiation with
+  PSF-convolved energy-dependent $\gamma$-ray morphology diagnostics.
+setup: |-
+  - **Geometry & injection (Table S5)**: Distance $d = 5.5\,\mathrm{kpc}$ ($1^\circ \simeq 95.99\,\mathrm{pc}$), inclination approximated as $i = 90^\circ$, eastern and western outer-jet bases at $26.4\,\mathrm{pc}$ ($0.275^\circ$) and $23.6\,\mathrm{pc}$ ($0.246^\circ$) from the central binary. Continuous point injection over $T = 10^4\,\mathrm{yr}$ above $E_{\min} = 10\,\mathrm{MeV}$ with shared $\Gamma_e = 2$, $L_e = \alpha L_{\mathrm{jet}} = 1.287\times 10^{36}\,\mathrm{erg\,s}^{-1}$ per jet, nominal cutoff $E_{\mathrm{cut}} = 630.957\,\mathrm{TeV}$ (and $200\,\mathrm{TeV}$ lower-limit check), and magnetic fields $B_{\mathrm{E}} = 19.5\,\mu\mathrm{G}$, $B_{\mathrm{W}} = 21.1\,\mu\mathrm{G}$:
+
+      $$
+      Q(E,z,t) = K E^{-\Gamma_e}\exp\!\left(-\frac{E}{E_{\mathrm{cut}}}\right)\delta_{\mathrm{D}}(z)\,\mathbf{1}_{(0,T)}(t)
+      $$
+
+  - **Conservative 1D Fokker–Planck PDE**: Solved via Strang operator splitting with pre-factorized Scharfetter–Gummel implicit spatial advection–diffusion and exact $\tau(E)$-coordinate conservative cooling remap on $z \in [-40, +160]\,\mathrm{pc}$ with open boundaries and Kolmogorov diffusion $D(E) = D_{100}(E / 100\,\mathrm{TeV})^{1/3}$:
+
+      $$
+      \partial_t N + \partial_z\!\left(v(z)N - D(E)\partial_z N\right) + \partial_E\!\left(-b(E)N\right) = Q(E,z,t)
+      $$
+
+  - **Radiation fields & dynamical models**: Self-contained 4-component thermal/greybody Galactic ISRF approximating Fig. S9 ($U_{\mathrm{rad}} \simeq 2.18\,\mathrm{eV\,cm}^{-3}$ central; $0.94\times$ east, $1.06\times$ west for non-CMB components) with exact isotropic pitch-angle synchrotron (`astrolab.leptonic_radiation`) and Blumenthal–Gould (1970) Klein–Nishina IC. Compares the decelerating baseline ($v_0 = 0.083c$, $D_{100} = 2.3\times 10^{28}\,\mathrm{cm}^2\,\mathrm{s}^{-1}$, analytic Fig. S14 $\Lambda(z)$), constant-speed benchmark ($v_0 = 0.061c$, $D_{100} = 4.7\times 10^{27}\,\mathrm{cm}^2\,\mathrm{s}^{-1}$), and pure-diffusion null ($v_0 = 0$).
+description: |-
+  - **Reproduced targets**: Fig. S13 cooling and DSA acceleration timescales ($u_1 = 0.26c$, $\eta = 0.01, 0.1, 1$), Fig. S10 (A–B) multi-wavelength synchrotron + KN IC SEDs with Fig. S11 duration sensitivity ($1\text{–}100\,\mathrm{kyr}$), Fig. 4 (A–C) energy-dependent 1D $\gamma$-ray flux profiles in `0.8–2.5`, `2.5–10`, and `10–100 TeV` convolved with band-specific Gaussian PSFs over $0.14^\circ$ extraction boxes, plus a 4-panel diagnostic figure.
+  - **Key physical findings**: Both the decelerating and constant-speed flows reproduce the energy-dependent inward shift of the $\gamma$-ray emission toward the outer jet bases, whereas pure diffusion ($v_0 = 0$) remains centered at the injection site. Spatially integrated PDE electron spectra match the independent finite-age one-zone characteristic solution, and both jets satisfy Effelsberg $11\,\mathrm{cm}$ upper limits while matching Table S2 H.E.S.S. TeV fluxes.
+  - **Not reproduced**: Raw H.E.S.S. event/likelihood maps (Figs. 1–2, S1–S5), external Popescu (2017) tabulated ISRF and raw X-ray width arrays (approximated transparently with smooth analytic models), and full 765-point Fig. S15 likelihood profiling.
+caveats:
+  - "External inputs approximated analytically: the exact Popescu et al. (2017) ISRF table (Fig. S9) and raw X-ray width arrays (Fig. S14) are distributed outside the TeX without an explicit redistribution license; we use a self-contained 4-component Galactic ISRF and smooth analytic $\\Lambda(z)$ alongside the table-free constant-speed benchmark ($v_0 = 0.061c$)."
+  - "Advection–diffusion scale separation (L1495): the manuscript states $D \\ll t_{\\mathrm{cool}} v_0^2 / 2$, whereas at $100\\,\\mathrm{TeV}$ and $20\\,\\mu\\mathrm{G}$ with $v_0 = 0.083c$ and $D_{100} = 2.3\\times 10^{28}\\,\\mathrm{cm}^2\\,\\mathrm{s}^{-1}$, synchrotron cooling alone gives $2 D_{100} / (t_{\\mathrm{syn}} v_0^2) \\simeq 0.75$ (order unity, not $\\ll 1$)."
+  - "Minor manuscript typographical notes: Eq. S1 prose defines $\\eta = \\lambda / r_g$, reciprocal to the displayed $D = D_{\\mathrm{Bohm}} / \\eta$ (we use the displayed equation); Table S3 western minor angle $0.046^\\circ$ converts to $4.42\\,\\mathrm{pc}$ at $5.5\\,\\mathrm{kpc}$ rather than the printed $5.37\\,\\mathrm{pc}$; Table S5 constrains only $E_{\\mathrm{cut}} > 200\\,\\mathrm{TeV}$."
+paper_scale: |-
+  The companion Monte Carlo advances up to $2.5\times 10^5$ packets over $2500$ steps ($4\,\mathrm{yr}$ spacing). Our deterministic Strang-split Scharfetter–Gummel + $\tau$-remap PDE solver reaches full spatial/energy resolution at `paper` scale ($N_z=800$, $N_E=280$, $N_t=2000$) in $57.1\,\mathrm{s}$ compute on CPU ($1049\,\mathrm{MiB}$ peak RSS across all six East/West dynamical runs) and agrees with `default` ($9.1\,\mathrm{s}$, $597\,\mathrm{MiB}$ RSS) to $\le 0.24\%$ in band peak fluxes and $\le 0.00056^\circ$ in band centroids, with strict particle-number conservation ($< 10^{-13}$) and zero Monte Carlo noise.
+outputs:
+  - target: "Figure S13 (Cooling & DSA timescales)"
+    path: outputs/figS13_timescales.png
+  - target: "Figure S10 & S11 (Multi-wavelength SEDs & duration sensitivity)"
+    path: outputs/figS10_mwl_sed.png
+  - target: "Figure 4 A–C (Energy-dependent 1D gamma-ray profiles)"
+    path: outputs/fig4_gamma_profiles.png
+  - target: "Diagnostics (ISRF, S14 profiles, centroid shifts, L1495 check)"
+    path: outputs/fig_diagnostics.png
+  - target: "Numerical arrays"
+    path: outputs/results.npz
+  - target: "Summary metrics and conservation ledgers"
+    path: outputs/summary.json
+  - target: "Independent verification report"
+    path: outputs/verification.json

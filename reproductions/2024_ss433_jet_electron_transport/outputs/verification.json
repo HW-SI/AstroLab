@@ -1,0 +1,47 @@
+{
+  "passed": 8,
+  "total": 8,
+  "elapsed_s": 1.82,
+  "checks": [
+    {
+      "name": "1 pure advection + cooling analytic",
+      "ok": true,
+      "detail": "loss-free max |vN/q - 1|=1.20e-14; cooled N/N_exact=1.0042 (err 0.42%)"
+    },
+    {
+      "name": "2 pure diffusion + cooling variance",
+      "ok": true,
+      "detail": "loss-free var err=0.00%; cooled var/(lambda^2/2)=0.9986 (err 0.14%)"
+    },
+    {
+      "name": "3 finite-age 1-zone & cooling break",
+      "ok": true,
+      "detail": "PDE/1z max err lo=0.09%, hi=5.02%; E_b(20uG,10kyr)=3.132 TeV; cooled slope=-3.010"
+    },
+    {
+      "name": "4 synchrotron & KN IC radiative closure",
+      "ok": true,
+      "detail": "G_iso err=6.5e-14, syn closure=3.0e-05, t_syn(100TeV,20uG)=313.2 yr, Thomson b_IC/b_syn=0.99998, KN closure=4.11e-03 (supp=2.349e-05)"
+    },
+    {
+      "name": "5 PDE particle & energy conservation",
+      "ok": true,
+      "detail": "max number err=2.19e-14, discrete E err=1.27e-13, continuous E err=0.79%"
+    },
+    {
+      "name": "6 PSF flux conservation & variance addition",
+      "ok": true,
+      "detail": "impulse flux err=2.04e-14, mean err=5.55e-17, std rel err=7.04e-04"
+    },
+    {
+      "name": "7 grid & step convergence (default vs test)",
+      "ok": true,
+      "detail": "max band peak diff=2.01%, max centroid shift=0.0039 deg"
+    },
+    {
+      "name": "8 physical benchmarks & L1495 diagnostic",
+      "ok": true,
+      "detail": "L_e err=1.95e-05; inward shift E=19.0 pc, W=15.1 pc; 1 TeV IC/S2 E=1.48, W=1.13; radio UL ok=True; 2D/(t_syn v0^2)@100TeV=0.728"
+    }
+  ]
+}
