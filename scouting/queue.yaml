@@ -14,3 +14,59 @@ candidates:
     survey: scouting/surveys/2024_star_clusters_knee_ankle.md
     reproduction: reproductions/2024_star_clusters_knee_ankle
     methods: [methods/thin_disk_cr_transport.md]
+
+  - slug: 2024_ss433_jet_electron_transport
+    title: "Acceleration and transport of relativistic electrons in the jets of the microquasar SS 433"
+    authors: ["H.E.S.S. Collaboration (lead: Laura Olivera-Nieto et al.)"]
+    year: 2024
+    journal: "Science 383(6681), 402-406"
+    doi: "10.1126/science.adi2048"
+    arxiv_id: "2401.16019"
+    url: "https://arxiv.org/abs/2401.16019"
+    tags: [relativistic-jets, particle-acceleration, particle-transport, radiative-processes, compact-objects]
+    focus: "1D relativistic electron advection-diffusion-cooling transport and energy-dependent gamma-ray spatial morphology inversion."
+    status: planned
+    survey: scouting/surveys/2024_ss433_jet_electron_transport.md
+    reproduction: reproductions/2024_ss433_jet_electron_transport
+
+  - slug: 2025_frb_two_screen_scintillation
+    title: "Magnetospheric origin of a fast radio burst constrained using scintillation"
+    authors: ["Kenzie Nimmo", "Ziggy Pleunis", "et al."]
+    year: 2025
+    journal: "Nature"
+    arxiv_id: "2406.11053"
+    url: "https://arxiv.org/abs/2406.11053"
+    tags: [compact-objects, plasma-physics, statistical-inference]
+    focus: "Two-screen scintillation lensing and coherence scale constraints on compact emission region size."
+    status: proposed
+
+  - slug: 2026_amsp_disc_occultation_pulse_profiles
+    title: "Pulse profile modelling of accreting millisecond pulsars with disc occultation and its impact on parameter inference"
+    authors: ["Ying-Han Mao", "et al."]
+    year: 2026
+    arxiv_id: "2606.14493"
+    url: "https://arxiv.org/abs/2606.14493"
+    tags: [compact-objects, accretion-physics, statistical-inference, numerical-methods]
+    focus: "General-relativistic light bending, thin accretion disc geometric occultation pulse profile synthesis, and parameter inference bias."
+    status: proposed
+
+  - slug: 2024_ns_burst_jet_speed
+    title: "Thermonuclear explosions on neutron stars reveal the speed of their jets"
+    authors: ["Thomas D. Russell", "Nathalie Degenaar", "et al."]
+    year: 2024
+    journal: "Nature"
+    arxiv_id: "2403.18135"
+    url: "https://arxiv.org/abs/2403.18135"
+    tags: [relativistic-jets, compact-objects, radiative-processes, statistical-inference]
+    focus: "Multi-frequency flare cross-correlation lag (CCF) and self-absorbed jet optical-depth scaling for jet speed inversion."
+    status: proposed
+
+  - slug: 2025_resistive_rmhd_without_ampere
+    title: "Resistive Relativistic Magnetohydrodynamics without Ampère's Law"
+    authors: ["Jay Armas", "Akash Jain", "Ruben Lier", "Oliver Porth"]
+    year: 2025
+    arxiv_id: "2501.04638"
+    url: "https://arxiv.org/abs/2501.04638"
+    tags: [magnetohydrodynamics, plasma-physics, differential-equations, numerical-methods]
+    focus: "Higher-form symmetry reformulation of resistive RMHD without stiff Ampère source terms and analytic/numerical benchmarks."
+    status: proposed
