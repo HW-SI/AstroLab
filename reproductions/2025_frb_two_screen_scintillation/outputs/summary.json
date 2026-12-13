@@ -1,0 +1,46 @@
+{
+  "scale": "default",
+  "grid": {
+    "n_grid": 1024,
+    "n_chan_sub": 49152,
+    "n_trials": 24,
+    "n_mc_decoh": 2500
+  },
+  "runtime_s": 4.058,
+  "seed": 240611053,
+  "benchmarks": {
+    "p_v1_kpc2": 8.782518490066666,
+    "p_journal_kpc2": 9.065825538133332,
+    "h_max_coh_v1_kpc": 13.722685140729165,
+    "g_break_v1_kpc": 0.7984107718242424,
+    "r_at_11kpc_v1_km": 29960.452469060554,
+    "r_at_11kpc_journal_km": 30439.85014843089,
+    "r_at_coh_v1_km": 33463.51634803077,
+    "rel_err_1sig_v1": 0.23143075563509896,
+    "h_shock_lower_v1_kpc": 146.95238658746712,
+    "r_em_shock_km": [
+      109506.61313363681,
+      346290.316353201
+    ],
+    "r_em_direct_from_30000km_km": 750519.2141958422
+  },
+  "synthetic_fullband_fit": {
+    "gammas_khz": [
+      2.9633423273469597,
+      35.31021446961448,
+      2000.000000000361
+    ],
+    "modulations": [
+      1.2277141833675245,
+      0.8291603855815756,
+      0.24665563711569366
+    ]
+  },
+  "synthetic_ensemble": {
+    "median_b600_masked_khz": 116.72533846186911,
+    "median_b600_unmasked_khz": 123.18691244968369,
+    "median_alpha_masked": 3.8883475766794455,
+    "median_alpha_unmasked": 3.954686282770573,
+    "median_m_masked": 0.776948390057614
+  }
+}

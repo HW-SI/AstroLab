@@ -1,0 +1,52 @@
+{
+  "passed": 9,
+  "total": 9,
+  "elapsed_s": 0.76,
+  "checks": [
+    {
+      "name": "1 masked ACF brute-force & invariance",
+      "ok": true,
+      "detail": "hand err=5.6e-17, N=80 O(N^2) err=7.2e-16, shift/gain err=1.2e-15, gap NaN=True"
+    },
+    {
+      "name": "2 Parseval, causal Lorentzian & channel attenuation",
+      "ok": true,
+      "detail": "Parseval err=2.2e-16, causal FT err=1.1e-13, 2D top-hat err=0.0e+00"
+    },
+    {
+      "name": "3 strong scintillation & 2-gain cross-term",
+      "ok": true,
+      "detail": "exp stats ok=True (mean err=0.001); 2-gain m_narrow=1.214 vs 1.268"
+    },
+    {
+      "name": "4 finite-source 2D/1D quadrature & MC closure",
+      "ok": true,
+      "detail": "quad err=5.1e-14; max MC vs analytic err 2D=0.017, 1D=0.012"
+    },
+    {
+      "name": "5 two-screen geometry, reciprocity & sheet bound",
+      "ok": true,
+      "detail": "P_v1=8.7825, P_j=9.0658 kpc^2; recip err=1.1e-16; sheet |90-psi|<=0.0082 deg"
+    },
+    {
+      "name": "6 partial-resolution local slopes & asymptotes",
+      "ok": true,
+      "detail": "m=0.78 slopes: src=3.6084 (3.6084), scr=2.8252 (2.8252); asymptotes (4.000, 3.000, 1.000)"
+    },
+    {
+      "name": "7 Fig. 3 / ED4 benchmarks & PDF curve match",
+      "ok": true,
+      "detail": "R(11kpc)=29960.5 km, g_brk=0.7984 kpc, h_shock=146.95 kpc (1.1e5 guide 148.28); PDF diff cen=2.31e-06, lo3=1.34e-06, hi3=2.73e-06"
+    },
+    {
+      "name": "8 masked estimator recovery & fixed-ripple control",
+      "ok": true,
+      "detail": "masked B600=116.7 kHz (unmasked 123.2), alpha=3.89 (4.0), m=0.78 (0.78); scallop=389.9 kHz"
+    },
+    {
+      "name": "9 finiteness & scale convergence (default vs test)",
+      "ok": true,
+      "detail": "finite=True, pos=True, analytic diff=0.0e+00, ensemble B600 diff=0.57%"
+    }
+  ]
+}
