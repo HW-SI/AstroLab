@@ -14,13 +14,17 @@ This reproduction distills and independently verifies the core leptonic radiatio
 Following the Codex deep survey and direct inspection of the TeX source and figure PDFs (`FigS9.pdf`, `FigS10.pdf`, `FigS13.pdf`, `FigS14.pdf`, `Figure4.pdf`), five modeling boundaries are specified transparently:
 
 1. **Deterministic Conservative PDE vs. Paper's Finite-Age Monte Carlo**:
-   - The paper advances discrete electron packets over $T = 10^4\,\mathrm{yr}$ with local drift $v(z)$, isotropic Gaussian step $\sqrt{2D(E)\Delta t}$, and continuous radiative cooling $b(E) = b_{\rm syn}(E,B) + b_{\rm IC}(E)$.
-   - We solve the exact continuum Fokker–Planck conservation law for line density $N(E,z,t) = d^2N_e / (dz\,dE)$ ($\mathrm{cm^{-1}\,erg^{-1}}$),
-     $$\partial_t N + \partial_z(v(z)N - D(E)\partial_z N) + \partial_E(-b(E)N) = q(E)\,\delta_{\rm D}(z)\,\mathbf{1}_{(0,T)}(t),$$
-     using **Strang operator splitting**:
-     - Spatial advection–diffusion step: implicit backward-Euler finite-volume discretization with **Scharfetter–Gummel (exponentially fitted)** face fluxes $J_{j+1/2} = (D/\Delta z)[B(-\mathrm{Pe}_{j+1/2})N_j - B(+\mathrm{Pe}_{j+1/2})N_{j+1}]$, pre-factorized once per run with `scipy.sparse.linalg.splu`. This yields an unconditional M-matrix for all Péclet numbers $\mathrm{Pe} = v\Delta z/D$ (centered 2nd-order for $\mathrm{Pe}\ll 1$, monotone upwind for $\mathrm{Pe}\gg 1$, strictly non-negative, zero spurious oscillation, exact boundary escape flux accounting).
-     - Energy cooling step: **exact conservative semi-Lagrangian characteristic remap** using the precomputed cooling-time coordinate $\tau(E) = \int_E^{E_{\rm top}} dE'/b(E')$, mapping each log-energy cell $[E_{i-1/2}, E_{i+1/2}]$ exactly along $\tau \mapsto \tau + \Delta t$ via a precomputed non-negative sparse column-stochastic matrix $\mathbf{R}(\Delta t)$. This handles arbitrarily stiff cooling ($C_E = b\Delta t/(E\Delta\ln E) > 1$ at multi-PeV energies) with exact particle conservation and tracks low-energy cooling outflow below $E_{\min}$ explicitly.
-   - Open distant spatial boundaries at $z \in [-z_{\rm up}, +z_{\rm down}]$ allow upstream diffusion past $z=0$ (matching the paper's unrestricted two-sided steps) while tracking upstream and downstream escape separately.
+    - The paper advances discrete electron packets over $T = 10^4\,\mathrm{yr}$ with local drift $v(z)$, isotropic Gaussian step $\sqrt{2D(E)\Delta t}$, and continuous radiative cooling $b(E) = b_{\rm syn}(E,B) + b_{\rm IC}(E)$.
+    - We solve the exact continuum Fokker–Planck conservation law for line density $N(E,z,t) = d^2N_e / (dz\,dE)$ ($\mathrm{cm^{-1}\,erg^{-1}}$),
+
+        $$
+        \partial_t N + \partial_z(v(z)N - D(E)\partial_z N) + \partial_E(-b(E)N) = q(E)\,\delta_{\rm D}(z)\,\mathbf{1}_{(0,T)}(t)
+        $$
+
+        using **Strang operator splitting**:
+        - Spatial advection–diffusion step: implicit backward-Euler finite-volume discretization with **Scharfetter–Gummel (exponentially fitted)** face fluxes $J_{j+1/2} = (D/\Delta z)[B(-\mathrm{Pe}_{j+1/2})N_j - B(+\mathrm{Pe}_{j+1/2})N_{j+1}]$, pre-factorized once per run with `scipy.sparse.linalg.splu`. This yields an unconditional M-matrix for all Péclet numbers $\mathrm{Pe} = v\Delta z/D$ (centered 2nd-order for $\mathrm{Pe}\ll 1$, monotone upwind for $\mathrm{Pe}\gg 1$, strictly non-negative, zero spurious oscillation, exact boundary escape flux accounting).
+        - Energy cooling step: **exact conservative semi-Lagrangian characteristic remap** using the precomputed cooling-time coordinate $\tau(E) = \int_E^{E_{\rm top}} dE'/b(E')$, mapping each log-energy cell $[E_{i-1/2}, E_{i+1/2}]$ exactly along $\tau \mapsto \tau + \Delta t$ via a precomputed non-negative sparse column-stochastic matrix $\mathbf{R}(\Delta t)$. This handles arbitrarily stiff cooling ($C_E = b\Delta t/(E\Delta\ln E) > 1$ at multi-PeV energies) with exact particle conservation and tracks low-energy cooling outflow below $E_{\min}$ explicitly.
+    - Open distant spatial boundaries at $z \in [-z_{\rm up}, +z_{\rm down}]$ allow upstream diffusion past $z=0$ (matching the paper's unrestricted two-sided steps) while tracking upstream and downstream escape separately.
 
 2. **Ambient Galactic Radiation Field (Fig. S9 Approximation)**:
    - The exact Popescu et al. (2017) numerical table is external to the TeX and distributed on the H.E.S.S. auxiliary page without an explicit redistribution license.

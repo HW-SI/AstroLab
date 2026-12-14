@@ -309,8 +309,15 @@ def _verification_table_md(folder: pathlib.Path) -> tuple[str, list[str]]:
     if not ver_path.exists():
         return "—", []
     data = json.loads(ver_path.read_text(encoding="utf-8"))
-    passed = data.get("passed", 0)
-    total = data.get("total", 0)
+    checks = data.get("checks", [])
+
+    def _is_ok(item: dict) -> bool:
+        if "ok" in item:
+            return bool(item["ok"])
+        return bool(item.get("passed", False))
+
+    total = int(data["total"]) if "total" in data else len(checks)
+    passed = int(data["passed"]) if "passed" in data else sum(1 for c in checks if _is_ok(c))
     elapsed = data.get("elapsed_s", "-")
     kpi = f"{passed}/{total} pass"
     lines = [
@@ -319,8 +326,8 @@ def _verification_table_md(folder: pathlib.Path) -> tuple[str, list[str]]:
         "| Status | Check | Measured Result |",
         "|:---:|---|---|",
     ]
-    for item in data.get("checks", []):
-        icon = "PASS" if item.get("ok") else "FAIL"
+    for item in checks:
+        icon = "PASS" if _is_ok(item) else "FAIL"
         name = str(item.get("name", "")).replace("|", "\\|")
         detail = str(item.get("detail", "")).replace("|", "\\|")
         lines.append(f"| `{icon}` | {name} | `{detail}` |")

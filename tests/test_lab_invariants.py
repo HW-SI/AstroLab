@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from html.parser import HTMLParser
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -67,8 +69,128 @@ def test_markdown_math_hygiene_catches_garbled_and_allows_latex() -> None:
         "surface density in kpc^-2 units",
         "injection Q_i(p) power law",
         "unclosed $E = mc^2 formula",
+        "- item:\n\n  $$\n  x = 1\n  $$\n",
+        "- item:\n    $$\n    x = 1\n    $$\n",
     ]
     for sample in bad_cases:
         errs = []
         check_lab.check_markdown_math_hygiene(sample, "bad", errs)
         assert errs, f"Expected hygiene failure for: {sample}"
+
+
+_RAW_LATEX_LEAK_RE = re.compile(
+    r"\\(?:alpha|beta|gamma|delta|epsilon|theta|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|phi|chi|psi|omega"
+    r"|Gamma|Delta|Theta|Lambda|Pi|Sigma|Omega|frac|mathrm|mathbf|mathcal|mathsf|text|times|approx|sim"
+    r"|propto|partial|sqrt|left|right|langle|rangle|le|ge|neq|to|ell)\b"
+)
+
+
+class _PortalHTMLAuditor(HTMLParser):
+    """Stdlib HTML scanner verifying built MkDocs pages have clean math and badges."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.skip_stack: list[str] = []
+        self.arith_depth = 0
+        self.in_td = False
+        self.in_code = False
+        self.cur_td_code: list[str] = []
+        self.cur_arith: list[str] = []
+        self.issues: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = dict(attrs)
+        classes = set((attr_map.get("class") or "").split())
+        if tag in {"script", "style", "pre"}:
+            self.skip_stack.append(tag)
+            return
+        if self.arith_depth > 0:
+            self.issues.append(f"nested <{tag}> inside .arithmatex")
+            self.arith_depth += 1
+            return
+        if "arithmatex" in classes:
+            self.arith_depth = 1
+            self.cur_arith = []
+            return
+        if tag == "td":
+            self.in_td = True
+        elif tag == "code":
+            self.in_code = True
+            self.cur_td_code = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if self.skip_stack and self.skip_stack[-1] == tag:
+            self.skip_stack.pop()
+            return
+        if self.arith_depth > 0:
+            self.arith_depth -= 1
+            if self.arith_depth == 0:
+                expr = "".join(self.cur_arith)
+                cleaned = expr.replace(r"\{", "").replace(r"\}", "")
+                if cleaned.count("{") != cleaned.count("}"):
+                    self.issues.append(f"unbalanced braces in .arithmatex: {expr[:80]!r}")
+                if "--" in expr:
+                    self.issues.append(f"literal '--' inside .arithmatex: {expr[:80]!r}")
+            return
+        if tag == "code" and self.in_code:
+            text = "".join(self.cur_td_code).strip()
+            if self.in_td and text == "FAIL":
+                self.issues.append("FAIL badge rendered in table cell")
+            self.in_code = False
+            self.cur_td_code = []
+        elif tag == "td":
+            self.in_td = False
+
+    def handle_data(self, data: str) -> None:
+        if self.skip_stack:
+            return
+        if self.arith_depth > 0:
+            self.cur_arith.append(data)
+            return
+        if self.in_code:
+            self.cur_td_code.append(data)
+            return
+        if "$$" in data or "$" in data:
+            self.issues.append(f"raw '$' outside .arithmatex: {data.strip()[:90]!r}")
+        m = _RAW_LATEX_LEAK_RE.search(data)
+        if m:
+            self.issues.append(
+                f"raw LaTeX command '{m.group(0)}' outside .arithmatex: {data.strip()[:90]!r}"
+            )
+        if "0/0 pass" in data or "passed in - s" in data:
+            self.issues.append(f"broken verification KPI text: {data.strip()[:90]!r}")
+
+
+def test_built_site_html_has_no_raw_math_or_fail_badges(tmp_path: pathlib.Path) -> None:
+    """Strict MkDocs build produces zero raw math leaks, FAIL badges, or broken KPIs."""
+    site_dir = tmp_path / "site"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mkdocs",
+            "build",
+            "--strict",
+            "-f",
+            str(ROOT / "docs" / "site" / "mkdocs.yml"),
+            "-d",
+            str(site_dir),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"mkdocs build --strict failed:\n{proc.stderr}\n{proc.stdout}"
+
+    html_files = sorted(site_dir.rglob("*.html"))
+    assert len(html_files) >= 15, f"Expected >= 15 built HTML pages, got {len(html_files)}"
+
+    all_issues: list[str] = []
+    for html_path in html_files:
+        rel = html_path.relative_to(site_dir)
+        auditor = _PortalHTMLAuditor()
+        auditor.feed(html_path.read_text(encoding="utf-8"))
+        for issue in auditor.issues:
+            all_issues.append(f"{rel}: {issue}")
+
+    assert not all_issues, "Built HTML audit failed:\n" + "\n".join(all_issues)

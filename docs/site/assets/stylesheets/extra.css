@@ -43,6 +43,10 @@
   line-height: 1.68;
 }
 
+.md-typeset table:not([class]) td:not(:last-child) code {
+  white-space: nowrap;
+}
+
 .md-typeset div.arithmatex {
   overflow-x: auto;
   overflow-y: hidden;

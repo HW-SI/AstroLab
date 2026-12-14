@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -790,6 +791,7 @@ def _check_figures(out_dir: Path, scale: str) -> tuple[bool, str]:
 
 
 def main() -> None:
+    t0 = time.perf_counter()
     parser = argparse.ArgumentParser(description="Verify Russell et al. (2024) reproduction.")
     parser.add_argument("--scale", choices=("test", "default", "paper"), default="default")
     add_output_argument(parser)
@@ -810,12 +812,14 @@ def main() -> None:
     ]
 
     passed = sum(1 for _, ok, _ in checks if ok)
+    elapsed_s = round(time.perf_counter() - t0, 2)
     report = {
         "scale": args.scale,
         "passed": passed,
         "total": len(checks),
+        "elapsed_s": elapsed_s,
         "all_passed": passed == len(checks),
-        "checks": [{"name": n, "passed": bool(ok), "detail": msg} for n, ok, msg in checks],
+        "checks": [{"name": n, "ok": bool(ok), "detail": msg} for n, ok, msg in checks],
     }
     (out_dir / "verification.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"

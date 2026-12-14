@@ -1,4 +1,4 @@
-# Higher-Form (One-Form Symmetry) Resistive Relativistic MHD without Ampère's Law
+# Method: Higher-Form (One-Form Symmetry) Resistive Relativistic MHD without Ampère's Law
 
 - **Tags**: `magnetohydrodynamics`, `plasma-physics`, `numerical-methods`, `differential-equations`
 - **Source Paper(s)**:
@@ -49,12 +49,14 @@ p(\mathbf{u}) = \frac{\mathcal{E} - \Gamma D - (\Gamma^2 - \tfrac{1}{2})K_b + (\
 $$
 
 with $a_g = \hat{\gamma}/(\hat{\gamma} - 1)$, $K_b = \mathbf{b}^2$, and $b_t = \mathbf{u}\cdot\mathbf{b}/\Gamma$, cross-checked against the independent 3-scalar `3D-Gamma-xi-bt` solver (Eqs. F1–F4). Production inversions must:
+
 1. Normalize residuals strictly by local physical scales ($\max(\|\mathbf{m}\|, |\mathcal{E}|)$ without an absolute floor of `1.0`) to preserve exact scale invariance across arbitrary density/pressure units.
 2. Independently reconstitute $(D, \mathbf{m}, \mathcal{E})$ from the recovered primitives and evaluate the Jacobian-propagated thermal-pressure condition number $\kappa_p = \|(\nabla_{\mathbf{u}} p) J^{-1}\| \cdot s_m / p$ so float64 cancellation in extreme $\Gamma \gg 1, \sigma_M \gg 1$ states is explicitly flagged rather than reported as `converged=True`.
 
 ### 2.4 Linearized Dispersion & Density-Consistent Appendix B Causality Audit
 
 Linearizing around a static uniform background $(\rho, p, \mathbf{b}_0)$ yields:
+
 - **Alfvén cubic**: $(1 + \tau s)(s^2 + a \kappa^2) + r \kappa^2 s = 0$ with $a = v_A^2 \cos^2\theta$, transitioning from ideal $v_A\cos\theta$ at low $\kappa$ through an overdamped 3-real-root propagation gap to the BDNK front speed $\sqrt{a + r/\tau}$ at high $\kappa$.
 - **Magnetosonic wavefront cubic (density-consistent correction inferred from the linearized equations, Appendix B Eq. B9d)**: Replacing the printed unit factor in Eq. (B9d) by $\chi = \rho$ restores exact consistency (residual $\sim 10^{-14}$) with the independent 6-variable (and reduced 3-variable $W^2$) generalized eigenproblems and fixes the field-free ($H = 0, \rho \neq 1$) complex-root failure. Note that this density factor is inferred from the linearized PDEs rather than an official author erratum.
 
@@ -72,13 +74,14 @@ Linearizing around a static uniform background $(\rho, p, \mathbf{b}_0)$ yields:
 2. **RK2 boundary order reduction in 2D FCT**: Setting Stage-2 analytic ghost cells directly to $U_{\rm exact}(t + \Delta t)$ creates an $O(\Delta t^2/\Delta x)$ jump across the boundary face against the Stage-1 Euler interior predictor, degrading $L_\infty(B^x)$ at high resolution ($512\times 256$). Using Carpenter–Kennedy Stage-1 ghost compatibility $U_{\rm ghost}^{(1)} = U_{\rm exact}(t) + \Delta t\,\partial_t U_{\rm exact}(t)$ and side-local cell-centered dissipative gradients restores clean second-order convergence across all norms ($L_1, L_\infty$ on both $\mathbf{b}$ and $B^x$).
 3. **Thermal-gradient omission**: Dropping $\partial_\mu \ln T$ from $J_{(1)}^{\mu\nu}$ shifts high-resistivity ($\eta = 10^{-2}$) one-form shocks by $\Delta B^y \approx 0.24$, collapsing the solution toward traditional Maxwell–Ohm RMHD.
 4. **Overdamped Alfvén root tracking**: Inside the finite-$\kappa$ 3-real-root window, sorting by $|\mathrm{Im}\,s|$ misassigns identical roots to two branches; always track all three roots continuously by $\mathrm{Re}\,s$ and mask the propagation gap explicitly.
-5. **Ill-conditioned high-$\Gamma$/high-$\sigma_M$ primitive recovery**: In float64, magnetic-energy dominance ($\sigma_M \sim 10^6, \Gamma \sim 100$) amplifies machine-epsilon residuals into $O(10\text{--}100)$ relative pressure errors; always enforce independent $T^{t\mu}$ reconstitution and $\kappa_p \varepsilon_{\rm mach}$ rejection.
+5. **Ill-conditioned high-$\Gamma$/high-$\sigma_M$ primitive recovery**: In float64, magnetic-energy dominance ($\sigma_M \sim 10^6, \Gamma \sim 100$) amplifies machine-epsilon residuals into $O(10\text{–}100)$ relative pressure errors; always enforce independent $T^{t\mu}$ reconstitution and $\kappa_p \varepsilon_{\rm mach}$ rejection.
 
 ## 5. Verification Benchmarks & Quick Recipe
 
 Verified in `reproductions/2025_resistive_rmhd_without_ampere/` (`10/10` independent checks + `8/8` mutation catches):
+
 - **Analytic telegraph & boosted PDE**: Matrix-exponential agreement $\le 1.2\times 10^{-15}$ (overdamped, critical $k = 5$, near-critical, oscillatory); boosted 1D/2D PDE residuals $\le 1.7\times 10^{-10}$.
-- **Rotated 2D Tóth FCT**: Second-order convergence across $64\times 32 \to 512\times 256$ ($p_{L_1(\mathbf{b})} \approx 1.93\text{--}1.97$, $p_{L_\infty(B^x)} \approx 1.85\text{--}2.00$) with all-stage per-corner discrete $\nabla\cdot\mathbf{B}$ drift $\le 6\times 10^{-12}$.
+- **Rotated 2D Tóth FCT**: Second-order convergence across $64\times 32 \to 512\times 256$ ($p_{L_1(\mathbf{b})} \approx 1.93\text{–}1.97$, $p_{L_\infty(B^x)} \approx 1.85\text{–}2.00$) with all-stage per-corner discrete $\nabla\cdot\mathbf{B}$ drift $\le 6\times 10^{-12}$.
 - **Transverse Brio–Wu shock tube**: Reproduces Lier et al. Fig. 3 across $\eta \in \{10^{-2}, 10^{-3}, 10^{-4}\}$ with reconstructed flux-compensated conservation $\le 1.1\times 10^{-14}$, IMEX stage residual $\le 7.2\times 10^{-13}$, zero silent clips, and smooth periodic One-Form temporal order $\approx 2.0$.
 - **Quick usage**:
 

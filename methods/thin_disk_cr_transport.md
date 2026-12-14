@@ -9,6 +9,7 @@
 ## 1. Core Idea (What Problem It Solves)
 
 Computes the steady-state Galactic cosmic-ray (CR) spectrum and elemental mass composition $\langle \ln A \rangle(E)$ at an arbitrary off-axis Galactic radius $r_{\rm obs}$ from an arbitrary axisymmetric disk population of sources (supernova remnants, massive star clusters, pulsar wind nebulae, etc.), including:
+
 1. Spatial diffusion in a cylindrical halo bounded by vertical escape planes $z = \pm H$,
 2. Catastrophic nuclear destruction in the thin Galactic gas disk ($z = 0$), and
 3. Distributed weak-shock re-acceleration in the disk.

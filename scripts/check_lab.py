@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import io
+import json
 import pathlib
 import re
 import sys
@@ -59,7 +60,44 @@ BARE_ASCII_MATH_RE = re.compile(
 
 
 def check_markdown_math_hygiene(text: str, label: str, errors: list[str]) -> None:
-    """Catch unclosed math delimiters, swallowed <...> tags, and bare ASCII math."""
+    """Catch unclosed math delimiters, malformed $$ blocks, swallowed tags, and bare ASCII math."""
+    lines = text.splitlines()
+    in_fence = False
+    in_display = False
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if stripped == "$$":
+            indent = len(line) - len(line.lstrip(" "))
+            if indent > 0 and indent % 4 != 0:
+                errors.append(
+                    f"{label}: line {idx + 1} display math '$$' has {indent}-space indent "
+                    "(use 0 or a multiple of 4 spaces inside list items)."
+                )
+            if not in_display:
+                if idx > 0 and lines[idx - 1].strip() != "":
+                    errors.append(
+                        f"{label}: line {idx + 1} opening '$$' must be preceded by a blank line."
+                    )
+                in_display = True
+            else:
+                if idx + 1 < len(lines) and lines[idx + 1].strip() != "":
+                    errors.append(
+                        f"{label}: line {idx + 1} closing '$$' must be followed by a blank line."
+                    )
+                in_display = False
+        elif stripped.startswith("$$") and stripped.endswith("$$") and len(stripped) > 4:
+            indent = len(line) - len(line.lstrip(" "))
+            if indent > 0 and indent % 4 != 0:
+                errors.append(
+                    f"{label}: line {idx + 1} display math '$$...$$' has {indent}-space indent "
+                    "(use 0 or a multiple of 4 spaces inside list items)."
+                )
+
     cleaned = FENCED_CODE_RE.sub(" ", text)
     cleaned = INLINE_CODE_RE.sub(" ", cleaned)
     cleaned = URL_RE.sub(" ", cleaned)
@@ -82,6 +120,61 @@ def check_markdown_math_hygiene(text: str, label: str, errors: list[str]) -> Non
         errors.append(
             f"{label}: bare ASCII math '{match.group(0)}' outside LaTeX delimiters "
             "(wrap in $...$)."
+        )
+
+
+def check_verification_json(folder: pathlib.Path, rel: pathlib.Path, errors: list[str]) -> None:
+    """Validate canonical outputs/verification.json schema and all-pass status."""
+    ver_path = folder / "outputs" / "verification.json"
+    if not ver_path.exists():
+        errors.append(f"{rel}/outputs/verification.json: missing tracked verification report.")
+        return
+    try:
+        data = json.loads(ver_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        errors.append(f"{rel}/outputs/verification.json: invalid JSON ({exc}).")
+        return
+
+    if not isinstance(data, dict):
+        errors.append(f"{rel}/outputs/verification.json: root must be a JSON object.")
+        return
+    for key in ("passed", "total", "elapsed_s", "checks"):
+        if key not in data:
+            errors.append(f"{rel}/outputs/verification.json: missing required key '{key}'.")
+    checks = data.get("checks")
+    if not isinstance(checks, list) or not checks:
+        errors.append(f"{rel}/outputs/verification.json: 'checks' must be a non-empty list.")
+        return
+    ok_count = 0
+    for idx, item in enumerate(checks):
+        if not isinstance(item, dict):
+            errors.append(f"{rel}/outputs/verification.json: checks[{idx}] must be an object.")
+            continue
+        if not isinstance(item.get("ok"), bool):
+            errors.append(
+                f"{rel}/outputs/verification.json: checks[{idx}] must define boolean 'ok'."
+            )
+        elif item["ok"]:
+            ok_count += 1
+        if not isinstance(item.get("name"), str) or not item["name"].strip():
+            errors.append(f"{rel}/outputs/verification.json: checks[{idx}] missing 'name'.")
+        if not isinstance(item.get("detail"), str):
+            errors.append(f"{rel}/outputs/verification.json: checks[{idx}] missing 'detail'.")
+
+    total = data.get("total")
+    passed = data.get("passed")
+    elapsed_s = data.get("elapsed_s")
+    if not isinstance(total, int) or total != len(checks):
+        errors.append(
+            f"{rel}/outputs/verification.json: 'total' ({total}) must equal len(checks) ({len(checks)})."
+        )
+    if not isinstance(passed, int) or passed != ok_count or passed != len(checks):
+        errors.append(
+            f"{rel}/outputs/verification.json: 'passed' ({passed}) must equal all {len(checks)} passing checks ({ok_count} ok)."
+        )
+    if not isinstance(elapsed_s, (int, float)) or isinstance(elapsed_s, bool) or elapsed_s < 0:
+        errors.append(
+            f"{rel}/outputs/verification.json: 'elapsed_s' ({elapsed_s!r}) must be a non-negative number."
         )
 
 
@@ -196,6 +289,14 @@ def check_reproductions(
         for field in ("summary", "setup", "description", "paper_scale"):
             if isinstance(meta.get(field), str):
                 check_markdown_math_hygiene(meta[field], f"{rel}/meta.yaml:{field}", errors)
+
+        plan_path = folder / "plan.md"
+        if plan_path.exists():
+            check_markdown_math_hygiene(
+                plan_path.read_text(encoding="utf-8"), f"{rel}/plan.md", errors
+            )
+
+        check_verification_json(folder, rel, errors)
 
         if "caveats" in meta:
             caveats = meta["caveats"]

@@ -60,11 +60,12 @@ $$
 
 1. **Spatial advection–diffusion (Scharfetter–Gummel)**: Face flux between cells $j$ and $j+1$ with local Péclet number $\mathrm{Pe} = v\Delta z/D$ uses the Bernoulli function $B(x) = x/(e^x - 1)$:
 
-$$
-J_{j+1/2} = \frac{D}{\Delta z}\!\left[B(-\mathrm{Pe}_{j+1/2}) N_j - B(+\mathrm{Pe}_{j+1/2}) N_{j+1}\right]
-$$
+    $$
+    J_{j+1/2} = \frac{D}{\Delta z}\!\left[B(-\mathrm{Pe}_{j+1/2}) N_j - B(+\mathrm{Pe}_{j+1/2}) N_{j+1}\right]
+    $$
 
-Pre-factorizing the block-diagonal backward-Euler matrix $(I + \Delta t \mathcal{L}_z)$ once with `scipy.sparse.linalg.splu` guarantees an M-matrix (strict non-negativity, exact boundary escape flux accounting, 2nd-order centered when $\mathrm{Pe}\ll 1$, exact upwind as $D\to 0$).
+    Pre-factorizing the block-diagonal backward-Euler matrix $(I + \Delta t \mathcal{L}_z)$ once with `scipy.sparse.linalg.splu` guarantees an M-matrix (strict non-negativity, exact boundary escape flux accounting, 2nd-order centered when $\mathrm{Pe}\ll 1$, exact upwind as $D\to 0$).
+
 2. **Continuous cooling (second-order TVD $\tau$-remap)**: Transforming energy to the cooling-time coordinate $\tau(E) = \int_E^{E_{\mathrm{top}}} dE'/b(E')$ converts $\partial_t N + \partial_E(-bN) = 0$ into unit-speed translation $\tau \mapsto \tau + \Delta t$. Applying van Leer slope-limited piecewise-linear reconstruction with positivity cap $|s_i|\Delta\tau_i/2 \le \bar{u}_i$ onto exact multi-cell $\tau$-overlaps (`M_new = R_const @ M + R_slope @ slope`) eliminates first-order donor-cell dissipation and has zero CFL restriction.
 3. **Flux-conserving PSF bin projection**: Piecewise-constant angular flux density integrated against a Gaussian PSF $G_\sigma$ over finite extraction bins $[c_k, d_k]$ evaluates in closed form via $H(\delta;\sigma) = \sigma[u\,\Phi(u) + \phi(u)]$ (`scipy.special.ndtr`), conserving total flux to machine precision.
 

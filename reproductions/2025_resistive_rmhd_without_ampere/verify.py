@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -821,16 +822,23 @@ def _check_figures(out_dir: Path) -> tuple[bool, str]:
 
 
 def run_verification(out_dir: Path) -> tuple[bool, list[dict[str, object]]]:
+    t0 = time.perf_counter()
     npz_path = out_dir / "results.npz"
     if not npz_path.is_file():
-        return False, [{"name": "results_exists", "passed": False, "detail": f"Missing {npz_path}"}]
+        return False, [{"name": "results_exists", "ok": False, "detail": f"Missing {npz_path}"}]
 
     ref = _load_paper_targets()
     with np.load(npz_path) as d:
         schema_ok, schema_msg = _check_npz_schema(d)
         if not schema_ok:
-            checks = [{"name": "npz_schema_and_finiteness", "passed": False, "detail": schema_msg}]
-            report = {"all_passed": False, "checks": checks}
+            checks = [{"name": "npz_schema_and_finiteness", "ok": False, "detail": schema_msg}]
+            report = {
+                "passed": 0,
+                "total": len(checks),
+                "elapsed_s": round(time.perf_counter() - t0, 2),
+                "all_passed": False,
+                "checks": checks,
+            }
             (out_dir / "verification.json").write_text(
                 json.dumps(report, indent=2) + "\n", encoding="utf-8"
             )
@@ -850,11 +858,18 @@ def run_verification(out_dir: Path) -> tuple[bool, list[dict[str, object]]]:
         ]
 
     checks = [
-        {"name": name, "passed": bool(passed), "detail": detail}
+        {"name": name, "ok": bool(passed), "detail": detail}
         for name, (passed, detail) in raw_checks
     ]
-    all_passed = all(c["passed"] for c in checks)
-    report = {"all_passed": all_passed, "checks": checks}
+    passed_count = sum(1 for c in checks if c["ok"])
+    all_passed = passed_count == len(checks)
+    report = {
+        "passed": passed_count,
+        "total": len(checks),
+        "elapsed_s": round(time.perf_counter() - t0, 2),
+        "all_passed": all_passed,
+        "checks": checks,
+    }
     (out_dir / "verification.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )
@@ -869,7 +884,7 @@ def main() -> int:
     out_dir = output_directory(parser, __file__, args.out, scale=args.scale)
     all_passed, checks = run_verification(out_dir)
     for c in checks:
-        tag = "PASS" if c["passed"] else "FAIL"
+        tag = "PASS" if c["ok"] else "FAIL"
         print(f"[{tag}] {c['name']}: {c['detail']}")
     return 0 if all_passed else 1
 

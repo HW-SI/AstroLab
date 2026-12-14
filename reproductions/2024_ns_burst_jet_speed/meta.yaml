@@ -42,10 +42,10 @@ summary: >-
 setup: |-
   - **Self-absorbed conical jet lag & one-zone equipartition scale**: Generalized Blandford & Königl (1979) photosphere scaling $z(\nu) = (Z / \nu_{\rm ref})(\nu / \nu_{\rm ref})^{-q}$ (reducing to $z(\nu) = Z\,\nu^{-1}$ for $q = 1$) gives observer travel-time plus photon path-saving lags $\tau_{12} = [(z_2 - z_1) / (\beta c)](1 - \beta\cos\theta) + \tau_0$. First-principles Rybicki & Lightman (1979) isotropic pitch-angle-averaged synchrotron self-absorption at $\tau(\nu'_{\rm b}) = 1$ (verified directly against numerical single-electron Bessel $K_{5/3}$ integration to $< 10^{-6}$) yields $R' = 3.155\times 10^8\,\mathrm{cm}$, $B' = 3.442\times 10^4\,\mathrm{G}$, and $Z_{\rm axial} = \kappa_{\rm geom} R'\nu_{\rm b} = 1.893\times 10^{22}\,\mathrm{cm\,Hz}$ for $S_{\nu,{\rm b}} = 4\,\mathrm{mJy}$, $D = 5.2\,\mathrm{kpc}$, $p = 2.6$, $\gamma_{\min} = 1$, $\gamma_{\max} = 10^6$, and $\kappa_{\rm geom} = 1$:
 
-    $$
-    \tau_{12} = \frac{Z_{\rm axial}}{\beta c}(\xi_2 - \xi_1)(1 - \beta\cos\theta), \qquad
-    Z_{\rm axial} = \kappa_{\rm geom}\,C_1\,(S_{\nu,{\rm b}} D^2)^{(p+6)/(2p+13)}\,\delta^{1 - k a_p}
-    $$
+      $$
+      \tau_{12} = \frac{Z_{\rm axial}}{\beta c}(\xi_2 - \xi_1)(1 - \beta\cos\theta), \qquad
+      Z_{\rm axial} = \kappa_{\rm geom}\,C_1\,(S_{\nu,{\rm b}} D^2)^{(p+6)/(2p+13)}\,\delta^{1 - k a_p}
+      $$
 
   - **Published CC BY 4.0 stacked lags, exact supports & unified 4D verification**: ED Table 4 stacked lags $\tau_{X\to 9} = 2.5^{+0.7}_{-1.1}\,\mathrm{min}$, $\tau_{X\to 5.5} = 3.5^{+1.2}_{-0.7}\,\mathrm{min}$, and $\tau_{9\to 5.5} = 1.0^{+1.0}_{-0.9}\,\mathrm{min}$ with explicit prior supports shared identically between iid importance MC (`SeedSequence` streams, $u^2$ proposal with $2u$ weight, $\mathrm{min\ ESS} = 8{,}194$ at `default`) and 4D Gauss–Legendre deterministic quadrature: $\cos\theta \sim U(\cos 53^\circ, \cos 25^\circ)$, $S_{\nu,{\rm b}} \sim \mathcal{N}(4, 2)$ on $[0.05, 20]\,\mathrm{mJy}$, $D \sim \mathcal{N}(5.2, 0.5)$ on $[2.5, 8.0]\,\mathrm{kpc}$, $\nu_{\rm b} \sim \mathcal{N}(6, 5)\times 10^{13}$ on $[10^{11}, 5\times 10^{14}]\,\mathrm{Hz}$, $\Gamma_{\rm jet} \sim U(1.0005, 3.0)$ (plus $\Gamma_{\max} = 5.0$ upper-bound sensitivity), and broad-index control $\alpha_{\rm thin} \sim \mathcal{N}(-0.8, 0.7)$ truncated to $[-2.0, -0.525]$ ($p \in [2.05, 5.0]$, rejecting $39.05\%$ of Gaussian prior mass).
   - **Synthetic 1-min exposure-binned ZDCF benchmark**: Ten seeded 10 s thermonuclear X-ray bursts + delayed synchrotron-broadened radio flares integrated over 1-min exposure bins (2 bursts right-truncated after $+10\,\mathrm{min}$), analysed with Alexander (2013) uninterpolated ZDCF + exact Eq. (13) latent-$u$ peak likelihood + linear ICCF centroid across `48` (`default`) / `120` (`paper`) MC realizations plus `128` (`default`) / `256` (`paper`) white and AR(1) ($\phi = 0.5$) red-noise null realizations.

@@ -2,51 +2,52 @@
   "scale": "default",
   "passed": 9,
   "total": 9,
+  "elapsed_s": 0.02,
   "all_passed": true,
   "checks": [
     {
       "name": "npz_schema_and_inputs",
-      "passed": true,
+      "ok": true,
       "detail": "All 132 NPZ keys present, finite, shape-checked, matching ED Table 4"
     },
     {
       "name": "jet_kinematics_and_counterjet",
-      "passed": true,
+      "ok": true,
       "detail": "closure=1.3e-16, ratio_err=4.4e-16, inv_err=2.2e-16, counterjet=6.5e-16, F_a/F_r(25-53deg)=2.54-4.21"
     },
     {
       "name": "equipartition_bessel_kernel",
-      "passed": true,
+      "ok": true,
       "detail": "Bessel-kernel tau=1.00000000, S_rec=4.000000 mJy (in=4.0), Z=1.893e+22 cm Hz, gamma_char=20.4"
     },
     {
       "name": "synthetic_stack_zdcf_and_eq13",
-      "passed": true,
+      "ok": true,
       "detail": "pairs=(x9:+3.00, x55:+4.00, r955:+1.00), H2+M02+M04 ok, MC mean=[2.9, 4.04, 1.0], rms=0.52 min, cov_nl=[0.85, 0.85, 1.0]"
     },
     {
       "name": "slope_only_likelihood_controls",
-      "passed": true,
+      "ok": true,
       "detail": "max PDF diff vs independent=2.8e-17, OLS err=0.0e+00"
     },
     {
       "name": "bayesian_posteriors_and_4d_quad",
-      "passed": true,
+      "ok": true,
       "detail": "Static+Doppler 4D Det verified, min_ESS=8194, beta(st/k2/k3/fx)=0.429/0.426/0.391/0.206"
     },
     {
       "name": "systematics_and_raw_energetics",
-      "passed": true,
+      "ok": true,
       "detail": "raw Fender/Tb exact; flat_b=0.393, kap2=0.618, q=0.307/0.582, gmax5_rk2=0.520"
     },
     {
       "name": "verified_literature_benchmarks",
-      "passed": true,
+      "ok": true,
       "detail": "7 primary-literature points verified (MAXI=0.9892, CirX1>0.9978)"
     },
     {
       "name": "rendered_figures",
-      "passed": true,
+      "ok": true,
       "detail": "All 3 figures present ([334.2, 420.8, 263.1] KiB)"
     }
   ]
