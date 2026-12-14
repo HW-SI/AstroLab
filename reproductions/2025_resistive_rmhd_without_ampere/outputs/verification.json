@@ -1,0 +1,50 @@
+{
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "npz_schema_and_finiteness",
+      "passed": true,
+      "detail": "All 94 NPZ keys exact, shaped, and finite"
+    },
+    {
+      "name": "telegraph_exact_and_pde_residuals",
+      "passed": true,
+      "detail": "expm_err=9.99e-16, res_1d=2.78e-11, div_2d=1.39e-11, ind_2d=1.67e-10, J_match=1.13e-11"
+    },
+    {
+      "name": "constitutive_tensors_and_dual_inversion",
+      "passed": true,
+      "detail": "sym=1.8e-15, trace=6.2e-15, M_fd=9.6e-11, SM=1.8e-15, live_inv=3.3e-12, stored_max=(1.9e-12,3.5e-13)"
+    },
+    {
+      "name": "dispersion_and_causality_audit",
+      "passed": true,
+      "detail": "max_eig_diff=1.89e-15, target_err=8.12e-08, typo_caught=True, tubeR2=1.32288, tubeR4=0.93541"
+    },
+    {
+      "name": "telegraph_1d_convergence",
+      "passed": true,
+      "detail": "N=[32, 64, 128], p_L1=2.18, p_Linf=2.26, min_t0=-6.90425, end_exact=0.70489"
+    },
+    {
+      "name": "telegraph_2d_fct_convergence",
+      "passed": true,
+      "detail": "N=[64, 128, 256], orders(b)=(1.923,1.925), orders(Bx)=(2.001,2.018), max_div_drift=4.09e-13, paper_match=True"
+    },
+    {
+      "name": "brio_wu_conservation_and_convergence",
+      "passed": true,
+      "detail": "max_cons=2.22e-15, L1_OF=[0.0597, 0.0142, 0.0021], L1_IM=[0.0626, 0.0148, 0.0021], x=0.15 OF/IMEX(1e-2)=(-0.466,-0.267), x=0.30=(-0.771,-0.771)"
+    },
+    {
+      "name": "orszag_tang_audit",
+      "passed": true,
+      "detail": "fracs=[0.010848, 0.006052, 0.9831], ref_diff=3.47e-18, lit_superlum=0.1577"
+    },
+    {
+      "name": "figures_and_artifacts",
+      "passed": true,
+      "detail": "All 4 figures present and non-trivial (KiB): {'fig1_boosted_telegraph_1d.png': 148.5, 'fig2_rotated_telegraph_2d_convergence.png': 191.3, 'fig3_brio_wu_shock_comparison.png': 187.7, 'fig4_dispersion_causality_audit.png': 255.4}"
+    }
+  ]
+}

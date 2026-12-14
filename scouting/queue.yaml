@@ -82,5 +82,6 @@ candidates:
     url: "https://arxiv.org/abs/2501.04638"
     tags: [magnetohydrodynamics, plasma-physics, differential-equations, numerical-methods]
     focus: "Higher-form symmetry reformulation of resistive RMHD without stiff Ampère source terms and analytic/numerical benchmarks."
-    status: surveyed
+    status: planned
     survey: scouting/surveys/2025_resistive_rmhd_without_ampere.md
+    reproduction: reproductions/2025_resistive_rmhd_without_ampere
