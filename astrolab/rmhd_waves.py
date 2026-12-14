@@ -1283,13 +1283,13 @@ def evolve_brio_wu_oneform(
         p = 0.8 + 0.15 * np.cos(ph)
         ux = 0.3 * np.sin(ph)
         by_com = 0.4 + 0.1 * np.cos(ph)
+        By = np.sqrt(1.0 + ux * ux) * by_com
     elif initial_state is not None:
         x = -0.5 + (np.arange(nx, dtype=float) + 0.5) * dx
         rho, p, ux, By = (np.array(a, dtype=float, copy=True) for a in initial_state)
         if not all(a.shape == (nx,) for a in (rho, p, ux, By)):
             raise ValueError(f"initial_state arrays must each have shape ({nx},)")
         by_com = By / np.sqrt(1.0 + ux * ux)
-        By = np.sqrt(1.0 + ux * ux) * by_com
     else:
         x, rho, p, ux, By = brio_wu_initial_state(nx)
         by_com = By.copy()  # static initial state -> b^y = B^y

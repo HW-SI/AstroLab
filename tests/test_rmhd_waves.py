@@ -203,3 +203,6 @@ def test_invalid_wave_inputs_rejected() -> None:
     out_of = evolve_brio_wu_oneform(24, 0.01, 0.02, t_end=0.02, initial_state=(rho0, p0, ux0, by0))
     assert int(out_of["steps"]) > 0
     np.testing.assert_allclose(out_of["rho"], 1.0, atol=1e-12)
+    # Periodic smooth initial-condition branch stays runnable and conservative
+    out_per = evolve_brio_wu_oneform(24, 0.01, 0.04, t_end=0.02, periodic_ic=True, fixed_nsteps=4)
+    assert int(out_per["steps"]) == 4 and float(out_per["cons_err"]) < 1.0e-12
