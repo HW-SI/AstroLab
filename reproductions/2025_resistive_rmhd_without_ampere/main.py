@@ -64,17 +64,12 @@ SCALES: dict[str, dict[str, object]] = {
     "paper": {
         "n1d_list": (32, 64, 128, 256),
         "n1d_plot": 128,
-        "n2d_list": (64, 128, 256),
+        "n2d_list": (64, 128, 256, 512),
         "t2d_end": 0.8,
         "n_bw": 512,
         "t_bw": 0.4,
     },
 }
-
-# Paper Fig. 2 digitized vector errors (Survey Section 4.2, CC BY 4.0 arXiv:2501.04638v2)
-PAPER_FIG2_NX = np.array([64, 128, 256, 512], dtype=int)
-PAPER_FIG2_L1 = np.array([5.0732e-4, 1.2497e-4, 3.0966e-5, 7.6857e-6], dtype=float)
-PAPER_FIG2_LINF = np.array([1.7029e-3, 4.5839e-4, 1.2659e-4, 3.1184e-5], dtype=float)
 
 
 # ---------------------------------------------------------------------------
@@ -276,32 +271,66 @@ def _evolve_telegraph_2d(
 
     c_tx, c_ty, c_xy = _extract_linear_coeffs()
 
+    # Precompute ghost-only coordinates so analytic boundary evaluations skip the interior
+    ghost_mask = np.ones((nx + 2 * ng, ny + 2 * ng), dtype=bool)
+    ghost_mask[ng:-ng, ng:-ng] = False
+    xg = xf[ghost_mask]
+    yg = yf[ghost_mask]
+    bxf_buf = np.empty((nx + 2 * ng, ny + 2 * ng), dtype=float)
+    byf_buf = np.empty((nx + 2 * ng, ny + 2 * ng), dtype=float)
+    sxf_buf = np.empty((nx + 2 * ng, ny + 2 * ng), dtype=float)
+    syf_buf = np.empty((nx + 2 * ng, ny + 2 * ng), dtype=float)
+
     def _fill_ghosts(
-        bxl: np.ndarray, byl: np.ndarray, bxc: np.ndarray, byc: np.ndarray, t_val: float
+        bxl: np.ndarray,
+        byl: np.ndarray,
+        bxc: np.ndarray,
+        byc: np.ndarray,
+        t_val: float,
+        dt_stage1: float = 0.0,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         ex = rotated_boosted_telegraph_2d(
-            xf, yf, t_val, tan_alpha=tan_alpha, u_y=u_y_rot, k=k, r=r, tau=tau
+            xg, yg, t_val, tan_alpha=tan_alpha, u_y=u_y_rot, k=k, r=r, tau=tau
         )
-        bxf = ex["B_x"].copy()
-        byf = ex["B_y"].copy()
-        sxf = ex["b_x"].copy()
-        syf = ex["b_y"].copy()
-        bxf[ng:-ng, ng:-ng] = bxl
-        byf[ng:-ng, ng:-ng] = byl
-        sxf[ng:-ng, ng:-ng] = bxc
-        syf[ng:-ng, ng:-ng] = byc
-        return bxf, byf, sxf, syf
+        if dt_stage1 > 0.0:
+            # Carpenter-Kennedy RK2 Stage-1 ghost compatibility:
+            # U_ghost^(1) = U_exact(t) + dt * dU_exact/dt(t) removes O(dt^2/dx) boundary jump!
+            eps_t = 1.0e-6
+            ep = rotated_boosted_telegraph_2d(
+                xg, yg, t_val + eps_t, tan_alpha=tan_alpha, u_y=u_y_rot, k=k, r=r, tau=tau
+            )
+            em = rotated_boosted_telegraph_2d(
+                xg, yg, t_val - eps_t, tan_alpha=tan_alpha, u_y=u_y_rot, k=k, r=r, tau=tau
+            )
+            bxf_buf[ghost_mask] = ex["B_x"] + dt_stage1 * (ep["B_x"] - em["B_x"]) / (2.0 * eps_t)
+            byf_buf[ghost_mask] = ex["B_y"] + dt_stage1 * (ep["B_y"] - em["B_y"]) / (2.0 * eps_t)
+            sxf_buf[ghost_mask] = ex["b_x"] + dt_stage1 * (ep["b_x"] - em["b_x"]) / (2.0 * eps_t)
+            syf_buf[ghost_mask] = ex["b_y"] + dt_stage1 * (ep["b_y"] - em["b_y"]) / (2.0 * eps_t)
+        else:
+            bxf_buf[ghost_mask] = ex["B_x"]
+            byf_buf[ghost_mask] = ex["B_y"]
+            sxf_buf[ghost_mask] = ex["b_x"]
+            syf_buf[ghost_mask] = ex["b_y"]
+        bxf_buf[ng:-ng, ng:-ng] = bxl
+        byf_buf[ng:-ng, ng:-ng] = byl
+        sxf_buf[ng:-ng, ng:-ng] = bxc
+        syf_buf[ng:-ng, ng:-ng] = byc
+        return bxf_buf, byf_buf, sxf_buf, syf_buf
 
-    def _corner_div(bxl: np.ndarray, byl: np.ndarray) -> float:
-        div_c = ((bxl[1:, :-1] + bxl[1:, 1:]) - (bxl[:-1, :-1] + bxl[:-1, 1:])) / (2.0 * dx) + (
+    def _corner_div_field(bxl: np.ndarray, byl: np.ndarray) -> np.ndarray:
+        return ((bxl[1:, :-1] + bxl[1:, 1:]) - (bxl[:-1, :-1] + bxl[:-1, 1:])) / (2.0 * dx) + (
             (byl[:-1, 1:] + byl[1:, 1:]) - (byl[:-1, :-1] + byl[1:, :-1])
         ) / (2.0 * dy)
-        return float(np.max(np.abs(div_c)))
 
     def _rhs(
-        bxl: np.ndarray, byl: np.ndarray, bxc: np.ndarray, byc: np.ndarray, t_val: float
+        bxl: np.ndarray,
+        byl: np.ndarray,
+        bxc: np.ndarray,
+        byc: np.ndarray,
+        t_val: float,
+        dt_stage1: float = 0.0,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        bxf, byf, sxf, syf = _fill_ghosts(bxl, byl, bxc, byc, t_val)
+        bxf, byf, sxf, syf = _fill_ghosts(bxl, byl, bxc, byc, t_val, dt_stage1=dt_stage1)
 
         # Centered spatial gradients at all cells (interior + 1 ghost ring)
         dsx_dx = np.zeros_like(sxf)
@@ -428,25 +457,32 @@ def _evolve_telegraph_2d(
         dBx_dt = -(fy_fct[:, 1:] - fy_fct[:, :-1]) / dy
         return dBx_dt, dBy_dt, bdx[ng:-ng, ng:-ng], bdy[ng:-ng, ng:-ng]
 
-    div_init = _corner_div(bx_lab, by_lab)
-    div_max = div_init
+    div_field_0 = _corner_div_field(bx_lab, by_lab)
+    div_init = float(np.max(np.abs(div_field_0)))
+    div_drift_max = 0.0
     t = 0.0
     dt_nom = min(cfl * min(dx, dy), 0.4 * tau)
     steps = 0
     while t < t_end - 1.0e-14:
         dt = min(dt_nom, t_end - t)
-        k1_bx, k1_by, k1_sx, k1_sy = _rhs(bx_lab, by_lab, bx_com, by_com, t)
+        k1_bx, k1_by, k1_sx, k1_sy = _rhs(bx_lab, by_lab, bx_com, by_com, t, dt_stage1=0.0)
         bx1, by1 = bx_lab + dt * k1_bx, by_lab + dt * k1_by
         sx1, sy1 = bx_com + dt * k1_sx, by_com + dt * k1_sy
-        k2_bx, k2_by, k2_sx, k2_sy = _rhs(bx1, by1, sx1, sy1, t + dt)
+        # Check Stage-1 per-corner discrete divergence drift
+        div_drift_max = max(
+            div_drift_max, float(np.max(np.abs(_corner_div_field(bx1, by1) - div_field_0)))
+        )
+        k2_bx, k2_by, k2_sx, k2_sy = _rhs(bx1, by1, sx1, sy1, t, dt_stage1=dt)
         bx_lab = 0.5 * (bx_lab + bx1 + dt * k2_bx)
         by_lab = 0.5 * (by_lab + by1 + dt * k2_by)
         bx_com = 0.5 * (bx_com + sx1 + dt * k2_sx)
         by_com = 0.5 * (by_com + sy1 + dt * k2_sy)
+        # Check Stage-2 per-corner discrete divergence drift at EVERY step
+        div_drift_max = max(
+            div_drift_max, float(np.max(np.abs(_corner_div_field(bx_lab, by_lab) - div_field_0)))
+        )
         t += dt
         steps += 1
-        if steps % max(1, nx // 8) == 0 or t >= t_end - 1.0e-14:
-            div_max = max(div_max, _corner_div(bx_lab, by_lab))
 
     exact = rotated_boosted_telegraph_2d(
         xi, yi, t_end, tan_alpha=tan_alpha, u_y=u_y_rot, k=k, r=r, tau=tau
@@ -455,6 +491,7 @@ def _evolve_telegraph_2d(
     err_by = by_com - exact["b_y"]
     err_vec = np.hypot(err_bx, err_by)
     err_Bx = bx_lab - exact["B_x"]
+    div_final = float(np.max(np.abs(_corner_div_field(bx_lab, by_lab))))
     _ = inv_g
     return {
         "x": xi[:, 0],
@@ -472,9 +509,8 @@ def _evolve_telegraph_2d(
         "l1_Bx": np.array(float(np.mean(np.abs(err_Bx))), dtype=float),
         "linf_Bx": np.array(float(np.max(np.abs(err_Bx))), dtype=float),
         "div_init": np.array(div_init, dtype=float),
-        "div_final": np.array(_corner_div(bx_lab, by_lab), dtype=float),
-        "div_drift": np.array(abs(_corner_div(bx_lab, by_lab) - div_init), dtype=float),
-        "div_max": np.array(div_max, dtype=float),
+        "div_final": np.array(div_final, dtype=float),
+        "div_drift": np.array(div_drift_max, dtype=float),
         "steps": np.array(steps, dtype=int),
     }
 
@@ -499,7 +535,7 @@ def _pad_const(arr: np.ndarray, ng: int = 2) -> np.ndarray:
 
 def _hydro_1d_rec(
     D: np.ndarray, mx: np.ndarray, E_fl: np.ndarray, gamma_hat: float, ux_init: np.ndarray
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, bool, float]:
     """Fast 1D relativistic hydrodynamic primitive recovery (zero B) for IMEX stage."""
     n = len(D)
     m_vec = np.zeros((n, 3), dtype=float)
@@ -507,8 +543,14 @@ def _hydro_1d_rec(
     b_zero = np.zeros((n, 3), dtype=float)
     u0 = np.zeros((n, 3), dtype=float)
     u0[:, 0] = ux_init
-    rec = conserved_to_primitive_3dui(D, m_vec, E_fl, b_zero, gamma_hat, u_init=u0, tol=1.0e-12)
-    return rec.rho, rec.p, rec.u_vec[:, 0]
+    rec = conserved_to_primitive_3dui(D, m_vec, E_fl, b_zero, gamma_hat, u_init=u0, tol=1.0e-13)
+    return (
+        rec.rho,
+        rec.p,
+        rec.u_vec[:, 0],
+        bool(np.all(rec.converged)),
+        float(np.max(rec.recon_residual)),
+    )
 
 
 def _evolve_brio_wu_ideal(nx: int, t_end: float = 0.4, cfl: float = 0.3) -> dict[str, np.ndarray]:
@@ -535,20 +577,20 @@ def _evolve_brio_wu_ideal(nx: int, t_end: float = 0.4, cfl: float = 0.3) -> dict
         return np.stack([r_a * u_a, wt * u_a * u_a + pt, wt * g * u_a, (u_a / g) * B_a], axis=0)
 
     def _c2p(U_a, u_guess):
-        # Solve 1D transverse ideal RMHD: b_y = B_y / Gamma, b^t = 0
+        # Exact 1D transverse ideal RMHD Newton solver: b_y = B_y / Gamma, b^t = 0
         D, mx, E, B_a = U_a[0], U_a[1], U_a[2], U_a[3]
         u = u_guess.copy()
-        for _ in range(25):
+        m_scale = np.maximum(np.abs(mx), np.abs(E))
+        res_rel = np.ones_like(u)
+        for _ in range(30):
             g = np.sqrt(1.0 + u * u)
             g2 = g * g
             b2 = (B_a * B_a) / g2
-            # E = (D/g + 2p + b2)*g^2 - p - 0.5*b2 = D*g + (2*g^2 - 1)*p + (g^2 - 0.5)*b2
             p_v = (E - D * g - (g2 - 0.5) * b2) / (2.0 * g2 - 1.0)
-            # mx = (D/g + 2p + b2)*g*u = (D + 2*p*g + b2*g)*u
             res = (D + (2.0 * p_v + b2) * g) * u - mx
-            if float(np.max(np.abs(res))) < 1.0e-12:
+            res_rel = np.abs(res) / np.maximum(m_scale, 1.0e-300)
+            if float(np.max(res_rel)) < 1.0e-13:
                 break
-            # Numeric derivative d(res)/du (fast 1D vectorized)
             du_eps = 1.0e-7
             up = u + du_eps
             gp = np.sqrt(1.0 + up * up)
@@ -560,12 +602,30 @@ def _evolve_brio_wu_ideal(nx: int, t_end: float = 0.4, cfl: float = 0.3) -> dict
             u = u - res / np.where(np.abs(dres) > 1.0e-14, dres, 1.0)
         g = np.sqrt(1.0 + u * u)
         b2 = (B_a * B_a) / (g * g)
-        p_v = np.maximum(1.0e-10, (E - D * g - (g * g - 0.5) * b2) / (2.0 * g * g - 1.0))
-        return D / g, p_v, u
+        p_v = (E - D * g - (g * g - 0.5) * b2) / (2.0 * g * g - 1.0)
+        rho_v = D / g
+        U_rec = _p2c(rho_v, p_v, u, B_a)
+        recon_err = float(
+            np.max(np.abs(U_rec - U_a) / np.maximum(np.abs(U_a), np.maximum(E[None, :], 1.0e-300)))
+        )
+        ok = bool(
+            np.all(np.isfinite(rho_v))
+            and np.all(np.isfinite(p_v))
+            and np.all(rho_v > 0.0)
+            and np.all(p_v > 0.0)
+            and float(np.max(res_rel)) < 1.0e-11
+            and recon_err < 1.0e-11
+        )
+        if not ok:
+            raise RuntimeError(
+                f"Ideal RMHD c2p failed: max_res={np.max(res_rel):.2e}, min_p={np.min(p_v):.2e}"
+            )
+        return rho_v, p_v, u, recon_err
 
     U = _p2c(rho, p, ux, By)
     U0_int = np.sum(U, axis=1) * dx
     flux_acc = np.zeros(4, dtype=float)
+    max_recon_err = 0.0
     t = 0.0
     dt_nom = cfl * dx
     while t < t_end - 1.0e-14:
@@ -579,7 +639,7 @@ def _evolve_brio_wu_ideal(nx: int, t_end: float = 0.4, cfl: float = 0.3) -> dict
             _p2c(rl, pl, ul, Bl), _p2c(rr, pr, ur, Br), _flux(rl, pl, ul, Bl), _flux(rr, pr, ur, Br)
         )
         U1 = U - (dt / dx) * (F1[:, 1:] - F1[:, :-1])
-        r1, p1, u1 = _c2p(U1, ux)
+        r1, p1, u1, e1 = _c2p(U1, ux)
         B1 = U1[3]
         # Stage 2
         rl, rr = koren_reconstruct_1d(_pad_const(r1))
@@ -591,8 +651,9 @@ def _evolve_brio_wu_ideal(nx: int, t_end: float = 0.4, cfl: float = 0.3) -> dict
         )
         U = 0.5 * (U + U1 - (dt / dx) * (F2[:, 1:] - F2[:, :-1]))
         flux_acc += 0.5 * dt * ((F1[:, -1] - F1[:, 0]) + (F2[:, -1] - F2[:, 0]))
-        rho, p, ux = _c2p(U, u1)
+        rho, p, ux, e2 = _c2p(U, u1)
         By = U[3]
+        max_recon_err = max(max_recon_err, e1, e2)
         t += dt
 
     U_end_int = np.sum(U, axis=1) * dx
@@ -603,18 +664,50 @@ def _evolve_brio_wu_ideal(nx: int, t_end: float = 0.4, cfl: float = 0.3) -> dict
         "p": p,
         "ux": ux,
         "By": By,
+        "U0_int": U0_int,
+        "U_end_int": U_end_int,
+        "flux_acc": flux_acc,
         "cons_err": np.array(cons_err, dtype=float),
+        "max_recon_err": np.array(max_recon_err, dtype=float),
     }
 
 
 def _evolve_brio_wu_oneform(
-    nx: int, r: float, tau: float, *, t_end: float = 0.4, cfl: float = 0.3
+    nx: int,
+    r: float,
+    tau: float,
+    *,
+    t_end: float = 0.4,
+    cfl: float = 0.3,
+    s_max: float = 1.0,
+    periodic_ic: bool = False,
+    fixed_nsteps: int | None = None,
 ) -> dict[str, np.ndarray]:
-    """Explicit 1D Transverse One-Form Resistive RMHD (no stiff Ampère source)."""
+    """Explicit 1D Transverse One-Form Resistive RMHD with exact instantaneous 4x4 stage solve.
+
+    Solves the coupled 4x4 linear system for instantaneous ``(drho/dt, dp/dt, du/dt, b_dot)``
+    directly from the hydrodynamic flux divergence ``div_F_hydro`` at every RK2 stage,
+    eliminating history-lagged auxiliary time derivatives and restoring exact 2nd-order
+    temporal accuracy without any stiff Ampère source.
+    """
     gh = 2.0
     dx = 1.0 / nx
-    x, rho, p, ux, By = _brio_wu_ic(nx)
-    by_com = By.copy()  # static initial state -> b^y = B^y
+    if periodic_ic:
+        x = -0.5 + (np.arange(nx, dtype=float) + 0.5) * dx
+        ph = 2.0 * np.pi * x
+        rho = 1.0 + 0.2 * np.sin(ph)
+        p = 0.8 + 0.15 * np.cos(ph)
+        ux = 0.3 * np.sin(ph)
+        by_com = 0.4 + 0.1 * np.cos(ph)
+        By = np.sqrt(1.0 + ux * ux) * by_com
+    else:
+        x, rho, p, ux, By = _brio_wu_ic(nx)
+        by_com = By.copy()  # static initial state -> b^y = B^y
+
+    def _pad(arr: np.ndarray, ng: int = 2) -> np.ndarray:
+        if periodic_ic:
+            return np.concatenate([arr[-ng:], arr, arr[:ng]])
+        return np.pad(arr, (ng, ng), mode="edge")
 
     def _p2c_4(r_a, p_a, u_a, B_a, b_a):
         g = np.sqrt(1.0 + u_a * u_a)
@@ -629,62 +722,101 @@ def _evolve_brio_wu_oneform(
         b3[:, 1] = b_a
         u0 = np.zeros((n, 3), dtype=float)
         u0[:, 0] = u_guess
-        rec = conserved_to_primitive_3dui(U4[0], m3, U4[2], b3, gh, u_init=u0, tol=1.0e-12)
-        return rec.rho, rec.p, rec.u_vec[:, 0], bool(np.all(rec.converged))
+        rec = conserved_to_primitive_3dui(U4[0], m3, U4[2], b3, gh, u_init=u0, tol=1.0e-13)
+        if not bool(np.all(rec.converged)):
+            max_r = float(np.max(rec.max_residual))
+            max_rc = float(np.max(rec.recon_residual))
+            raise RuntimeError(
+                f"One-Form c2p failed on {int(np.sum(~rec.converged))} cells "
+                f"(max_res={max_r:.2e}, max_recon={max_rc:.2e})."
+            )
+        return rec.rho, rec.p, rec.u_vec[:, 0], float(np.max(rec.recon_residual))
 
-    def _stage_rhs(r_a, p_a, u_a, B_a, b_a, du_dt, dlnt_dt):
+    def _stage_rhs(r_a, p_a, u_a, B_a, b_a):
         ng = 2
-        rf, pf, uf, Bf, bf = (_pad_const(z, ng) for z in (r_a, p_a, u_a, B_a, b_a))
-        du_dt_f = _pad_const(du_dt, ng)
-        dlnt_dt_f = _pad_const(dlnt_dt, ng)
-        lnt_f = np.log(np.maximum(pf, 1.0e-12) / np.maximum(rf, 1.0e-12))
+        rf, pf, uf, Bf, bf = (_pad(z, ng) for z in (r_a, p_a, u_a, B_a, b_a))
 
-        n_all = nx + 2 * ng
-        du_dx = np.zeros(n_all, dtype=float)
-        db_dx = np.zeros(n_all, dtype=float)
-        dlnt_dx = np.zeros(n_all, dtype=float)
-        du_dx[1:-1] = (uf[2:] - uf[:-2]) / (2.0 * dx)
-        db_dx[1:-1] = (bf[2:] - bf[:-2]) / (2.0 * dx)
-        dlnt_dx[1:-1] = (lnt_f[2:] - lnt_f[:-2]) / (2.0 * dx)
-
-        u3 = np.zeros((n_all, 3), dtype=float)
-        u3[:, 0] = uf
-        b3 = np.zeros((n_all, 3), dtype=float)
-        b3[:, 1] = bf
-        du4 = np.zeros((n_all, 4, 3), dtype=float)
-        du4[:, 0, 0] = du_dt_f
-        du4[:, 1, 0] = du_dx
-        db4 = np.zeros((n_all, 4, 3), dtype=float)
-        db4[:, 1, 1] = db_dx  # db_dt = 0 to obtain J'^{ty}
-        dlnt4 = np.zeros((n_all, 4), dtype=float)
-        dlnt4[:, 0] = dlnt_dt_f
-        dlnt4[:, 1] = dlnt_dx
-
-        jp = one_form_current(u3, b3, du4, db4, dlnt4, r, tau)
-        rhs_vec = np.zeros((n_all, 3), dtype=float)
-        rhs_vec[:, 1] = Bf - jp[:, 0, 2]
-        b_dot_f = solve_magnetic_time_derivative(u3, rhs_vec, r, tau)[:, 1]
-
-        # Reconstruct primitives & auxiliary time derivatives to the nx+1 faces
+        # 1. Hydrodynamic fluxes depend ONLY on instantaneous (rho, p, u, b) (zero time derivs!)
         rl, rr = koren_reconstruct_1d(rf)
         pl, pr = koren_reconstruct_1d(pf)
         ul, ur = koren_reconstruct_1d(uf)
         Bl, Br = koren_reconstruct_1d(Bf)
         bl, br = koren_reconstruct_1d(bf)
+
+        def _hydro_u_and_f(ra, pa, ua, ba):
+            gv = np.sqrt(1.0 + ua * ua)
+            wt = ra + 2.0 * pa + ba * ba
+            pt = pa + 0.5 * ba * ba
+            u3_h = np.stack([ra * gv, wt * gv * ua, wt * gv * gv - pt], axis=0)
+            f3_h = np.stack([ra * ua, wt * ua * ua + pt, wt * gv * ua], axis=0)
+            return u3_h, f3_h
+
+        u3l, f3l = _hydro_u_and_f(rl, pl, ul, bl)
+        u3r, f3r = _hydro_u_and_f(rr, pr, ur, br)
+        F_hyd = hll_flux(u3l, u3r, f3l, f3r, s_l=-s_max, s_r=s_max)
+        div_hyd = -(F_hyd[:, 1:] - F_hyd[:, :-1]) / dx  # exact instantaneous (dD/dt, dm/dt, dE/dt)
+
+        # 2. Exact instantaneous 4x4 linear solve for (drho_dt, dp_dt, du_dt, b_dot) at each cell
+        lnt_f = np.log(pf / rf)
+        du_dx = (uf[2:] - uf[:-2]) / (2.0 * dx)
+        db_dx = (bf[2:] - bf[:-2]) / (2.0 * dx)
+        dlnt_dx = (lnt_f[2:] - lnt_f[:-2]) / (2.0 * dx)
+        # Interior slices matching cell centers [ng:-ng]
+        du_dx_i = du_dx[ng - 1 : ng - 1 + nx]
+        db_dx_i = db_dx[ng - 1 : ng - 1 + nx]
+        dlnt_dx_i = dlnt_dx[ng - 1 : ng - 1 + nx]
+
+        g_i = np.sqrt(1.0 + u_a * u_a)
+        wt_i = r_a + 2.0 * p_a + b_a * b_a
+        # Compute J'^{ty}(du_dt=0, dlnt_dt=0, b_dot=0) via astrolab.resistive_rmhd.one_form_current
+        u3_i = np.zeros((nx, 3), dtype=float)
+        u3_i[:, 0] = u_a
+        b3_i = np.zeros((nx, 3), dtype=float)
+        b3_i[:, 1] = b_a
+        du4_i = np.zeros((nx, 4, 3), dtype=float)
+        du4_i[:, 1, 0] = du_dx_i
+        db4_i = np.zeros((nx, 4, 3), dtype=float)
+        db4_i[:, 1, 1] = db_dx_i
+        dl4_i = np.zeros((nx, 4), dtype=float)
+        dl4_i[:, 1] = dlnt_dx_i
+        jp_zero_t = one_form_current(u3_i, b3_i, du4_i, db4_i, dl4_i, r, tau)[:, 0, 2]
+
+        # Exact 4x4 system A * [drho_dt, dp_dt, du_dt, b_dot]^T = [dD_dt, dm_dt, dE_dt, B - J'_0]
+        a4 = np.zeros((nx, 4, 4), dtype=float)
+        a4[:, 0, 0] = g_i
+        a4[:, 0, 2] = r_a * u_a / g_i
+        a4[:, 1, 0] = g_i * u_a
+        a4[:, 1, 1] = 2.0 * g_i * u_a
+        a4[:, 1, 2] = wt_i * (g_i + u_a * u_a / g_i)
+        a4[:, 1, 3] = 2.0 * b_a * g_i * u_a
+        a4[:, 2, 0] = g_i * g_i
+        a4[:, 2, 1] = 2.0 * g_i * g_i - 1.0
+        a4[:, 2, 2] = 2.0 * wt_i * g_i * u_a
+        a4[:, 2, 3] = b_a * (2.0 * g_i * g_i - 1.0)
+        a4[:, 3, 0] = -r * u_a * u_a * b_a / r_a
+        a4[:, 3, 1] = r * u_a * u_a * b_a / p_a
+        a4[:, 3, 2] = tau * u_a * b_a
+        a4[:, 3, 3] = tau + (tau - r) * u_a * u_a
+        rhs4 = np.stack([div_hyd[0], div_hyd[1], div_hyd[2], B_a - jp_zero_t], axis=-1)
+        sol4 = np.linalg.solve(a4, rhs4[..., None])[..., 0]
+        du_dt = sol4[:, 2]
+        dlnt_dt = sol4[:, 1] / p_a - sol4[:, 0] / r_a
+        b_dot = sol4[:, 3]
+
+        # 3. Magnetic flux J^{xy} at faces with reconstructed states & instantaneous derivs
+        b_dot_f = _pad(b_dot, ng)
+        du_dt_f = _pad(du_dt, ng)
+        dlnt_dt_f = _pad(dlnt_dt, ng)
         bdl, bdr = koren_reconstruct_1d(b_dot_f)
         dudt_l, dudt_r = koren_reconstruct_1d(du_dt_f)
         dlt_l, dlt_r = koren_reconstruct_1d(dlnt_dt_f)
 
-        # Centered interface spatial gradients
         du_dx_f = (uf[ng : ng + nx + 1] - uf[ng - 1 : ng + nx]) / dx
         db_dx_f = (bf[ng : ng + nx + 1] - bf[ng - 1 : ng + nx]) / dx
         dlnt_dx_f = (lnt_f[ng : ng + nx + 1] - lnt_f[ng - 1 : ng + nx]) / dx
 
-        def _face_flux(ra, pa, ua, ba, bda, dudta, dlta):
-            nf = len(ra)
-            g = np.sqrt(1.0 + ua * ua)
-            wt = ra + 2.0 * pa + ba * ba
-            pt = pa + 0.5 * ba * ba
+        def _jxy_face(ua, ba, bda, dudta, dlta):
+            nf = len(ua)
             u3f = np.zeros((nf, 3), dtype=float)
             u3f[:, 0] = ua
             b3f = np.zeros((nf, 3), dtype=float)
@@ -698,48 +830,47 @@ def _evolve_brio_wu_oneform(
             dl4f = np.zeros((nf, 4), dtype=float)
             dl4f[:, 0] = dlta
             dl4f[:, 1] = dlnt_dx_f
-            j_xy = one_form_current(u3f, b3f, du4f, db4f, dl4f, r, tau)[:, 1, 2]
-            return np.stack([ra * ua, wt * ua * ua + pt, wt * g * ua, j_xy], axis=0)
+            return one_form_current(u3f, b3f, du4f, db4f, dl4f, r, tau)[:, 1, 2]
 
-        F_l = _face_flux(rl, pl, ul, bl, bdl, dudt_l, dlt_l)
-        F_r = _face_flux(rr, pr, ur, br, bdr, dudt_r, dlt_r)
-        F_hll = hll_flux(_p2c_4(rl, pl, ul, Bl, bl), _p2c_4(rr, pr, ur, Br, br), F_l, F_r)
-        return F_hll, b_dot_f[ng:-ng]
+        jxy_l = _jxy_face(ul, bl, bdl, dudt_l, dlt_l)
+        jxy_r = _jxy_face(ur, br, bdr, dudt_r, dlt_r)
+        F_B = hll_flux(Bl, Br, jxy_l, jxy_r, s_l=-s_max, s_r=s_max)
+        F_all = np.vstack([F_hyd, F_B[None, :]])
+        return F_all, b_dot
 
     U = _p2c_4(rho, p, ux, By, by_com)
     U0_int = np.sum(U, axis=1) * dx
     flux_acc = np.zeros(4, dtype=float)
-    du_dt = np.zeros(nx, dtype=float)
-    dlnt_dt = np.zeros(nx, dtype=float)
-    all_conv = True
+    max_recon_err = 0.0
     t = 0.0
-    dt_nom = min(cfl * dx, 0.35 * tau)
+    dt_nom = (
+        (t_end / fixed_nsteps) if fixed_nsteps is not None else min(cfl * dx / s_max, 0.35 * tau)
+    )
     steps = 0
-    while t < t_end - 1.0e-14:
-        dt = min(dt_nom, t_end - t)
-        ux_prev = ux.copy()
-        lnt_prev = np.log(p / rho)
-
-        F1, bd1 = _stage_rhs(rho, p, ux, By, by_com, du_dt, dlnt_dt)
+    while (steps < fixed_nsteps) if fixed_nsteps is not None else (t < t_end - 1.0e-14):
+        dt = (t_end / fixed_nsteps) if fixed_nsteps is not None else min(dt_nom, t_end - t)
+        F1, bd1 = _stage_rhs(rho, p, ux, By, by_com)
         U1 = U - (dt / dx) * (F1[:, 1:] - F1[:, :-1])
         b1 = by_com + dt * bd1
-        r1, p1, u1, ok1 = _c2p_1d(U1, b1, ux)
+        r1, p1, u1, e1 = _c2p_1d(U1, b1, ux)
         B1 = U1[3]
-        du_dt_1 = (u1 - ux_prev) / dt
-        dlnt_dt_1 = (np.log(p1 / r1) - lnt_prev) / dt
 
-        F2, bd2 = _stage_rhs(r1, p1, u1, B1, b1, du_dt_1, dlnt_dt_1)
+        F2, bd2 = _stage_rhs(r1, p1, u1, B1, b1)
         U = 0.5 * (U + U1 - (dt / dx) * (F2[:, 1:] - F2[:, :-1]))
         by_com = 0.5 * (by_com + b1 + dt * bd2)
         flux_acc += 0.5 * dt * ((F1[:, -1] - F1[:, 0]) + (F2[:, -1] - F2[:, 0]))
-        rho, p, ux, ok2 = _c2p_1d(U, by_com, u1)
+        rho, p, ux, e2 = _c2p_1d(U, by_com, u1)
         By = U[3]
-        all_conv = all_conv and ok1 and ok2
-        du_dt = (ux - ux_prev) / dt
-        dlnt_dt = (np.log(p / rho) - lnt_prev) / dt
+        max_recon_err = max(max_recon_err, e1, e2)
         t += dt
         steps += 1
 
+    # Audit fraction of final cells whose comoving perpendicular wavefront exceeds c
+    w_perp2 = np.maximum(
+        (2.0 * p + by_com * by_com) / (rho + 2.0 * p + by_com * by_com),
+        (r / tau) * (1.0 + (by_com * by_com) / p),
+    )
+    superlum_frac = float(np.mean(w_perp2 > 1.0 + 1.0e-12))
     U_end_int = np.sum(U, axis=1) * dx
     cons_err = float(np.max(np.abs((U_end_int - U0_int) + flux_acc)))
     return {
@@ -749,8 +880,13 @@ def _evolve_brio_wu_oneform(
         "ux": ux,
         "By": By,
         "by": by_com,
+        "U0_int": U0_int,
+        "U_end_int": U_end_int,
+        "flux_acc": flux_acc,
         "cons_err": np.array(cons_err, dtype=float),
-        "converged": np.array(int(all_conv), dtype=np.int8),
+        "max_recon_err": np.array(max_recon_err, dtype=float),
+        "superlum_frac": np.array(superlum_frac, dtype=float),
+        "converged": np.array(1, dtype=np.int8),
         "steps": np.array(steps, dtype=int),
     }
 
@@ -758,7 +894,7 @@ def _evolve_brio_wu_oneform(
 def _evolve_brio_wu_imex(
     nx: int, eta: float, *, t_end: float = 0.4, cfl: float = 0.3
 ) -> dict[str, np.ndarray]:
-    """Traditional 1D Transverse Resistive RMHD (Maxwell-Ohm SSP2-IMEX2)."""
+    """Traditional 1D Transverse Resistive RMHD (L-stable ARS(2,2,2) Maxwell-Ohm IMEX)."""
     gh = 2.0
     sigma = 1.0 / eta
     dx = 1.0 / nx
@@ -788,34 +924,46 @@ def _evolve_brio_wu_imex(
         )
 
     def _solve_implicit_stage(U5_star, dt_imp, u_guess):
-        """Solve E_z = E_z* - dt_imp * sigma * Gamma * (E_z + v_x * B_y) coupled to hydro."""
+        """Tightly solve E_z = E_z* - dt_imp*sigma*Gamma*(E_z + v_x*B_y) without silent clipping."""
         D, mx_tot, E_tot, B_a, Ez_star = U5_star
-        u_cur = np.clip(u_guess.copy(), -5.0, 5.0)
+        u_cur = u_guess.copy()
         Ez_cur = Ez_star.copy()
-        for _ in range(18):
+        r_new = np.empty_like(D)
+        p_new = np.empty_like(D)
+        imp_res = np.inf
+        recon_err = np.inf
+        converged = False
+        for _ in range(80):
             g = np.sqrt(1.0 + u_cur * u_cur)
             vx = u_cur / g
             fac = dt_imp * sigma * g
             Ez_new = (Ez_star - fac * vx * B_a) / (1.0 + fac)
             mx_fl = mx_tot + Ez_new * B_a
-            E_fl = np.maximum(D * 1.0001 + 1.0e-8, E_tot - 0.5 * (B_a * B_a + Ez_new * Ez_new))
-            # Ensure fluid momentum stays strictly subluminal |mx_fl| < E_fl
-            mx_lim = 0.999 * E_fl
-            mx_fl = np.clip(mx_fl, -mx_lim, mx_lim)
-            r_new, p_new, u_new = _hydro_1d_rec(D, mx_fl, E_fl, gh, u_cur)
-            # Under-relax slightly if large jump for unconditional stability at stiff sigma
-            du_step = np.clip(u_new - u_cur, -0.5, 0.5)
-            u_next = u_cur + 0.7 * du_step
-            if (
-                float(np.max(np.abs(Ez_new - Ez_cur))) < 1.0e-11
-                and float(np.max(np.abs(u_new - u_cur))) < 1.0e-11
-            ):
+            E_fl = E_tot - 0.5 * (B_a * B_a + Ez_new * Ez_new)
+            if np.any(E_fl <= D) or np.any(np.abs(mx_fl) >= E_fl):
+                raise RuntimeError("IMEX implicit stage exited physical fluid energy cone.")
+            r_new, p_new, u_new, ok_h, recon_err = _hydro_1d_rec(D, mx_fl, E_fl, gh, u_cur)
+            if not ok_h:
+                raise RuntimeError(f"IMEX hydro recovery failed (recon_err={recon_err:.2e}).")
+            # Evaluate exact implicit stage residual on (u_new, Ez_new)
+            g_n = np.sqrt(1.0 + u_new * u_new)
+            vx_n = u_new / g_n
+            res_ez = Ez_new - Ez_star + dt_imp * sigma * g_n * (Ez_new + vx_n * B_a)
+            ez_scale = np.maximum(1.0, np.abs(Ez_star) + dt_imp * sigma * g_n * np.abs(B_a))
+            imp_res = float(np.max(np.abs(res_ez) / ez_scale))
+            step_du = float(np.max(np.abs(u_new - u_cur)))
+            step_ez = float(np.max(np.abs(Ez_new - Ez_cur)))
+            if imp_res < 1.0e-12 and step_du < 1.0e-12 and step_ez < 1.0e-12:
                 Ez_cur, u_cur = Ez_new, u_new
+                converged = True
                 break
-            Ez_cur, u_cur = Ez_new, u_next
+            u_cur = u_cur + 0.75 * (u_new - u_cur)
+            Ez_cur = Ez_new
+        if not converged:
+            raise RuntimeError(f"IMEX implicit stage did not converge (imp_res={imp_res:.2e}).")
         g = np.sqrt(1.0 + u_cur * u_cur)
         source_ez = -sigma * g * (Ez_cur + (u_cur / g) * B_a)
-        return r_new, p_new, u_cur, Ez_cur, source_ez
+        return r_new, p_new, u_cur, Ez_cur, source_ez, imp_res, recon_err
 
     def _explicit_div(r_a, p_a, u_a, B_a, E_a):
         rl, rr = koren_reconstruct_1d(_pad_const(r_a))
@@ -836,33 +984,33 @@ def _evolve_brio_wu_imex(
     U = _p2c_5(rho, p, ux, By, Ez)
     U0_int = np.sum(U[:4], axis=1) * dx
     flux_acc = np.zeros(4, dtype=float)
+    max_imp_res = 0.0
+    max_recon_err = 0.0
     t = 0.0
     dt_nom = cfl * dx
     steps = 0
     while t < t_end - 1.0e-14:
         dt = min(dt_nom, t_end - t)
-        # Explicit flux at U^n
         F0 = _explicit_div(rho, p, ux, By, Ez)
         div0 = -(F0[:, 1:] - F0[:, :-1]) / dx
 
-        # Stage 1 (implicit): U^(1) = U^n + gam*dt*L(U^n) + gam*dt*S(U^(1))
         U1_star = U + gam_im * dt * div0
-        r1, p1, u1, E1, S1 = _solve_implicit_stage(U1_star, gam_im * dt, ux)
+        r1, p1, u1, E1, S1, ir1, er1 = _solve_implicit_stage(U1_star, gam_im * dt, ux)
         B1 = U1_star[3]
         F1 = _explicit_div(r1, p1, u1, B1, E1)
         div1 = -(F1[:, 1:] - F1[:, :-1]) / dx
 
-        # Stage 2 (stiffly accurate -> U^{n+1} == U^(2)):
-        # U^(2) = U^n + dt*(delta*L0 + (1-delta)*L1) + dt*((1-gam)*S1 + gam*S2)
         U2_star = U + dt * (delta_im * div0 + (1.0 - delta_im) * div1)
         U2_star[4] += (1.0 - gam_im) * dt * S1
-        rho, p, ux, Ez, S2 = _solve_implicit_stage(U2_star, gam_im * dt, u1)
+        rho, p, ux, Ez, S2, ir2, er2 = _solve_implicit_stage(U2_star, gam_im * dt, u1)
         U = U2_star.copy()
         U[4] = Ez
         By = U[3]
         flux_acc += dt * (
             delta_im * (F0[:4, -1] - F0[:4, 0]) + (1.0 - delta_im) * (F1[:4, -1] - F1[:4, 0])
         )
+        max_imp_res = max(max_imp_res, ir1, ir2)
+        max_recon_err = max(max_recon_err, er1, er2)
         t += dt
         steps += 1
 
@@ -875,7 +1023,12 @@ def _evolve_brio_wu_imex(
         "ux": ux,
         "By": By,
         "Ez": Ez,
+        "U0_int": U0_int,
+        "U_end_int": U_end_int,
+        "flux_acc": flux_acc,
         "cons_err": np.array(cons_err, dtype=float),
+        "max_imp_res": np.array(max_imp_res, dtype=float),
+        "max_recon_err": np.array(max_recon_err, dtype=float),
         "steps": np.array(steps, dtype=int),
     }
 
@@ -885,17 +1038,21 @@ def _evolve_brio_wu_imex(
 # ---------------------------------------------------------------------------
 def _run_dispersion_causality_and_audits() -> dict[str, np.ndarray]:
     # (a) Finite-kappa Alfvén cubic on Tube Left state (cos^2 = 0.5, r=0.01, tau=0.02)
+    # Save ALL 3 complex roots sorted by real part (resolving overdamped 3-real-root gap)
     kappas = np.geomspace(1.0e-2, 1.0e4, 121)
+    roots_re = np.empty((len(kappas), 3), dtype=float)
+    roots_im = np.empty((len(kappas), 3), dtype=float)
     phase_spd = np.empty(len(kappas), dtype=float)
-    damp_osc = np.empty(len(kappas), dtype=float)
-    damp_fast = np.empty(len(kappas), dtype=float)
+    is_overdamped = np.empty(len(kappas), dtype=np.int8)
     for i, kap in enumerate(kappas):
         rts = alfven_dispersion_roots(1.0, 1.0, 0.5, np.sqrt(0.5), float(kap), 2.0, 0.01, 0.02)
-        idx_real = int(np.argmin(np.abs(np.imag(rts))))
-        idx_osc = int(np.argmax(np.imag(rts)))
-        phase_spd[i] = abs(rts[idx_osc].imag) / kap
-        damp_osc[i] = -rts[idx_osc].real
-        damp_fast[i] = -rts[idx_real].real
+        order = np.lexsort((rts.imag, rts.real))
+        rts_s = rts[order]
+        roots_re[i] = rts_s.real
+        roots_im[i] = rts_s.imag
+        max_im = float(np.max(np.abs(rts_s.imag)))
+        is_overdamped[i] = int(max_im < 1.0e-10)
+        phase_spd[i] = 0.0 if max_im < 1.0e-10 else max_im / float(kap)
 
     # (b) Angular magnetosonic wavefront curves across theta in [0, 90] deg
     theta_deg = np.linspace(0.0, 90.0, 91)
@@ -918,17 +1075,21 @@ def _run_dispersion_causality_and_audits() -> dict[str, np.ndarray]:
     w_tube_l2, d4 = _scan_state(1.0, 1.0, 0.5, 2.0, 0.01, 0.02)
     max_eig_diff = max(d1, d2, d3, d4)
 
-    # (c) Causality map in (sigma_M = b^2/w, tau/r) plane for gamma_hat = 2 (perpendicular theta=90)
+    # (c) Causality map in (sigma_M = b^2/w, tau/r) plane for fixed rho=p=1 (p/w = 1/3, gamma_hat=2)
+    # Full 31-angle scan across [0, 90] deg (avoids assuming endpoint extremum)
     sig_m_grid = np.geomspace(1.0e-2, 10.0, 61)
     tau_over_r_grid = np.linspace(1.05, 8.0, 71)
+    cth_map = np.cos(np.linspace(0.0, 0.5 * np.pi, 31))
     max_w_map = np.empty((len(tau_over_r_grid), len(sig_m_grid)), dtype=float)
-    # Fix rho=1, p=1 -> w = 3, c_s = sqrt(2/3), vary b0 = sqrt(sigma_M * w)
     for j, sm in enumerate(sig_m_grid):
         b0 = float(np.sqrt(sm * 3.0))
         for i, tr in enumerate(tau_over_r_grid):
-            wf0 = magnetosonic_front_speeds(1.0, 1.0, b0, 0.0, 2.0, 1.0, float(tr))
-            wf1 = magnetosonic_front_speeds(1.0, 1.0, b0, 1.0, 2.0, 1.0, float(tr))
-            max_w_map[i, j] = max(wf0.max_speed, wf1.max_speed)
+            best = 0.0
+            for cth in cth_map:
+                wf_a = magnetosonic_front_speeds(1.0, 1.0, b0, float(cth), 2.0, 1.0, float(tr))
+                if wf_a.max_speed > best:
+                    best = wf_a.max_speed
+            max_w_map[i, j] = best
 
     # (d) Dual primitive inversion stress test: 3Dui vs 3D-Gamma-xi-bt across 64 states
     rng = np.random.default_rng(20250104)
@@ -950,7 +1111,7 @@ def _run_dispersion_causality_and_audits() -> dict[str, np.ndarray]:
     inv_err_sc = np.maximum(np.abs(rs.rho - rho_i) / rho_i, np.abs(rs.p - p_i) / p_i)
 
     # (e) Survey Sec. 4.5 Orszag-Tang initial energy-fraction audit
-    #     (inferred a = 0.8/sqrt(2), gamma_hat = 4/3)
+    #     (inferred a = 0.8/sqrt(2), gamma_hat = 4/3, rest-mass excluded)
     n_ot = 256
     x_ot = (np.arange(n_ot, dtype=float) + 0.5) * (2.0 * np.pi / n_ot)
     xo, yo = np.meshgrid(x_ot, x_ot, indexing="ij")
@@ -965,15 +1126,31 @@ def _run_dispersion_causality_and_audits() -> dict[str, np.ndarray]:
     e_en = 4.0 * 10.0 * g_o**2 - 10.0
     means_ot = np.array([np.mean(e_em), np.mean(e_pake), np.mean(e_en)], dtype=float)
     ot_fracs = means_ot / np.sum(means_ot)
-    # Also literal Eq. (31) superluminal cell fraction
     v2_lit = (0.8 * np.sin(yo)) ** 2 + (0.8 * np.sin(xo)) ** 2
     ot_literal_superluminal_frac = float(np.mean(v2_lit >= 1.0))
 
+    # (f) Smooth periodic One-Form temporal convergence benchmark (verifying 2nd-order H2 fix!)
+    of_time_nsteps = np.array([32, 64, 128, 256], dtype=int)
+    of_time_sols = [
+        _evolve_brio_wu_oneform(
+            64, 0.01, 0.02, t_end=0.0625, periodic_ic=True, fixed_nsteps=int(ns)
+        )["By"]
+        for ns in of_time_nsteps
+    ]
+    of_time_diffs = np.array(
+        [float(np.mean(np.abs(of_time_sols[k + 1] - of_time_sols[k]))) for k in range(3)],
+        dtype=float,
+    )
+    of_time_orders = np.array(
+        [float(np.log2(of_time_diffs[k] / of_time_diffs[k + 1])) for k in range(2)], dtype=float
+    )
+
     return {
         "alf_kappa": kappas,
+        "alf_roots_re": roots_re,
+        "alf_roots_im": roots_im,
+        "alf_is_overdamped": is_overdamped,
         "alf_phase_spd": phase_spd,
-        "alf_damp_osc": damp_osc,
-        "alf_damp_fast": damp_fast,
         "wf_theta_deg": theta_deg,
         "wf_tube_r2": w_tube_r2,
         "wf_tube_r4": w_tube_r4,
@@ -992,10 +1169,13 @@ def _run_dispersion_causality_and_audits() -> dict[str, np.ndarray]:
         ),
         "ot_energy_fracs": ot_fracs,
         "ot_literal_superluminal_frac": np.array(ot_literal_superluminal_frac, dtype=float),
+        "of_time_nsteps": of_time_nsteps,
+        "of_time_diffs": of_time_diffs,
+        "of_time_orders": of_time_orders,
     }
 
 
-def run_reproduction(out_dir: Path, scale: str = "default") -> Path:
+def run_reproduction(out_dir: Path, scale: str = "default") -> tuple[Path, dict[str, np.ndarray]]:
     if scale not in SCALES:
         raise ValueError(f"Unknown scale {scale!r}; expected one of {tuple(SCALES)}.")
     cfg = SCALES[scale]
@@ -1013,6 +1193,13 @@ def run_reproduction(out_dir: Path, scale: str = "default") -> Path:
         if int(n1) == n1d_plot:
             show_1d = res1
     assert show_1d is not None
+    log_n1 = np.log2(np.asarray(n1d_list, dtype=float))
+    order_1d_l1_fit = float(-np.polyfit(log_n1, np.log2(l1_1d), 1)[0])
+    order_1d_linf_fit = float(-np.polyfit(log_n1, np.log2(linf_1d), 1)[0])
+    order_1d_l1_pair = float(np.log2(l1_1d[-2] / l1_1d[-1]) / np.log2(n1d_list[-1] / n1d_list[-2]))
+    order_1d_linf_pair = float(
+        np.log2(linf_1d[-2] / linf_1d[-1]) / np.log2(n1d_list[-1] / n1d_list[-2])
+    )
 
     # 2. Fig. 2: 2D rotated boosted telegraph + FCT convergence
     n2d_list = tuple(cfg["n2d_list"])
@@ -1029,36 +1216,43 @@ def run_reproduction(out_dir: Path, scale: str = "default") -> Path:
         div_2d_init.append(float(res2["div_init"]))
         div_2d_final.append(float(res2["div_final"]))
         div_2d_drift.append(float(res2["div_drift"]))
-        show_2d = res2  # keep finest grid for 2D visual panel
+        show_2d = res2
     assert show_2d is not None
 
-    # Fitted convergence orders in 2D
     log_n2 = np.log2(np.asarray(n2d_list, dtype=float))
-    order_2d_l1 = float(-np.polyfit(log_n2, np.log2(l1_2d_b), 1)[0])
-    order_2d_linf = float(-np.polyfit(log_n2, np.log2(linf_2d_b), 1)[0])
+    order_2d_l1_fit = float(-np.polyfit(log_n2, np.log2(l1_2d_b), 1)[0])
+    order_2d_linf_fit = float(-np.polyfit(log_n2, np.log2(linf_2d_b), 1)[0])
+    order_2d_l1_pair = float(
+        np.log2(l1_2d_b[-2] / l1_2d_b[-1]) / np.log2(n2d_list[-1] / n2d_list[-2])
+    )
+    order_2d_linf_pair = float(
+        np.log2(linf_2d_b[-2] / linf_2d_b[-1]) / np.log2(n2d_list[-1] / n2d_list[-2])
+    )
 
-    # 3. Fig. 3: Brio-Wu shock tube across 3 resistivities (Ideal, One-Form, IMEX)
+    # 3. Fig. 3: Brio-Wu shock tube across 3 resistivities (+ M1 s_max=1.4 control)
     n_bw = int(cfg["n_bw"])
     t_bw = float(cfg["t_bw"])
     bw_ideal = _evolve_brio_wu_ideal(n_bw, t_end=t_bw)
     etas = (1.0e-2, 1.0e-3, 1.0e-4)
-    taus = (2.0e-2, 2.0e-3, 4.0e-4)  # Paper Fig. 3 L366: tau=2*eta for 1e-2,1e-3 and 4*eta for 1e-4
+    taus = (2.0e-2, 2.0e-3, 4.0e-4)
     bw_of = {}
     bw_im = {}
     for idx_e, (et, ta) in enumerate(zip(etas, taus)):
         bw_of[idx_e] = _evolve_brio_wu_oneform(n_bw, et, ta, t_end=t_bw)
         bw_im[idx_e] = _evolve_brio_wu_imex(n_bw, et, t_end=t_bw)
+    bw_of_s14 = _evolve_brio_wu_oneform(n_bw, etas[0], taus[0], t_end=t_bw, s_max=1.4)
 
-    # 4. Fig. 4: Dispersion, Appendix B causality audit, dual inversion & OT split
+    # 4. Fig. 4: Dispersion, Appendix B causality audit, dual inversion, OT split & H2 time order
     audits = _run_dispersion_causality_and_audits()
 
     bundle: dict[str, np.ndarray] = {
-        "paper_fig2_nx": PAPER_FIG2_NX,
-        "paper_fig2_l1": PAPER_FIG2_L1,
-        "paper_fig2_linf": PAPER_FIG2_LINF,
         "t1d_n_list": np.asarray(n1d_list, dtype=int),
         "t1d_l1": np.asarray(l1_1d, dtype=float),
         "t1d_linf": np.asarray(linf_1d, dtype=float),
+        "t1d_order_l1_fit": np.array(order_1d_l1_fit, dtype=float),
+        "t1d_order_linf_fit": np.array(order_1d_linf_fit, dtype=float),
+        "t1d_order_l1_pair": np.array(order_1d_l1_pair, dtype=float),
+        "t1d_order_linf_pair": np.array(order_1d_linf_pair, dtype=float),
         "t1d_x": show_1d["x"],
         "t1d_by_init": show_1d["b_y_init"],
         "t1d_by_num": show_1d["b_y_num"],
@@ -1071,8 +1265,10 @@ def run_reproduction(out_dir: Path, scale: str = "default") -> Path:
         "t2d_linf_b": np.asarray(linf_2d_b, dtype=float),
         "t2d_l1_Bx": np.asarray(l1_2d_Bx, dtype=float),
         "t2d_linf_Bx": np.asarray(linf_2d_Bx, dtype=float),
-        "t2d_order_l1": np.array(order_2d_l1, dtype=float),
-        "t2d_order_linf": np.array(order_2d_linf, dtype=float),
+        "t2d_order_l1_fit": np.array(order_2d_l1_fit, dtype=float),
+        "t2d_order_linf_fit": np.array(order_2d_linf_fit, dtype=float),
+        "t2d_order_l1_pair": np.array(order_2d_l1_pair, dtype=float),
+        "t2d_order_linf_pair": np.array(order_2d_linf_pair, dtype=float),
         "t2d_div_init": np.asarray(div_2d_init, dtype=float),
         "t2d_div_final": np.asarray(div_2d_final, dtype=float),
         "t2d_div_drift": np.asarray(div_2d_drift, dtype=float),
@@ -1081,7 +1277,7 @@ def run_reproduction(out_dir: Path, scale: str = "default") -> Path:
         "t2d_Bx_num": show_2d["B_x_num"],
         "t2d_By_num": show_2d["B_y_num"],
         "t2d_bx_num": show_2d["b_x_num"],
-        "t2d_bx_exact": show_2d["b_x_exact"],
+        "t2d_by_num": show_2d["b_y_num"],
         "bw_etas": np.asarray(etas, dtype=float),
         "bw_taus": np.asarray(taus, dtype=float),
         "bw_t_end": np.array(t_bw, dtype=float),
@@ -1089,7 +1285,14 @@ def run_reproduction(out_dir: Path, scale: str = "default") -> Path:
         "bw_ideal_By": bw_ideal["By"],
         "bw_ideal_p": bw_ideal["p"],
         "bw_ideal_rho": bw_ideal["rho"],
+        "bw_ideal_ux": bw_ideal["ux"],
+        "bw_ideal_U0_int": bw_ideal["U0_int"],
+        "bw_ideal_U_end_int": bw_ideal["U_end_int"],
+        "bw_ideal_flux_acc": bw_ideal["flux_acc"],
         "bw_ideal_cons_err": bw_ideal["cons_err"],
+        "bw_ideal_max_recon_err": bw_ideal["max_recon_err"],
+        "bw_of_e0_s14_By": bw_of_s14["By"],
+        "bw_of_e0_s14_p": bw_of_s14["p"],
         "runtime_seconds": np.array(time.perf_counter() - t0, dtype=float),
     }
     for idx_e in range(3):
@@ -1098,20 +1301,33 @@ def run_reproduction(out_dir: Path, scale: str = "default") -> Path:
         bundle[f"bw_of_{tag}_by"] = bw_of[idx_e]["by"]
         bundle[f"bw_of_{tag}_p"] = bw_of[idx_e]["p"]
         bundle[f"bw_of_{tag}_rho"] = bw_of[idx_e]["rho"]
+        bundle[f"bw_of_{tag}_ux"] = bw_of[idx_e]["ux"]
+        bundle[f"bw_of_{tag}_U0_int"] = bw_of[idx_e]["U0_int"]
+        bundle[f"bw_of_{tag}_U_end_int"] = bw_of[idx_e]["U_end_int"]
+        bundle[f"bw_of_{tag}_flux_acc"] = bw_of[idx_e]["flux_acc"]
         bundle[f"bw_of_{tag}_cons_err"] = bw_of[idx_e]["cons_err"]
+        bundle[f"bw_of_{tag}_max_recon_err"] = bw_of[idx_e]["max_recon_err"]
+        bundle[f"bw_of_{tag}_superlum_frac"] = bw_of[idx_e]["superlum_frac"]
         bundle[f"bw_of_{tag}_steps"] = bw_of[idx_e]["steps"]
         bundle[f"bw_of_{tag}_conv"] = bw_of[idx_e]["converged"]
         bundle[f"bw_im_{tag}_By"] = bw_im[idx_e]["By"]
         bundle[f"bw_im_{tag}_p"] = bw_im[idx_e]["p"]
         bundle[f"bw_im_{tag}_rho"] = bw_im[idx_e]["rho"]
+        bundle[f"bw_im_{tag}_ux"] = bw_im[idx_e]["ux"]
+        bundle[f"bw_im_{tag}_Ez"] = bw_im[idx_e]["Ez"]
+        bundle[f"bw_im_{tag}_U0_int"] = bw_im[idx_e]["U0_int"]
+        bundle[f"bw_im_{tag}_U_end_int"] = bw_im[idx_e]["U_end_int"]
+        bundle[f"bw_im_{tag}_flux_acc"] = bw_im[idx_e]["flux_acc"]
         bundle[f"bw_im_{tag}_cons_err"] = bw_im[idx_e]["cons_err"]
+        bundle[f"bw_im_{tag}_max_imp_res"] = bw_im[idx_e]["max_imp_res"]
+        bundle[f"bw_im_{tag}_max_recon_err"] = bw_im[idx_e]["max_recon_err"]
         bundle[f"bw_im_{tag}_steps"] = bw_im[idx_e]["steps"]
 
     bundle.update(audits)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "results.npz"
     np.savez_compressed(out_path, **bundle)
-    return out_path
+    return out_path, bundle
 
 
 def main() -> None:
@@ -1122,17 +1338,20 @@ def main() -> None:
     add_output_argument(parser)
     args = parser.parse_args()
     out_dir = output_directory(parser, __file__, args.out, scale=args.scale)
-    out_path = run_reproduction(out_dir=out_dir, scale=args.scale)
-    d = np.load(out_path)
+    out_path, d = run_reproduction(out_dir=out_dir, scale=args.scale)
     bw_max_cons = max(
         float(d["bw_ideal_cons_err"]),
-        float(d["bw_of_e0_cons_err"]),
-        float(d["bw_im_e0_cons_err"]),
+        max(float(d[f"bw_of_e{i}_cons_err"]) for i in range(3)),
+        max(float(d[f"bw_im_e{i}_cons_err"]) for i in range(3)),
     )
+    o2_l1 = float(d["t2d_order_l1_fit"])
+    o2_li = float(d["t2d_order_linf_fit"])
+    ot0, ot1 = float(d["of_time_orders"][0]), float(d["of_time_orders"][1])
     print(
         f"[{args.scale}] Saved {out_path} in {float(d['runtime_seconds']):.2f}s | "
-        f"2D orders (L1/Linf)=({float(d['t2d_order_l1']):.3f}/{float(d['t2d_order_linf']):.3f}) | "
-        f"FCT div_drift={float(np.max(d['t2d_div_drift'])):.2e} | "
+        f"2D fit(L1/Linf)=({o2_l1:.3f}/{o2_li:.3f}) | "
+        f"FCT all-stage drift={float(np.max(d['t2d_div_drift'])):.2e} | "
+        f"OF time orders=({ot0:.2f},{ot1:.2f}) | "
         f"BW cons_err max={bw_max_cons:.2e}"
     )
 

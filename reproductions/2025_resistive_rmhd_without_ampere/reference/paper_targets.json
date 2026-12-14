@@ -1,0 +1,36 @@
+{
+  "source": "Lier, Jain, Armas & Porth (2025), Phys. Rev. D 112, 083059, arXiv:2501.04638v2 (CC BY 4.0)",
+  "notes": "Vector coordinates extracted directly from arXiv:2501.04638v2 PDF paths (b2-128.pdf, Telegraph2DboostedConvergence.pdf, BriuWu.pdf) during independent Codex survey and audit. PDF path simplification introduces ~1e-3 uncertainty near discontinuities.",
+  "fig1": {
+    "nx": 128,
+    "t0_min_by": -6.90425,
+    "t04_endpoint_x": 0.49609375,
+    "t04_analytic_by": 0.704887,
+    "t04_bhac_numeric_by": 0.77431
+  },
+  "fig2": {
+    "nx": [64, 128, 256, 512],
+    "l1": [0.00050732, 0.00012497, 3.0966e-05, 7.6857e-06],
+    "linf": [0.0017029, 0.00045839, 0.00012659, 3.1184e-05],
+    "norm_note": "Paper reports L1 and Linf errors vs Nx without specifying the component combination; this reproduction compares against the inferred comoving vector error norm hypot(db_x, db_y)."
+  },
+  "fig3_probes_x015": {
+    "etas": [0.01, 0.001, 0.0001],
+    "oneform_By": [-0.45382, -0.58144, -0.73184],
+    "oneform_p": [0.38224, 0.32596, 0.24153],
+    "imex_By": [-0.26815, -0.49207, -0.77036],
+    "imex_p": [0.44319, 0.36974, 0.21535],
+    "ideal_By": -0.77115,
+    "ideal_p": 0.21507
+  },
+  "fig3_probes_x030": {
+    "ideal_By": -0.771,
+    "ideal_p": 0.215
+  },
+  "orszag_tang_fig6_t0": {
+    "f_em": 0.01084827,
+    "f_pake": 0.00605159,
+    "f_en": 0.98310017,
+    "note": "Inferred v_amp = 0.8 / sqrt(2), gamma_hat = 4/3, rest-mass excluded from energy budget."
+  }
+}

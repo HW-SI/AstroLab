@@ -243,3 +243,94 @@ def test_koren_and_hll_primitives() -> None:
         hll_flux(u, u, f, f, s_l=1.0, s_r=1.0)
     with pytest.raises(ValueError):
         magnetic_four_vector(np.array([1.0, 2.0]), np.zeros(3))
+
+
+def test_inversion_counterexamples_and_scale_invariance() -> None:
+    """Reject ill-conditioned magnetization and preserve exact scale invariance (H1)."""
+    # Counterexample A: Gamma=100, sigma_M=1e6 -> float64 cannot identify thermal pressure
+    u_a = np.array([[np.sqrt(9999.0), 0.0, 0.0]])
+    b_a = np.array([[0.0, np.sqrt(3.0e6), 0.0]])
+    u_cons_a = primitive_to_conserved(np.array([1.0]), np.array([1.0]), u_a, b_a, b_a, 2.0)
+    r3_a = conserved_to_primitive_3dui(u_cons_a[:, 0], u_cons_a[:, 1:4], u_cons_a[:, 4], b_a, 2.0)
+    rs_a = conserved_to_primitive_scalar(u_cons_a[:, 0], u_cons_a[:, 1:4], u_cons_a[:, 4], b_a, 2.0)
+    assert not bool(r3_a.converged[0])
+    assert not bool(rs_a.converged[0])
+
+    # Counterexample B: rho=p=1e-15, Gamma=10, sigma_M=1 oblique + pure fluid 1e-14
+    scale = 1.0e-15
+    u_b = np.array([[np.sqrt(99.0), 0.0, 0.0]])
+    b_b = np.array([[np.sqrt(3.0 * scale) * 0.6, np.sqrt(3.0 * scale) * 0.8, 0.0]])
+    u_cons_b = primitive_to_conserved(np.array([scale]), np.array([scale]), u_b, b_b, b_b, 2.0)
+    r3_b = conserved_to_primitive_3dui(u_cons_b[:, 0], u_cons_b[:, 1:4], u_cons_b[:, 4], b_b, 2.0)
+    rs_b = conserved_to_primitive_scalar(u_cons_b[:, 0], u_cons_b[:, 1:4], u_cons_b[:, 4], b_b, 2.0)
+    assert bool(r3_b.converged[0]) and bool(rs_b.converged[0])
+    assert r3_b.p[0] == pytest.approx(scale, rel=1e-10, abs=0.0)
+    assert rs_b.p[0] == pytest.approx(scale, rel=1e-10, abs=0.0)
+    assert r3_b.gamma[0] == pytest.approx(10.0, rel=1e-10)
+    assert rs_b.gamma[0] == pytest.approx(10.0, rel=1e-10)
+
+    s_fl = 1.0e-14
+    z3 = np.zeros((1, 3))
+    u_fl = primitive_to_conserved(np.array([s_fl]), np.array([s_fl]), u_b, z3, z3, 2.0)
+    r3_fl = conserved_to_primitive_3dui(u_fl[:, 0], u_fl[:, 1:4], u_fl[:, 4], z3, 2.0)
+    rs_fl = conserved_to_primitive_scalar(u_fl[:, 0], u_fl[:, 1:4], u_fl[:, 4], z3, 2.0)
+    assert bool(r3_fl.converged[0]) and bool(rs_fl.converged[0])
+    assert r3_fl.p[0] == pytest.approx(s_fl, rel=1e-11, abs=0.0)
+    assert rs_fl.p[0] == pytest.approx(s_fl, rel=1e-11, abs=0.0)
+
+
+def test_telegraph_critical_and_near_critical_precision() -> None:
+    """Verify exact real critical root, near-critical amplitude, and small-k mode (L1)."""
+    sp, sm = telegraph_modes(5.0, 0.1, 0.1)
+    assert sp.imag == 0.0 and sm.imag == 0.0
+    assert sp.real == pytest.approx(-5.0, rel=1e-15)
+
+    # Small-k diffusive mode with abs=0.0 so a zero bug cannot hide behind default atol
+    s_slow, _ = telegraph_modes(1.0e-12, 0.1, 0.1)
+    assert s_slow.real == pytest.approx(-1.0e-25, rel=1e-12, abs=0.0)
+
+    # Near-critical overdamped amplitude vs exact matrix exponential
+    k_nc = 4.999999999995
+    f_nc = telegraph_amplitude(0.35, k_nc, 0.1, 0.1, 1.3, -0.7)
+    y_ref = expm(np.array([[0.0, 1.0], [-0.1 * k_nc**2 / 0.1, -1.0 / 0.1]]) * 0.35) @ np.array(
+        [1.3, -0.7]
+    )
+    assert float(f_nc) == pytest.approx(float(y_ref[0]), rel=1e-14, abs=1e-14)
+
+
+def test_invalid_inputs_rejected() -> None:
+    """Verify all public interfaces reject NaN, Inf, and out-of-domain inputs (M6)."""
+    with pytest.raises(ValueError):
+        primitive_to_conserved(
+            np.array([np.nan]),
+            np.array([1.0]),
+            np.zeros((1, 3)),
+            np.zeros((1, 3)),
+            np.zeros((1, 3)),
+            2.0,
+        )
+    with pytest.raises(ValueError):
+        primitive_to_conserved(
+            np.array([1.0]),
+            np.array([1.0]),
+            np.zeros((1, 3)),
+            np.array([[np.inf, 0.0, 0.0]]),
+            np.zeros((1, 3)),
+            2.0,
+        )
+    with pytest.raises(ValueError):
+        one_form_current(
+            np.zeros(3),
+            np.zeros(3),
+            np.zeros((4, 3)),
+            np.zeros((4, 3)),
+            np.array([np.nan, 0.0, 0.0, 0.0]),
+            0.1,
+            0.1,
+        )
+    with pytest.raises(ValueError):
+        solve_magnetic_time_derivative(np.zeros(3), np.array([np.nan, 0.0, 0.0]), 0.1, 0.1)
+    with pytest.raises(ValueError):
+        boosted_telegraph_1d(np.array([0.0]), 0.1, r=-0.1, tau=-0.1)
+    with pytest.raises(ValueError):
+        linearized_front_eigenvalues(1.0, 1.0, 0.5, 1.2, 2.0, 0.01, 0.02)

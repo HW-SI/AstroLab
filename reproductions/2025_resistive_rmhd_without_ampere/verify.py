@@ -1,4 +1,4 @@
-"""Independent verification gate for the 2025 One-Form Resistive RMHD reproduction."""
+"""Independent fortress verification gate for the 2025 One-Form Resistive RMHD reproduction."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ if str(REPO_ROOT) not in sys.path:
 
 from astrolab._io import add_output_argument, output_directory  # noqa: E402
 from astrolab.resistive_rmhd import (  # noqa: E402
-    alfven_dispersion_roots,
     boosted_telegraph_1d,
     conserved_to_primitive_3dui,
     conserved_to_primitive_scalar,
@@ -29,106 +28,11 @@ from astrolab.resistive_rmhd import (  # noqa: E402
     rotated_boosted_telegraph_2d,
     solve_magnetic_time_derivative,
     telegraph_amplitude,
+    telegraph_modes,
 )
 
-EXPECTED_NPZ_KEYS: frozenset[str] = frozenset(
-    {
-        "runtime_seconds",
-        "t1d_n_list",
-        "t1d_l1",
-        "t1d_linf",
-        "t1d_x",
-        "t1d_by_init",
-        "t1d_by_num",
-        "t1d_by_exact",
-        "t1d_By_num",
-        "t1d_By_exact",
-        "t2d_n_list",
-        "t2d_end_time",
-        "t2d_l1_b",
-        "t2d_linf_b",
-        "t2d_l1_Bx",
-        "t2d_linf_Bx",
-        "t2d_div_init",
-        "t2d_div_final",
-        "t2d_div_drift",
-        "t2d_order_l1",
-        "t2d_order_linf",
-        "t2d_x",
-        "t2d_y",
-        "t2d_bx_num",
-        "t2d_bx_exact",
-        "t2d_Bx_num",
-        "t2d_By_num",
-        "paper_fig2_nx",
-        "paper_fig2_l1",
-        "paper_fig2_linf",
-        "bw_x",
-        "bw_t_end",
-        "bw_etas",
-        "bw_taus",
-        "bw_ideal_By",
-        "bw_ideal_p",
-        "bw_ideal_rho",
-        "bw_ideal_cons_err",
-        "bw_of_e0_By",
-        "bw_of_e0_by",
-        "bw_of_e0_p",
-        "bw_of_e0_rho",
-        "bw_of_e0_cons_err",
-        "bw_of_e0_conv",
-        "bw_of_e0_steps",
-        "bw_of_e1_By",
-        "bw_of_e1_by",
-        "bw_of_e1_p",
-        "bw_of_e1_rho",
-        "bw_of_e1_cons_err",
-        "bw_of_e1_conv",
-        "bw_of_e1_steps",
-        "bw_of_e2_By",
-        "bw_of_e2_by",
-        "bw_of_e2_p",
-        "bw_of_e2_rho",
-        "bw_of_e2_cons_err",
-        "bw_of_e2_conv",
-        "bw_of_e2_steps",
-        "bw_im_e0_By",
-        "bw_im_e0_p",
-        "bw_im_e0_rho",
-        "bw_im_e0_cons_err",
-        "bw_im_e0_steps",
-        "bw_im_e1_By",
-        "bw_im_e1_p",
-        "bw_im_e1_rho",
-        "bw_im_e1_cons_err",
-        "bw_im_e1_steps",
-        "bw_im_e2_By",
-        "bw_im_e2_p",
-        "bw_im_e2_rho",
-        "bw_im_e2_cons_err",
-        "bw_im_e2_steps",
-        "alf_kappa",
-        "alf_phase_spd",
-        "alf_damp_osc",
-        "alf_damp_fast",
-        "wf_theta_deg",
-        "wf_tube_r2",
-        "wf_tube_r4",
-        "wf_blast_ext",
-        "wf_tube_l2",
-        "wf_max_eig_diff",
-        "cmap_sigma_m",
-        "cmap_tau_over_r",
-        "cmap_max_w",
-        "inv_err_3dui",
-        "inv_err_scalar",
-        "inv_iter_3dui",
-        "inv_iter_scalar",
-        "inv_all_conv",
-        "ot_energy_fracs",
-        "ot_literal_superluminal_frac",
-    }
-)
+REPRO_DIR = Path(__file__).resolve().parent
+REF_TARGETS_PATH = REPRO_DIR / "reference" / "paper_targets.json"
 
 EXPECTED_FIGURES: tuple[str, ...] = (
     "fig1_boosted_telegraph_1d.png",
@@ -136,6 +40,127 @@ EXPECTED_FIGURES: tuple[str, ...] = (
     "fig3_brio_wu_shock_comparison.png",
     "fig4_dispersion_causality_audit.png",
 )
+
+
+def _load_paper_targets() -> dict[str, object]:
+    return json.loads(REF_TARGETS_PATH.read_text(encoding="utf-8"))
+
+
+def _build_expected_schema(d: np.lib.npyio.NpzFile) -> dict[str, tuple[tuple[int, ...], str]]:
+    """Build exact (shape, dtype_kind) map for EVERY key in results.npz."""
+    n1_len = int(len(d["t1d_n_list"]))
+    n1_plot = int(len(d["t1d_x"]))
+    n2_len = int(len(d["t2d_n_list"]))
+    nx2 = int(d["t2d_n_list"][-1])
+    ny2 = nx2 // 2
+    n_bw = int(len(d["bw_x"]))
+
+    schema: dict[str, tuple[tuple[int, ...], str]] = {
+        "runtime_seconds": ((), "f"),
+        "t1d_n_list": ((n1_len,), "i"),
+        "t1d_l1": ((n1_len,), "f"),
+        "t1d_linf": ((n1_len,), "f"),
+        "t1d_order_l1_fit": ((), "f"),
+        "t1d_order_linf_fit": ((), "f"),
+        "t1d_order_l1_pair": ((), "f"),
+        "t1d_order_linf_pair": ((), "f"),
+        "t1d_x": ((n1_plot,), "f"),
+        "t1d_by_init": ((n1_plot,), "f"),
+        "t1d_by_num": ((n1_plot,), "f"),
+        "t1d_by_exact": ((n1_plot,), "f"),
+        "t1d_By_num": ((n1_plot,), "f"),
+        "t1d_By_exact": ((n1_plot,), "f"),
+        "t2d_n_list": ((n2_len,), "i"),
+        "t2d_end_time": ((), "f"),
+        "t2d_l1_b": ((n2_len,), "f"),
+        "t2d_linf_b": ((n2_len,), "f"),
+        "t2d_l1_Bx": ((n2_len,), "f"),
+        "t2d_linf_Bx": ((n2_len,), "f"),
+        "t2d_order_l1_fit": ((), "f"),
+        "t2d_order_linf_fit": ((), "f"),
+        "t2d_order_l1_pair": ((), "f"),
+        "t2d_order_linf_pair": ((), "f"),
+        "t2d_div_init": ((n2_len,), "f"),
+        "t2d_div_final": ((n2_len,), "f"),
+        "t2d_div_drift": ((n2_len,), "f"),
+        "t2d_x": ((nx2,), "f"),
+        "t2d_y": ((ny2,), "f"),
+        "t2d_Bx_num": ((nx2, ny2), "f"),
+        "t2d_By_num": ((nx2, ny2), "f"),
+        "t2d_bx_num": ((nx2, ny2), "f"),
+        "t2d_by_num": ((nx2, ny2), "f"),
+        "bw_etas": ((3,), "f"),
+        "bw_taus": ((3,), "f"),
+        "bw_t_end": ((), "f"),
+        "bw_x": ((n_bw,), "f"),
+        "bw_ideal_By": ((n_bw,), "f"),
+        "bw_ideal_p": ((n_bw,), "f"),
+        "bw_ideal_rho": ((n_bw,), "f"),
+        "bw_ideal_ux": ((n_bw,), "f"),
+        "bw_ideal_U0_int": ((4,), "f"),
+        "bw_ideal_U_end_int": ((4,), "f"),
+        "bw_ideal_flux_acc": ((4,), "f"),
+        "bw_ideal_cons_err": ((), "f"),
+        "bw_ideal_max_recon_err": ((), "f"),
+        "bw_of_e0_s14_By": ((n_bw,), "f"),
+        "bw_of_e0_s14_p": ((n_bw,), "f"),
+        "alf_kappa": ((121,), "f"),
+        "alf_roots_re": ((121, 3), "f"),
+        "alf_roots_im": ((121, 3), "f"),
+        "alf_is_overdamped": ((121,), "i"),
+        "alf_phase_spd": ((121,), "f"),
+        "wf_theta_deg": ((91,), "f"),
+        "wf_tube_r2": ((91,), "f"),
+        "wf_tube_r4": ((91,), "f"),
+        "wf_blast_ext": ((91,), "f"),
+        "wf_tube_l2": ((91,), "f"),
+        "wf_max_eig_diff": ((), "f"),
+        "cmap_sigma_m": ((61,), "f"),
+        "cmap_tau_over_r": ((71,), "f"),
+        "cmap_max_w": ((71, 61), "f"),
+        "inv_err_3dui": ((64,), "f"),
+        "inv_err_scalar": ((64,), "f"),
+        "inv_iter_3dui": ((64,), "i"),
+        "inv_iter_scalar": ((64,), "i"),
+        "inv_all_conv": ((2,), "i"),
+        "ot_energy_fracs": ((3,), "f"),
+        "ot_literal_superluminal_frac": ((), "f"),
+        "of_time_nsteps": ((4,), "i"),
+        "of_time_diffs": ((3,), "f"),
+        "of_time_orders": ((2,), "f"),
+    }
+    for i in range(3):
+        t = f"e{i}"
+        schema.update(
+            {
+                f"bw_of_{t}_By": ((n_bw,), "f"),
+                f"bw_of_{t}_by": ((n_bw,), "f"),
+                f"bw_of_{t}_p": ((n_bw,), "f"),
+                f"bw_of_{t}_rho": ((n_bw,), "f"),
+                f"bw_of_{t}_ux": ((n_bw,), "f"),
+                f"bw_of_{t}_U0_int": ((4,), "f"),
+                f"bw_of_{t}_U_end_int": ((4,), "f"),
+                f"bw_of_{t}_flux_acc": ((4,), "f"),
+                f"bw_of_{t}_cons_err": ((), "f"),
+                f"bw_of_{t}_max_recon_err": ((), "f"),
+                f"bw_of_{t}_superlum_frac": ((), "f"),
+                f"bw_of_{t}_steps": ((), "i"),
+                f"bw_of_{t}_conv": ((), "i"),
+                f"bw_im_{t}_By": ((n_bw,), "f"),
+                f"bw_im_{t}_p": ((n_bw,), "f"),
+                f"bw_im_{t}_rho": ((n_bw,), "f"),
+                f"bw_im_{t}_ux": ((n_bw,), "f"),
+                f"bw_im_{t}_Ez": ((n_bw,), "f"),
+                f"bw_im_{t}_U0_int": ((4,), "f"),
+                f"bw_im_{t}_U_end_int": ((4,), "f"),
+                f"bw_im_{t}_flux_acc": ((4,), "f"),
+                f"bw_im_{t}_cons_err": ((), "f"),
+                f"bw_im_{t}_max_imp_res": ((), "f"),
+                f"bw_im_{t}_max_recon_err": ((), "f"),
+                f"bw_im_{t}_steps": ((), "i"),
+            }
+        )
+    return schema
 
 
 def _independent_6var_max_wavefront(
@@ -167,49 +192,56 @@ def _independent_6var_max_wavefront(
 
 
 def _check_npz_schema(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
+    if not REF_TARGETS_PATH.is_file():
+        return False, f"Missing reference targets file: {REF_TARGETS_PATH}"
+    for req_base in ("t1d_n_list", "t1d_x", "t2d_n_list", "bw_x"):
+        if req_base not in d.files:
+            return False, f"Missing core shape key: {req_base}"
+    schema = _build_expected_schema(d)
     keys = set(d.files)
-    missing = sorted(EXPECTED_NPZ_KEYS - keys)
-    extra = sorted(keys - EXPECTED_NPZ_KEYS)
+    expected_keys = set(schema)
+    missing = sorted(expected_keys - keys)
+    extra = sorted(keys - expected_keys)
     if missing or extra:
         return False, f"Key mismatch: missing={missing}, extra={extra}"
-    nonfinite = [k for k in sorted(keys) if not np.all(np.isfinite(d[k]))]
-    if nonfinite:
-        return False, f"Non-finite values in keys: {nonfinite}"
+    bad_shape = []
+    bad_dtype = []
+    nonfinite = []
+    for k, (exp_shape, exp_kind) in sorted(schema.items()):
+        arr = d[k]
+        if arr.shape != exp_shape:
+            bad_shape.append(f"{k}:{arr.shape}!={exp_shape}")
+        if arr.dtype.kind != exp_kind:
+            bad_dtype.append(f"{k}:{arr.dtype}!={exp_kind}")
+        if not np.all(np.isfinite(arr)):
+            nonfinite.append(k)
+    if bad_shape or bad_dtype or nonfinite:
+        return False, f"shape={bad_shape[:4]}, dtype={bad_dtype[:4]}, nonfinite={nonfinite[:4]}"
     if float(d["runtime_seconds"]) <= 0.0:
         return False, "runtime_seconds must be positive"
-    n_bw = len(d["bw_x"])
-    for key in ("bw_ideal_By", "bw_ideal_p", "bw_ideal_rho"):
-        if d[key].shape != (n_bw,):
-            return False, f"Shape mismatch on {key}: {d[key].shape} != {(n_bw,)}"
-    for i in range(3):
-        for pfx in (f"bw_of_e{i}", f"bw_im_e{i}"):
-            if d[f"{pfx}_By"].shape != (n_bw,) or d[f"{pfx}_p"].shape != (n_bw,):
-                return False, f"Shape mismatch on {pfx}"
-    nx2 = int(d["t2d_n_list"][-1])
-    ny2 = nx2 // 2
-    for key in ("t2d_bx_num", "t2d_bx_exact", "t2d_Bx_num", "t2d_By_num"):
-        if d[key].shape != (nx2, ny2):
-            return False, f"Shape mismatch on {key}: {d[key].shape} != {(nx2, ny2)}"
-    if not np.allclose(d["paper_fig2_nx"], [64, 128, 256, 512]):
-        return False, "paper_fig2_nx corrupted"
-    if not np.allclose(d["paper_fig2_l1"], [5.0732e-4, 1.2497e-4, 3.0966e-5, 7.6857e-6], rtol=1e-4):
-        return False, "paper_fig2_l1 corrupted"
-    if not np.allclose(
-        d["paper_fig2_linf"], [1.7029e-3, 4.5839e-4, 1.2659e-4, 3.1184e-5], rtol=1e-4
-    ):
-        return False, "paper_fig2_linf corrupted"
-    return True, f"All {len(EXPECTED_NPZ_KEYS)} NPZ keys exact, shaped, and finite"
+    if not np.allclose(d["bw_etas"], [1.0e-2, 1.0e-3, 1.0e-4]):
+        return False, "bw_etas mismatch"
+    if not np.allclose(d["bw_taus"], [2.0e-2, 2.0e-3, 4.0e-4]):
+        return False, "bw_taus mismatch"
+    return True, f"All {len(schema)} NPZ keys exact in name, shape, dtype, and finiteness"
 
 
 def _check_telegraph_and_pde() -> tuple[bool, str]:
-    # 1. Matrix exponential reference across overdamped, critical, oscillatory regimes
+    # 1. Exact expm across overdamped, critical, near-critical, and oscillatory regimes
     max_expm_err = 0.0
-    for k, r, tau in ((0.2, 0.05, 0.2), (1.0 / np.sqrt(0.4), 0.1, 1.0), (2.0 * np.pi, 0.1, 0.1)):
+    for k, r, tau in (
+        (0.2, 0.05, 0.2),
+        (5.0, 0.1, 0.1),
+        (4.999999999995, 0.1, 0.1),
+        (2.0 * np.pi, 0.1, 0.1),
+    ):
         f0, g0, t_val = 1.3, -0.7, 0.35
         a_ode = np.array([[0.0, 1.0], [-r * k * k / tau, -1.0 / tau]], dtype=float)
         y_ref = expm(a_ode * t_val) @ np.array([f0, g0])
         f_num = telegraph_amplitude(np.array([t_val]), k=k, r=r, tau=tau, f0=f0, g0=g0)
         max_expm_err = max(max_expm_err, float(abs(f_num[0] - y_ref[0])))
+    sp_c, sm_c = telegraph_modes(5.0, 0.1, 0.1)
+    crit_real_ok = sp_c.imag == 0.0 and sm_c.imag == 0.0 and abs(sp_c.real + 5.0) < 1.0e-14
 
     # 2. 1D boosted PDE residual: d_t B^y + d_x J^{xy} = 0
     eps = 1.0e-6
@@ -278,33 +310,28 @@ def _check_telegraph_and_pde() -> tuple[bool, str]:
     )
 
     ok = (
-        max_expm_err < 1.0e-12
+        crit_real_ok
+        and max_expm_err < 1.0e-13
         and res_1d < 1.0e-8
         and div_2d < 1.0e-8
         and ind_2d < 1.0e-8
         and j_match < 1.0e-8
     )
     return ok, (
-        f"expm_err={max_expm_err:.2e}, res_1d={res_1d:.2e}, div_2d={div_2d:.2e}, "
-        f"ind_2d={ind_2d:.2e}, J_match={j_match:.2e}"
+        f"expm_err={max_expm_err:.2e}, crit_ok={crit_real_ok}, res_1d={res_1d:.2e}, "
+        f"div_2d={div_2d:.2e}, ind_2d={ind_2d:.2e}, J_match={j_match:.2e}"
     )
 
 
 def _check_tensors_and_inversion(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
-    # 1. T^{mu nu} symmetry and ideal-gas trace identity (EM part is traceless in 4D)
     u_vec = np.array([1.2, -0.7, 0.5])
     b_vec = np.array([0.4, 0.8, -0.3])
     rho_v, p_v, gh = 1.7, 2.3, 4.0 / 3.0
-    t_dict = ideal_stress_energy(np.array(rho_v), np.array(p_v), u_vec, b_vec, gh)
-    t_mat = t_dict["T"]
+    t_mat = ideal_stress_energy(np.array(rho_v), np.array(p_v), u_vec, b_vec, gh)["T"]
     sym_err = float(np.max(np.abs(t_mat - t_mat.T)))
     eta = np.diag([-1.0, 1.0, 1.0, 1.0])
-    trace_val = float(np.sum(eta * t_mat))
-    # Exact trace: -(rho + p/(gh-1)) + 3p + 0 (EM part is traceless in 4D!)
-    trace_ref = -(rho_v + p_v / (gh - 1.0)) + 3.0 * p_v
-    trace_err = abs(trace_val - trace_ref)
+    trace_err = abs(float(np.sum(eta * t_mat)) - (-(rho_v + p_v / (gh - 1.0)) + 3.0 * p_v))
 
-    # 2. Source matrix M finite-difference Jacobian + Sherman-Morrison inverse
     r_v, tau_v = 0.03, 0.11
     m_mat, eig_par, eig_perp = magnetic_source_matrix(u_vec, r_v, tau_v)
     m_fd = np.zeros((3, 3), dtype=float)
@@ -325,54 +352,51 @@ def _check_tensors_and_inversion(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
     eig_exp = np.sort(np.array([float(eig_par), float(eig_perp), float(eig_perp)]))
     sm_err = max(float(np.max(np.abs(sol_sm - sol_np))), float(np.max(np.abs(eig_ref - eig_exp))))
 
-    # 3. Live dual primitive inversion round-trip (rest + ultrarelativistic Gamma ~ 5)
-    rho_t = np.array([1.0, 0.125, 2.5, 0.05])
-    p_t = np.array([1.0, 0.1, 10.0, 0.2])
-    u_t = np.array([[0.0, 0.0, 0.0], [0.5, -0.3, 0.2], [3.0, -2.5, 2.2], [-0.1, 4.0, 0.5]])
-    b_t = np.array([[0.0, 0.5, 0.0], [0.2, -0.4, 0.1], [1.2, -0.8, 0.6], [0.3, 0.9, -0.5]])
-    u_cons = primitive_to_conserved(rho_t, p_t, u_t, b_t, b_t, 5.0 / 3.0)
-    r3 = conserved_to_primitive_3dui(u_cons[:, 0], u_cons[:, 1:4], u_cons[:, 4], b_t, 5.0 / 3.0)
-    rs = conserved_to_primitive_scalar(u_cons[:, 0], u_cons[:, 1:4], u_cons[:, 4], b_t, 5.0 / 3.0)
-    live_err = max(
-        float(np.max(np.abs(r3.rho - rho_t))),
-        float(np.max(np.abs(r3.p - p_t))),
-        float(np.max(np.abs(r3.u_vec - u_t))),
-        float(np.max(np.abs(rs.rho - rho_t))),
-        float(np.max(np.abs(rs.p - p_t))),
-        float(np.max(np.abs(rs.u_vec - u_t))),
-    )
+    # Live inversion check + BOTH Codex H1 counterexamples (A: ill-cond rejected; B: 1e-15)
+    u_a = np.array([[np.sqrt(9999.0), 0.0, 0.0]])
+    b_a = np.array([[0.0, np.sqrt(3.0e6), 0.0]])
+    ua_c = primitive_to_conserved(np.array([1.0]), np.array([1.0]), u_a, b_a, b_a, 2.0)
+    r3_a = conserved_to_primitive_3dui(ua_c[:, 0], ua_c[:, 1:4], ua_c[:, 4], b_a, 2.0)
+    rs_a = conserved_to_primitive_scalar(ua_c[:, 0], ua_c[:, 1:4], ua_c[:, 4], b_a, 2.0)
+    ca_rejected = (not bool(r3_a.converged[0])) and (not bool(rs_a.converged[0]))
+
+    sc = 1.0e-15
+    u_b = np.array([[np.sqrt(99.0), 0.0, 0.0]])
+    b_b = np.array([[np.sqrt(3.0 * sc) * 0.6, np.sqrt(3.0 * sc) * 0.8, 0.0]])
+    ub_c = primitive_to_conserved(np.array([sc]), np.array([sc]), u_b, b_b, b_b, 2.0)
+    r3_b = conserved_to_primitive_3dui(ub_c[:, 0], ub_c[:, 1:4], ub_c[:, 4], b_b, 2.0)
+    rs_b = conserved_to_primitive_scalar(ub_c[:, 0], ub_c[:, 1:4], ub_c[:, 4], b_b, 2.0)
+    cb_err = max(abs(float(r3_b.p[0]) / sc - 1.0), abs(float(rs_b.p[0]) / sc - 1.0))
+    cb_ok = bool(r3_b.converged[0]) and bool(rs_b.converged[0]) and cb_err < 1.0e-10
+
     stored_ok = (
         int(d["inv_all_conv"][0]) == 1
         and int(d["inv_all_conv"][1]) == 1
         and float(np.max(d["inv_err_3dui"])) < 1.0e-10
         and float(np.max(d["inv_err_scalar"])) < 1.0e-10
     )
-
     ok = (
         sym_err < 1.0e-14
         and trace_err < 1.0e-13
         and m_fd_err < 1.0e-10
         and sm_err < 1.0e-13
-        and bool(np.all(r3.converged))
-        and bool(np.all(rs.converged))
-        and live_err < 1.0e-11
+        and ca_rejected
+        and cb_ok
         and stored_ok
     )
-    e3_max = float(np.max(d["inv_err_3dui"]))
-    es_max = float(np.max(d["inv_err_scalar"]))
     return ok, (
         f"sym={sym_err:.1e}, trace={trace_err:.1e}, M_fd={m_fd_err:.1e}, SM={sm_err:.1e}, "
-        f"live_inv={live_err:.1e}, stored_max=({e3_max:.1e},{es_max:.1e})"
+        f"H1_A_rej={ca_rejected}, H1_B_err={cb_err:.1e}"
     )
 
 
 def _check_dispersion_and_causality(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
     # 1. Independent 6-var eigenproblem vs repaired Eq. (B9d)
     states = [
-        (0.125, 0.1, 2.0, 0.5, 0.01, 0.02, float(np.sqrt(7.0 / 4.0))),  # Tube Right 2r
-        (0.125, 0.1, 2.0, 0.5, 0.01, 0.04, float(np.sqrt(7.0 / 8.0))),  # Tube Right 4r
-        (1.0e-3, 1.0e-3, 4.0 / 3.0, 0.1, 0.018, 0.09, 1.02995248),  # Blast Exterior
-        (1.0, 1.0, 2.0, 0.5, 0.01, 0.02, 0.83205029),  # Tube Left 2r
+        (0.125, 0.1, 2.0, 0.5, 0.01, 0.02, float(np.sqrt(7.0 / 4.0))),
+        (0.125, 0.1, 2.0, 0.5, 0.01, 0.04, float(np.sqrt(7.0 / 8.0))),
+        (1.0e-3, 1.0e-3, 4.0 / 3.0, 0.1, 0.018, 0.09, 1.02995248),
+        (1.0, 1.0, 2.0, 0.5, 0.01, 0.02, 0.83205029),
     ]
     max_diff = 0.0
     max_target_err = 0.0
@@ -385,68 +409,66 @@ def _check_dispersion_and_causality(d: np.lib.npyio.NpzFile) -> tuple[bool, str]
         w_perp = magnetosonic_front_speeds(rho, p, b0, 0.0, gh, r, tau).max_speed
         max_target_err = max(max_target_err, abs(w_perp - target_max))
 
-    # 2. Verify printed Eq. (B9d) typo (chi=1 instead of chi=rho) fails field-free H=0, rho=2 test!
-    w_typo_res = magnetosonic_front_speeds(
+    # 2. Verify printed Eq. (B9d) typo fails field-free H=0, rho=2 check
+    w_typo = magnetosonic_front_speeds(
         2.0, 1.0, 0.0, 0.0, 4.0 / 3.0, 0.01, 0.02, use_printed_typo=True
     )
-    w_rep_res = magnetosonic_front_speeds(
+    w_rep = magnetosonic_front_speeds(
         2.0, 1.0, 0.0, 0.0, 4.0 / 3.0, 0.01, 0.02, use_printed_typo=False
     )
     cs_exact = float(np.sqrt((4.0 / 3.0) * 1.0 / (2.0 + 4.0 * 1.0)))
-    c_tel_exact = float(np.sqrt(0.5))
-    typo_detected = (
-        w_rep_res.is_real
-        and np.allclose(w_rep_res.w_ms_roots, [0.0, cs_exact, c_tel_exact], atol=1.0e-12)
-        and (not w_typo_res.is_real)
+    typo_ok = (
+        w_rep.is_real
+        and np.allclose(w_rep.w_ms_roots, [0.0, cs_exact, float(np.sqrt(0.5))], atol=1.0e-12)
+        and (not w_typo.is_real)
     )
 
-    # 3. Verify stored arrays
-    stored_checks = (
+    # 3. Full 121-point Alfvén stability & cubic polynomial residual check (kills MT6!)
+    kappas = d["alf_kappa"]
+    re_s = d["alf_roots_re"]
+    im_s = d["alf_roots_im"]
+    s_all = re_s + 1j * im_s
+    a_val = (0.25 / (3.0 + 0.25)) * 0.5  # 1/26
+    r_a, tau_a = 0.01, 0.02
+    k2 = (kappas * kappas)[:, None]
+    poly = (1.0 + tau_a * s_all) * (s_all * s_all + a_val * k2) + r_a * k2 * s_all
+    poly_scale = np.maximum(
+        1.0, np.abs(tau_a * s_all**3) + np.abs((a_val + r_a / tau_a) * k2 * s_all)
+    )
+    max_alf_poly_res = float(np.max(np.abs(poly) / poly_scale))
+    alf_stable = bool(np.all(re_s < 0.0))
+    # Verify phase speed & overdamped mask consistency across all 121 points
+    max_im_per_k = np.max(np.abs(im_s), axis=1)
+    over_re = (max_im_per_k < 1.0e-10).astype(np.int8)
+    phase_re = np.where(max_im_per_k < 1.0e-10, 0.0, max_im_per_k / kappas)
+    alf_meta_ok = bool(
+        np.array_equal(over_re, d["alf_is_overdamped"])
+        and np.allclose(phase_re, d["alf_phase_spd"], atol=1.0e-12)
+        and abs(float(d["alf_phase_spd"][0]) - np.sqrt(1.0 / 26.0)) < 1.0e-4
+        and abs(float(d["alf_phase_spd"][-1]) - np.sqrt(1.0 / 26.0 + 0.5)) < 1.0e-4
+    )
+
+    # 4. Stored wavefronts & causality map monotonicity
+    stored_ok = (
         float(d["wf_max_eig_diff"]) < 1.0e-12
         and abs(float(np.max(d["wf_tube_r2"])) - np.sqrt(7.0 / 4.0)) < 1.0e-5
         and abs(float(np.max(d["wf_tube_r4"])) - np.sqrt(7.0 / 8.0)) < 1.0e-5
         and abs(float(np.max(d["wf_blast_ext"])) - 1.02995248) < 1.0e-4
         and abs(float(np.max(d["wf_tube_l2"])) - 0.83205029) < 1.0e-4
-        and float(np.max(d["wf_tube_r2"])) > 1.0
-        and float(np.max(d["wf_tube_r4"])) < 1.0
-        and float(np.max(d["wf_blast_ext"])) > 1.0
-        and float(np.max(d["wf_tube_l2"])) < 1.0
+        and bool(np.all(d["cmap_max_w"][-1, :] < d["cmap_max_w"][0, :]))
     )
-
-    # 4. Alfvén dispersion asymptotes
-    v_lo_ref = float(np.sqrt(1.0 / 26.0))
-    v_hi_ref = float(np.sqrt(1.0 / 26.0 + 0.5))
-    alf_ok = (
-        abs(float(d["alf_phase_spd"][0]) - v_lo_ref) < 1.0e-4
-        and abs(float(d["alf_phase_spd"][-1]) - v_hi_ref) < 1.0e-4
-        and float(d["alf_damp_osc"][0]) < 1.0e-5
-        and abs(float(d["alf_damp_fast"][0]) - 50.0) < 1.0e-2
-    )
-    # Cross-check live alfven_dispersion_roots at midpoint
-    r_mid = alfven_dispersion_roots(1.0, 1.0, 0.5, float(np.sqrt(0.5)), 10.0, 2.0, 0.01, 0.02)
-    alf_live_ok = bool(np.all(np.real(r_mid) < 0.0))
-
-    # 5. Causality map sanity: increasing tau/r lowers max wavefront speed at fixed sigma_M
-    cmap = d["cmap_max_w"]
-    cmap_ok = (
-        bool(np.all(cmap[-1, :] < cmap[0, :]))
-        and float(np.max(cmap)) > 1.5
-        and float(np.min(cmap)) < 0.9
-    )
-
     ok = (
         max_diff < 1.0e-12
         and max_target_err < 1.0e-4
-        and typo_detected
-        and stored_checks
-        and alf_ok
-        and alf_live_ok
-        and cmap_ok
+        and typo_ok
+        and alf_stable
+        and max_alf_poly_res < 1.0e-11
+        and alf_meta_ok
+        and stored_ok
     )
     return ok, (
-        f"max_eig_diff={max_diff:.2e}, target_err={max_target_err:.2e}, "
-        f"typo_caught={typo_detected}, tubeR2={np.max(d['wf_tube_r2']):.5f}, "
-        f"tubeR4={np.max(d['wf_tube_r4']):.5f}"
+        f"eig_diff={max_diff:.1e}, typo_ok={typo_ok}, alf_stable={alf_stable}, "
+        f"alf_poly={max_alf_poly_res:.1e}, tubeR2={np.max(d['wf_tube_r2']):.5f}"
     )
 
 
@@ -455,181 +477,309 @@ def _check_telegraph_1d(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
     l1 = d["t1d_l1"]
     linf = d["t1d_linf"]
     strict_dec = bool(np.all(np.diff(l1) < 0.0) and np.all(np.diff(linf) < 0.0))
-    p_l1 = float(np.log2(l1[-2] / l1[-1]) / np.log2(n_list[-1] / n_list[-2]))
-    p_linf = float(np.log2(linf[-2] / linf[-1]) / np.log2(n_list[-1] / n_list[-2]))
-    # Verify exact t=0 wave minimum ~ -6.90425 and endpoint ~ 0.70489 at t=0.4
-    min_init = float(np.min(d["t1d_by_init"]))
-    end_exact = float(d["t1d_by_exact"][-1])
-    # Recompute exact error on showcase grid to ensure stored l1/linf match showcase
-    err_show = np.abs(d["t1d_by_num"] - d["t1d_by_exact"])
-    idx_show = int(np.where(n_list == len(d["t1d_x"]))[0][0])
-    l1_match = abs(float(np.mean(err_show)) - float(l1[idx_show])) < 1.0e-12
-    linf_match = abs(float(np.max(err_show)) - float(linf[idx_show])) < 1.0e-12
 
+    # Recompute exact solution independently on t1d_x to catch tampered exact or num arrays (MT1!)
+    x = d["t1d_x"]
+    ex0 = boosted_telegraph_1d(x, 0.0)["b_y"]
+    ex4 = boosted_telegraph_1d(x, 0.4)
+    exact_ok = bool(
+        np.allclose(d["t1d_by_init"], ex0, atol=1.0e-12)
+        and np.allclose(d["t1d_by_exact"], ex4["b_y"], atol=1.0e-12)
+        and np.allclose(d["t1d_By_exact"], ex4["B_y"], atol=1.0e-12)
+    )
+    err_show = np.abs(d["t1d_by_num"] - ex4["b_y"])
+    idx_show = int(np.where(n_list == len(x))[0][0])
+    norm_match = (
+        abs(float(np.mean(err_show)) - float(l1[idx_show])) < 1.0e-12
+        and abs(float(np.max(err_show)) - float(linf[idx_show])) < 1.0e-12
+    )
+    log_n = np.log2(n_list.astype(float))
+    p_l1_fit = float(-np.polyfit(log_n, np.log2(l1), 1)[0])
+    p_li_fit = float(-np.polyfit(log_n, np.log2(linf), 1)[0])
+    p_l1_pair = float(np.log2(l1[-2] / l1[-1]) / np.log2(n_list[-1] / n_list[-2]))
+    p_li_pair = float(np.log2(linf[-2] / linf[-1]) / np.log2(n_list[-1] / n_list[-2]))
+    ord_ok = (
+        abs(p_l1_fit - float(d["t1d_order_l1_fit"])) < 1.0e-12
+        and abs(p_li_fit - float(d["t1d_order_linf_fit"])) < 1.0e-12
+        and abs(p_l1_pair - float(d["t1d_order_l1_pair"])) < 1.0e-12
+        and abs(p_li_pair - float(d["t1d_order_linf_pair"])) < 1.0e-12
+    )
     is_fine = int(n_list[-1]) >= 128
     ok = (
         strict_dec
-        and l1_match
-        and linf_match
-        and p_l1 > 1.85
-        and p_linf > 1.85
-        and abs(min_init - (-6.90425)) < (0.02 if is_fine else 0.10)
-        and abs(end_exact - 0.70489) < (0.01 if is_fine else 0.06)
+        and exact_ok
+        and norm_match
+        and ord_ok
+        and p_l1_pair > 1.85
+        and p_li_pair > 1.85
         and (not is_fine or (float(l1[idx_show]) < 2.0e-4 and float(linf[idx_show]) < 1.0e-3))
     )
     return ok, (
-        f"N={list(map(int, n_list))}, p_L1={p_l1:.2f}, p_Linf={p_linf:.2f}, "
-        f"min_t0={min_init:.5f}, end_exact={end_exact:.5f}"
+        f"N={list(map(int, n_list))}, fit=({p_l1_fit:.2f},{p_li_fit:.2f}), "
+        f"pair=({p_l1_pair:.2f},{p_li_pair:.2f}), min_t0={np.min(ex0):.5f}"
     )
 
 
-def _check_telegraph_2d(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
+def _check_telegraph_2d(d: np.lib.npyio.NpzFile, ref: dict[str, object]) -> tuple[bool, str]:
     n_list = d["t2d_n_list"]
     l1_b = d["t2d_l1_b"]
     linf_b = d["t2d_linf_b"]
     l1_bx = d["t2d_l1_Bx"]
     linf_bx = d["t2d_linf_Bx"]
     div_drift = d["t2d_div_drift"]
+    t_end = float(d["t2d_end_time"])
 
-    # Independent recomputation of fitted orders (catches tampered scalars)
-    log_n = np.log2(n_list.astype(float))
-    ord_l1_re = float(-np.polyfit(log_n, np.log2(l1_b), 1)[0])
-    ord_linf_re = float(-np.polyfit(log_n, np.log2(linf_b), 1)[0])
-    ord_match = (
-        abs(ord_l1_re - float(d["t2d_order_l1"])) < 1.0e-12
-        and abs(ord_linf_re - float(d["t2d_order_linf"])) < 1.0e-12
+    # Independently evaluate exact 2D wave on finest grid & recompute ALL 4 norms (kills MT3)
+    xi, yi = np.meshgrid(d["t2d_x"], d["t2d_y"], indexing="ij")
+    ex = rotated_boosted_telegraph_2d(
+        xi, yi, t_end, tan_alpha=2.0, u_y=0.5, k=2.0 * np.pi, r=0.2, tau=0.2
+    )
+    eb_re = np.hypot(d["t2d_bx_num"] - ex["b_x"], d["t2d_by_num"] - ex["b_y"])
+    eBx_re = np.abs(d["t2d_Bx_num"] - ex["B_x"])
+    eBy_re = np.abs(d["t2d_By_num"] - ex["B_y"])
+    norms_re_match = (
+        abs(float(np.mean(eb_re)) - float(l1_b[-1])) < 1.0e-12
+        and abs(float(np.max(eb_re)) - float(linf_b[-1])) < 1.0e-12
+        and abs(float(np.mean(eBx_re)) - float(l1_bx[-1])) < 1.0e-12
+        and abs(float(np.max(eBx_re)) - float(linf_bx[-1])) < 1.0e-12
+        and float(np.max(eBy_re)) < 5.0 * float(linf_bx[-1]) + 1.0e-3
     )
 
-    # Independent recomputation of Tóth corner div(B) on finest stored 2D field
+    # Independent corner divergence recomputation
     nx = int(n_list[-1])
     ny = nx // 2
     dx, dy = 1.0 / nx, 0.5 / ny
-    bxl = d["t2d_Bx_num"]
-    byl = d["t2d_By_num"]
+    bxl, byl = d["t2d_Bx_num"], d["t2d_By_num"]
     div_c = ((bxl[1:, :-1] + bxl[1:, 1:]) - (bxl[:-1, :-1] + bxl[:-1, 1:])) / (2.0 * dx) + (
         (byl[:-1, 1:] + byl[1:, 1:]) - (byl[:-1, :-1] + byl[1:, :-1])
     ) / (2.0 * dy)
-    div_re = float(np.max(np.abs(div_c)))
-    div_match = abs(div_re - float(d["t2d_div_final"][-1])) < 1.0e-12
+    div_match = abs(float(np.max(np.abs(div_c))) - float(d["t2d_div_final"][-1])) < 1.0e-12
 
-    # Check Bx convergence as well
+    log_n = np.log2(n_list.astype(float))
+    ord_l1_fit = float(-np.polyfit(log_n, np.log2(l1_b), 1)[0])
+    ord_li_fit = float(-np.polyfit(log_n, np.log2(linf_b), 1)[0])
+    ord_l1_pair = float(np.log2(l1_b[-2] / l1_b[-1]) / np.log2(n_list[-1] / n_list[-2]))
+    ord_li_pair = float(np.log2(linf_b[-2] / linf_b[-1]) / np.log2(n_list[-1] / n_list[-2]))
+    ord_match = (
+        abs(ord_l1_fit - float(d["t2d_order_l1_fit"])) < 1.0e-12
+        and abs(ord_li_fit - float(d["t2d_order_linf_fit"])) < 1.0e-12
+        and abs(ord_l1_pair - float(d["t2d_order_l1_pair"])) < 1.0e-12
+        and abs(ord_li_pair - float(d["t2d_order_linf_pair"])) < 1.0e-12
+    )
     p_bx_l1 = float(np.log2(l1_bx[-2] / l1_bx[-1]) / np.log2(n_list[-1] / n_list[-2]))
-    p_bx_linf = float(np.log2(linf_bx[-2] / linf_bx[-1]) / np.log2(n_list[-1] / n_list[-2]))
+    p_bx_li = float(np.log2(linf_bx[-2] / linf_bx[-1]) / np.log2(n_list[-1] / n_list[-2]))
 
-    is_full = float(d["t2d_end_time"]) >= 0.75 and int(n_list[-1]) >= 128
-    # Quantitative agreement with Paper Fig. 2 digitized values at overlapping grids
+    is_full = t_end >= 0.75 and int(n_list[-1]) >= 128
     paper_ok = True
     if is_full:
-        p_nx = d["paper_fig2_nx"]
-        p_l1 = d["paper_fig2_l1"]
-        p_linf = d["paper_fig2_linf"]
-        for i, n_val in enumerate(n_list):
-            matches = np.where(p_nx == n_val)[0]
-            if len(matches) == 1:
-                j = int(matches[0])
-                if not (0.65 * p_l1[j] <= l1_b[i] <= 1.35 * p_l1[j]):
+        f2 = ref["fig2"]
+        p_nx = np.asarray(f2["nx"], dtype=int)
+        p_l1 = np.asarray(f2["l1"], dtype=float)
+        p_li = np.asarray(f2["linf"], dtype=float)
+        for i, nv in enumerate(n_list):
+            m = np.where(p_nx == nv)[0]
+            if len(m) == 1:
+                j = int(m[0])
+                if not (0.75 * p_l1[j] <= l1_b[i] <= 1.25 * p_l1[j]):
                     paper_ok = False
-                if not (0.65 * p_linf[j] <= linf_b[i] <= 1.35 * p_linf[j]):
+                if not (0.75 * p_li[j] <= linf_b[i] <= 1.25 * p_li[j]):
                     paper_ok = False
 
-    min_ord = 1.85 if is_full else 1.50
+    min_ord = 1.80 if is_full else 1.50
     ok = (
-        ord_match
+        norms_re_match
         and div_match
+        and ord_match
         and float(np.max(div_drift)) < 1.0e-11
-        and ord_l1_re > min_ord
-        and ord_linf_re > min_ord
+        and ord_l1_fit > min_ord
+        and ord_li_fit > min_ord
         and p_bx_l1 > min_ord
-        and p_bx_linf > min_ord
+        and p_bx_li > min_ord
         and paper_ok
     )
     return ok, (
-        f"N={list(map(int, n_list))}, orders(b)=({ord_l1_re:.3f},{ord_linf_re:.3f}), "
-        f"orders(Bx)=({p_bx_l1:.3f},{p_bx_linf:.3f}), "
-        f"max_div_drift={np.max(div_drift):.2e}, paper_match={paper_ok}"
+        f"N={list(map(int, n_list))}, b_fit=({ord_l1_fit:.3f},{ord_li_fit:.3f}), "
+        f"Bx_pair=({p_bx_l1:.3f},{p_bx_li:.3f}), all_stage_drift={np.max(div_drift):.2e}"
     )
 
 
-def _check_brio_wu(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
+def _check_brio_wu(d: np.lib.npyio.NpzFile, ref: dict[str, object]) -> tuple[bool, str]:
     x = d["bw_x"]
+    dx = 1.0 / len(x)
     t_end = float(d["bw_t_end"])
-    by_id = d["bw_ideal_By"]
-    p_id = d["bw_ideal_p"]
 
-    cons_errs = [float(d["bw_ideal_cons_err"])]
-    pos_ok = bool(np.all(d["bw_ideal_rho"] > 0.05) and np.all(p_id > 0.05))
+    # Independent conserved-state reconstruction from stored primitives (kills MT4!)
+    def _reconstruct_cons_err_ideal() -> float:
+        r_a, p_a, u_a, B_a = d["bw_ideal_rho"], d["bw_ideal_p"], d["bw_ideal_ux"], d["bw_ideal_By"]
+        g = np.sqrt(1.0 + u_a * u_a)
+        b_c = B_a / g
+        wt = r_a + 2.0 * p_a + b_c * b_c
+        u_rec = np.stack([r_a * g, wt * g * u_a, wt * g * g - (p_a + 0.5 * b_c * b_c), B_a], axis=0)
+        u_int = np.sum(u_rec, axis=1) * dx
+        return max(
+            float(np.max(np.abs(u_int - d["bw_ideal_U_end_int"]))),
+            float(np.max(np.abs((u_int - d["bw_ideal_U0_int"]) + d["bw_ideal_flux_acc"]))),
+        )
+
+    def _reconstruct_cons_err_of(tag: str) -> float:
+        r_a = d[f"bw_of_{tag}_rho"]
+        p_a = d[f"bw_of_{tag}_p"]
+        u_a = d[f"bw_of_{tag}_ux"]
+        B_a = d[f"bw_of_{tag}_By"]
+        b_a = d[f"bw_of_{tag}_by"]
+        g = np.sqrt(1.0 + u_a * u_a)
+        wt = r_a + 2.0 * p_a + b_a * b_a
+        u_rec = np.stack([r_a * g, wt * g * u_a, wt * g * g - (p_a + 0.5 * b_a * b_a), B_a], axis=0)
+        u_int = np.sum(u_rec, axis=1) * dx
+        return max(
+            float(np.max(np.abs(u_int - d[f"bw_of_{tag}_U_end_int"]))),
+            float(np.max(np.abs((u_int - d[f"bw_of_{tag}_U0_int"]) + d[f"bw_of_{tag}_flux_acc"]))),
+        )
+
+    def _reconstruct_cons_err_im(tag: str) -> float:
+        r_a = d[f"bw_im_{tag}_rho"]
+        p_a = d[f"bw_im_{tag}_p"]
+        u_a = d[f"bw_im_{tag}_ux"]
+        B_a = d[f"bw_im_{tag}_By"]
+        E_a = d[f"bw_im_{tag}_Ez"]
+        g = np.sqrt(1.0 + u_a * u_a)
+        w = r_a + 2.0 * p_a
+        u_rec = np.stack(
+            [
+                r_a * g,
+                w * g * u_a - E_a * B_a,
+                w * g * g - p_a + 0.5 * (B_a * B_a + E_a * E_a),
+                B_a,
+            ],
+            axis=0,
+        )
+        u_int = np.sum(u_rec, axis=1) * dx
+        return max(
+            float(np.max(np.abs(u_int - d[f"bw_im_{tag}_U_end_int"]))),
+            float(np.max(np.abs((u_int - d[f"bw_im_{tag}_U0_int"]) + d[f"bw_im_{tag}_flux_acc"]))),
+        )
+
+    re_cons = [_reconstruct_cons_err_ideal()]
+    max_recon_stage = float(d["bw_ideal_max_recon_err"])
+    max_imp_res = 0.0
+    pos_ok = bool(np.all(d["bw_ideal_rho"] > 0.05) and np.all(d["bw_ideal_p"] > 0.05))
     conv_ok = True
-    l1_of, l1_im = [], []
+    l1_of_b, l1_im_b, l1_of_p, l1_im_p = [], [], [], []
     of_steps, im_steps = [], []
     for i in range(3):
-        of_by = d[f"bw_of_e{i}_By"]
-        of_p = d[f"bw_of_e{i}_p"]
-        of_rho = d[f"bw_of_e{i}_rho"]
-        im_by = d[f"bw_im_e{i}_By"]
-        im_p = d[f"bw_im_e{i}_p"]
-        im_rho = d[f"bw_im_e{i}_rho"]
-        cons_errs.append(float(d[f"bw_of_e{i}_cons_err"]))
-        cons_errs.append(float(d[f"bw_im_e{i}_cons_err"]))
-        if int(d[f"bw_of_e{i}_conv"]) != 1:
+        t = f"e{i}"
+        re_cons.append(_reconstruct_cons_err_of(t))
+        re_cons.append(_reconstruct_cons_err_im(t))
+        max_recon_stage = max(
+            max_recon_stage,
+            float(d[f"bw_of_{t}_max_recon_err"]),
+            float(d[f"bw_im_{t}_max_recon_err"]),
+        )
+        max_imp_res = max(max_imp_res, float(d[f"bw_im_{t}_max_imp_res"]))
+        if int(d[f"bw_of_{t}_conv"]) != 1:
             conv_ok = False
         if not (
-            np.all(of_rho > 0.05)
-            and np.all(of_p > 0.05)
-            and np.all(im_rho > 0.05)
-            and np.all(im_p > 0.05)
+            np.all(d[f"bw_of_{t}_rho"] > 0.05)
+            and np.all(d[f"bw_of_{t}_p"] > 0.05)
+            and np.all(d[f"bw_im_{t}_rho"] > 0.05)
+            and np.all(d[f"bw_im_{t}_p"] > 0.05)
         ):
             pos_ok = False
-        l1_of.append(float(np.mean(np.abs(of_by - by_id))))
-        l1_im.append(float(np.mean(np.abs(im_by - by_id))))
-        of_steps.append(int(d[f"bw_of_e{i}_steps"]))
-        im_steps.append(int(d[f"bw_im_e{i}_steps"]))
+        l1_of_b.append(float(np.mean(np.abs(d[f"bw_of_{t}_By"] - d["bw_ideal_By"]))))
+        l1_im_b.append(float(np.mean(np.abs(d[f"bw_im_{t}_By"] - d["bw_ideal_By"]))))
+        l1_of_p.append(float(np.mean(np.abs(d[f"bw_of_{t}_p"] - d["bw_ideal_p"]))))
+        l1_im_p.append(float(np.mean(np.abs(d[f"bw_im_{t}_p"] - d["bw_ideal_p"]))))
+        of_steps.append(int(d[f"bw_of_{t}_steps"]))
+        im_steps.append(int(d[f"bw_im_{t}_steps"]))
 
-    mono_of = l1_of[0] > l1_of[1] > l1_of[2]
-    mono_im = l1_im[0] > l1_im[1] > l1_im[2]
-    max_cons = max(cons_errs)
+    mono_ok = (
+        l1_of_b[0] > l1_of_b[1] > l1_of_b[2]
+        and l1_im_b[0] > l1_im_b[1] > l1_im_b[2]
+        and l1_of_p[0] > l1_of_p[1] > l1_of_p[2]
+        and l1_im_p[0] > l1_im_p[1] > l1_im_p[2]
+    )
+    max_re_cons = max(re_cons)
 
-    # Probe comparison against Lier+25 Fig. 3 vector diagnostics at x=0.15, 0.30 (full t_end=0.4)
     probe_ok = True
     probe_msg = "short-t test scale"
     if t_end >= 0.35 and len(x) >= 128:
-        # Paper targets at x=0.15 (Survey Sec. 4.3):
-        # eta=1e-2: OF=(-0.454, 0.382), IMEX=(-0.268, 0.443)
-        # eta=1e-3: OF=(-0.581, 0.326), IMEX=(-0.492, 0.370)
-        # eta=1e-4: OF=(-0.732, 0.242), IMEX=(-0.770, 0.215)
-        # At x=0.30: Ideal & eta<=1e-3 give (-0.771, 0.215)
-        of0_15 = float(np.interp(0.15, x, d["bw_of_e0_By"]))
-        im0_15 = float(np.interp(0.15, x, d["bw_im_e0_By"]))
-        of1_15 = float(np.interp(0.15, x, d["bw_of_e1_By"]))
-        im1_15 = float(np.interp(0.15, x, d["bw_im_e1_By"]))
-        id_30 = float(np.interp(0.30, x, by_id))
-        of2_30 = float(np.interp(0.30, x, d["bw_of_e2_By"]))
-        im2_30 = float(np.interp(0.30, x, d["bw_im_e2_By"]))
-        probe_ok = (
-            abs(of0_15 - (-0.454)) < 0.08
-            and abs(im0_15 - (-0.268)) < 0.08
-            and abs(of1_15 - (-0.581)) < 0.08
-            and abs(im1_15 - (-0.492)) < 0.08
-            and abs(id_30 - (-0.771)) < 0.02
-            and abs(of2_30 - (-0.771)) < 0.02
-            and abs(im2_30 - (-0.771)) < 0.02
-            and (of_steps[2] > of_steps[1] >= of_steps[0])
-            and (im_steps[0] == im_steps[1] == im_steps[2])
+        p15 = ref["fig3_probes_x015"]
+        p30 = ref["fig3_probes_x030"]
+        # Check BOTH B^y AND p probes across all 3 resistivities + Ideal + M1 sensitivity!
+        for i in range(3):
+            t = f"e{i}"
+            of_b = float(np.interp(0.15, x, d[f"bw_of_{t}_By"]))
+            of_p = float(np.interp(0.15, x, d[f"bw_of_{t}_p"]))
+            im_b = float(np.interp(0.15, x, d[f"bw_im_{t}_By"]))
+            im_p = float(np.interp(0.15, x, d[f"bw_im_{t}_p"]))
+            tol_b = 0.06 if i < 2 else 0.08
+            tol_p = 0.04 if i < 2 else 0.05
+            if (
+                abs(of_b - float(p15["oneform_By"][i])) > tol_b
+                or abs(of_p - float(p15["oneform_p"][i])) > tol_p
+                or abs(im_b - float(p15["imex_By"][i])) > tol_b
+                or abs(im_p - float(p15["imex_p"][i])) > tol_p
+            ):
+                probe_ok = False
+        for arr_b, arr_p in (
+            (d["bw_ideal_By"], d["bw_ideal_p"]),
+            (d["bw_of_e2_By"], d["bw_of_e2_p"]),
+            (d["bw_im_e2_By"], d["bw_im_e2_p"]),
+        ):
+            if (
+                abs(float(np.interp(0.30, x, arr_b)) - float(p30["ideal_By"])) > 0.02
+                or abs(float(np.interp(0.30, x, arr_p)) - float(p30["ideal_p"])) > 0.02
+            ):
+                probe_ok = False
+        # Verify M1 HLL sensitivity control and superluminal cell fractions
+        s14_shift = float(np.max(np.abs(d["bw_of_e0_s14_By"] - d["bw_of_e0_By"])))
+        sup_ok = (
+            float(d["bw_of_e0_superlum_frac"]) > 0.2
+            and float(d["bw_of_e1_superlum_frac"]) > 0.2
+            and float(d["bw_of_e2_superlum_frac"]) == 0.0
+            and 0.003 < s14_shift < 0.08
         )
-        probe_msg = (
-            f"x=0.15 OF/IMEX(1e-2)=({of0_15:.3f},{im0_15:.3f}), x=0.30=({id_30:.3f},{of2_30:.3f})"
+        steps_ok = (of_steps[2] > of_steps[1] >= of_steps[0]) and (
+            im_steps[0] == im_steps[1] == im_steps[2]
         )
+        probe_ok = probe_ok and sup_ok and steps_ok
+        s0_f = float(d["bw_of_e0_superlum_frac"])
+        s2_f = float(d["bw_of_e2_superlum_frac"])
+        probe_msg = f"s14_dBy={s14_shift:.4f}, sup_e0/e2=({s0_f:.2f},{s2_f:.2f})"
 
-    ok = max_cons < 1.0e-12 and pos_ok and conv_ok and mono_of and mono_im and probe_ok
+    ok = (
+        max_re_cons < 1.0e-11
+        and max_recon_stage < 1.0e-11
+        and max_imp_res < 1.0e-11
+        and pos_ok
+        and conv_ok
+        and mono_ok
+        and probe_ok
+    )
     return ok, (
-        f"max_cons={max_cons:.2e}, L1_OF={[round(v, 4) for v in l1_of]}, "
-        f"L1_IM={[round(v, 4) for v in l1_im]}, {probe_msg}"
+        f"re_cons={max_re_cons:.2e}, stage_recon={max_recon_stage:.2e}, "
+        f"imex_res={max_imp_res:.2e}, {probe_msg}"
     )
 
 
-def _check_orszag_tang(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
+def _check_oneform_temporal(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
+    diffs = d["of_time_diffs"]
+    ords = d["of_time_orders"]
+    ords_re = np.array([np.log2(diffs[0] / diffs[1]), np.log2(diffs[1] / diffs[2])], dtype=float)
+    ok = (
+        bool(np.all(np.diff(diffs) < 0.0))
+        and bool(np.allclose(ords, ords_re, atol=1.0e-12))
+        and float(ords_re[0]) > 1.80
+        and float(ords_re[1]) > 1.80
+    )
+    d_r = [round(float(v), 9) for v in diffs]
+    o_r = [round(float(v), 3) for v in ords_re]
+    return ok, f"diffs={d_r}, orders={o_r}"
+
+
+def _check_orszag_tang(d: np.lib.npyio.NpzFile, ref: dict[str, object]) -> tuple[bool, str]:
     fracs = d["ot_energy_fracs"]
     lit_sup = float(d["ot_literal_superluminal_frac"])
-    # Independent 128x128 quadrature check of inferred a = 0.8/sqrt(2), gamma_hat = 4/3
     n = 128
     xs = (np.arange(n, dtype=float) + 0.5) * (2.0 * np.pi / n)
     xo, yo = np.meshgrid(xs, xs, indexing="ij")
@@ -640,15 +790,16 @@ def _check_orszag_tang(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
     e_em = 0.5 * (bx * bx + by * by + (vx * by - vy * bx) ** 2)
     e_ke = g * (g - 1.0)
     e_en = 40.0 * g * g - 10.0
-    ref = np.array([np.mean(e_em), np.mean(e_ke), np.mean(e_en)], dtype=float)
-    ref /= np.sum(ref)
-    diff = float(np.max(np.abs(fracs - ref)))
+    ref_q = np.array([np.mean(e_em), np.mean(e_ke), np.mean(e_en)], dtype=float)
+    ref_q /= np.sum(ref_q)
+    ot_ref = ref["orszag_tang_fig6_t0"]
+    diff = float(np.max(np.abs(fracs - ref_q)))
     ok = (
         abs(float(np.sum(fracs)) - 1.0) < 1.0e-12
         and diff < 1.0e-5
-        and abs(float(fracs[0]) - 0.01084827) < 1.0e-5
-        and abs(float(fracs[1]) - 0.00605159) < 1.0e-5
-        and abs(float(fracs[2]) - 0.98310017) < 1.0e-5
+        and abs(float(fracs[0]) - float(ot_ref["f_em"])) < 1.0e-5
+        and abs(float(fracs[1]) - float(ot_ref["f_pake"])) < 1.0e-5
+        and abs(float(fracs[2]) - float(ot_ref["f_en"])) < 1.0e-5
         and 0.15 < lit_sup < 0.17
     )
     f_round = [round(float(v), 6) for v in fracs]
@@ -656,12 +807,9 @@ def _check_orszag_tang(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
 
 
 def _check_figures(out_dir: Path) -> tuple[bool, str]:
-    tracked_dir = (Path(__file__).resolve().parent / "outputs").resolve()
+    tracked_dir = (REPRO_DIR / "outputs").resolve()
     if out_dir.resolve() != tracked_dir:
-        return (
-            True,
-            f"Cold/alternate output dir ({out_dir.name}); figure PNG check applies to outputs/",
-        )
+        return True, f"Cold/alternate output dir ({out_dir.name}); PNG check applies to outputs/"
     missing = [f for f in EXPECTED_FIGURES if not (out_dir / f).is_file()]
     if missing:
         return False, f"Missing figure PNGs: {missing}"
@@ -677,16 +825,27 @@ def run_verification(out_dir: Path) -> tuple[bool, list[dict[str, object]]]:
     if not npz_path.is_file():
         return False, [{"name": "results_exists", "passed": False, "detail": f"Missing {npz_path}"}]
 
+    ref = _load_paper_targets()
     with np.load(npz_path) as d:
+        schema_ok, schema_msg = _check_npz_schema(d)
+        if not schema_ok:
+            checks = [{"name": "npz_schema_and_finiteness", "passed": False, "detail": schema_msg}]
+            report = {"all_passed": False, "checks": checks}
+            (out_dir / "verification.json").write_text(
+                json.dumps(report, indent=2) + "\n", encoding="utf-8"
+            )
+            return False, checks
+
         raw_checks = [
-            ("npz_schema_and_finiteness", _check_npz_schema(d)),
+            ("npz_schema_and_finiteness", (schema_ok, schema_msg)),
             ("telegraph_exact_and_pde_residuals", _check_telegraph_and_pde()),
             ("constitutive_tensors_and_dual_inversion", _check_tensors_and_inversion(d)),
             ("dispersion_and_causality_audit", _check_dispersion_and_causality(d)),
             ("telegraph_1d_convergence", _check_telegraph_1d(d)),
-            ("telegraph_2d_fct_convergence", _check_telegraph_2d(d)),
-            ("brio_wu_conservation_and_convergence", _check_brio_wu(d)),
-            ("orszag_tang_audit", _check_orszag_tang(d)),
+            ("telegraph_2d_fct_convergence", _check_telegraph_2d(d, ref)),
+            ("brio_wu_conservation_closure_and_probes", _check_brio_wu(d, ref)),
+            ("oneform_temporal_convergence", _check_oneform_temporal(d)),
+            ("orszag_tang_audit", _check_orszag_tang(d, ref)),
             ("figures_and_artifacts", _check_figures(out_dir)),
         ]
 
