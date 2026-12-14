@@ -195,6 +195,22 @@ def test_built_site_html_has_no_raw_math_or_fail_badges(tmp_path: pathlib.Path) 
 
     assert not all_issues, "Built HTML audit failed:\n" + "\n".join(all_issues)
 
+    # Confirm Toolkit index and reproduction pages expose direct GitHub source & pip install
+    tk_html = (site_dir / "toolkit" / "index.html").read_text(encoding="utf-8")
+    tk_text = re.sub(r"<[^>]+>", "", tk_html)
+    assert "pip install git+https://github.com/HW-SI/AstroLab.git" in tk_text
+    assert "https://github.com/HW-SI/AstroLab/blob/main/astrolab/rmhd_waves.py" in tk_html
+    rmhd_html = (
+        site_dir / "reproductions" / "2025_resistive_rmhd_without_ampere" / "index.html"
+    ).read_text(encoding="utf-8")
+    rmhd_text = re.sub(r"<[^>]+>", "", rmhd_html)
+    assert "Source on GitHub" in rmhd_html
+    assert (
+        "python reproductions/2025_resistive_rmhd_without_ampere/main.py --scale default"
+        in rmhd_text
+    )
+    assert "python reproductions/2025_resistive_rmhd_without_ampere/figures.py" in rmhd_text
+
 
 def test_gallery_card_citation_uses_author_year_journal() -> None:
     """Gallery card metadata displays Author (Year) · Journal instead of raw arXiv IDs."""

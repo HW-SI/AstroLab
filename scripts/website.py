@@ -395,6 +395,36 @@ def _verification_table_md(folder: pathlib.Path) -> tuple[str, list[str]]:
     return kpi, lines
 
 
+REPO_URL = "https://github.com/HW-SI/AstroLab"
+GITHUB_TREE = f"{REPO_URL}/tree/main"
+GITHUB_BLOB = f"{REPO_URL}/blob/main"
+
+CITATION_LINK_SEP = " · "
+
+
+def _repro_run_commands(folder: pathlib.Path, slug: str) -> str:
+    """Build exact, runnable reproduction commands for a given paper folder."""
+    main_src = (
+        (folder / "main.py").read_text(encoding="utf-8") if (folder / "main.py").exists() else ""
+    )
+    fig_path = folder / "figures.py"
+    needs_fig_step = (
+        fig_path.exists()
+        and 'if __name__ == "__main__"' in fig_path.read_text(encoding="utf-8")
+        and "import figures" not in main_src
+        and "from figures import" not in main_src
+    )
+    cmds = [
+        f"git clone {REPO_URL}.git && cd AstroLab",
+        "pip install -e .",
+        f"python reproductions/{slug}/main.py --scale default",
+    ]
+    if needs_fig_step:
+        cmds.append(f"python reproductions/{slug}/figures.py")
+    cmds.append(f"python reproductions/{slug}/verify.py")
+    return "\n".join(cmds)
+
+
 def _render_reproduction_page(r: dict) -> str:
     slug = r["_slug"]
     folder: pathlib.Path = r["_dir"]
@@ -423,6 +453,8 @@ def _render_reproduction_page(r: dict) -> str:
     citation_bits = [b for b in [authors, journal, f"arXiv:{arxiv}" if arxiv else ""] if b]
     if url:
         citation_bits.append(f'<a href="{html.escape(url)}" target="_blank">Paper Link</a>')
+    gh_folder = f"{GITHUB_TREE}/reproductions/{slug}"
+    citation_bits.append(f'<a href="{html.escape(gh_folder)}" target="_blank">Source on GitHub</a>')
     if citation_bits:
         lines.append(f'<div class="al-citation">{" · ".join(citation_bits)}</div>')
         lines.append("")
@@ -480,7 +512,9 @@ def _render_reproduction_page(r: dict) -> str:
         if comps:
             c_items = [
                 f'<li><a href="../../toolkit/{c.removeprefix("astrolab.")}/">'
-                f"<code>{html.escape(c)}</code></a></li>"
+                f"<code>{html.escape(c)}</code></a> "
+                f'(<a href="{GITHUB_BLOB}/astrolab/{c.removeprefix("astrolab.")}.py" '
+                'target="_blank">GitHub</a>)</li>'
                 for c in comps
             ]
             lines.append(
@@ -489,8 +523,42 @@ def _render_reproduction_page(r: dict) -> str:
                 f'<ul>{"".join(c_items)}</ul>'
                 "</div>"
             )
+        src_links = [
+            f'<li><a href="{GITHUB_BLOB}/reproductions/{slug}/{fname}" target="_blank">'
+            f"<code>{fname}</code></a></li>"
+            for fname in ("main.py", "figures.py", "verify.py")
+            if (folder / fname).exists()
+        ]
+        if src_links:
+            lines.append(
+                '<div class="al-asset-card">'
+                "<h4>Reproduction Source (GitHub)</h4>"
+                f'<ul>{"".join(src_links)}</ul>'
+                "</div>"
+            )
         lines.append("</div>")
         lines.append("")
+
+    # Quick Start install & reproduce commands
+    run_cmds = _repro_run_commands(folder, slug)
+    lines.extend(
+        [
+            '??? tip "Quick Start: Install `astrolab` or Run This Reproduction Locally"',
+            "",
+            "    Install only the reusable `astrolab` toolkit:",
+            "",
+            "    ```bash",
+            f"    pip install git+{REPO_URL}.git",
+            "    ```",
+            "",
+            "    Or clone and run this full reproduction + verification cold:",
+            "",
+            "    ```bash",
+            "\n".join(f"    {ln}" for ln in run_cmds.splitlines()),
+            "    ```",
+            "",
+        ]
+    )
 
     # 2. Reproduced Figures + Downloadable Artifacts
     if fig_outputs or data_outputs:
@@ -728,12 +796,21 @@ def on_files(files, config):
     tk_lines = [
         "# Toolkit Reference (`astrolab`)",
         "",
-        "Reusable scientific primitives extracted from paper reproductions.",
+        "Reusable scientific primitives extracted from paper reproductions "
+        f"([browse `astrolab/` on GitHub]({GITHUB_TREE}/astrolab)).",
+        "",
+        "## Quick Install",
+        "",
+        "```bash",
+        f"pip install git+{REPO_URL}.git",
+        "```",
+        "",
+        "## Public Modules",
         "",
     ]
     tk_nav: list = ["toolkit/index.md"]
     if components:
-        tk_lines.extend(["| Module | Used By (Fan-in) |", "|---|---|"])
+        tk_lines.extend(["| Module | Used By (Fan-in) | Source |", "|---|---|---|"])
         for comp in components:
             short = comp.removeprefix("astrolab.")
             users = fan_in.get(comp, [])
@@ -742,10 +819,20 @@ def on_files(files, config):
                 if users
                 else "—"
             )
-            tk_lines.append(f"| [`{comp}`]({short}.md) | {len(users)} ({user_str}) |")
+            gh_src = f"{GITHUB_BLOB}/astrolab/{short}.py"
+            tk_lines.append(
+                f"| [`{comp}`]({short}.md) | {len(users)} ({user_str}) | "
+                f"[`{short}.py`]({gh_src}) |"
+            )
 
             comp_md = (
-                f"# `{comp}`\n\n" f"**Used by ({len(users)}):** {user_str}\n\n" f"::: {comp}\n"
+                f"# `{comp}`\n\n"
+                f"**Used by ({len(users)}):** {user_str} · "
+                f"[View source on GitHub]({gh_src})\n\n"
+                "```bash\n"
+                f"pip install git+{REPO_URL}.git\n"
+                "```\n\n"
+                f"::: {comp}\n"
             )
             files.append(_generated_file(f"toolkit/{short}.md", comp_md, config))
             tk_nav.append({comp: f"toolkit/{short}.md"})
