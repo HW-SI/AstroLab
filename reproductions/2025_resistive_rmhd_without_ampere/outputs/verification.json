@@ -52,7 +52,7 @@
     {
       "name": "figures_and_artifacts",
       "ok": true,
-      "detail": "All 4 figures present and non-trivial (KiB): {'fig1_boosted_telegraph_1d.png': 170.1, 'fig2_rotated_telegraph_2d_convergence.png': 208.8, 'fig3_brio_wu_shock_comparison.png': 223.1, 'fig4_dispersion_causality_audit.png': 292.2}"
+      "detail": "All 4 figures present and non-trivial (KiB): {'fig1_boosted_telegraph_1d.png': 180.2, 'fig2_rotated_telegraph_2d_convergence.png': 208.8, 'fig3_brio_wu_shock_comparison.png': 287.2, 'fig4_dispersion_causality_audit.png': 292.2}"
     }
   ]
 }

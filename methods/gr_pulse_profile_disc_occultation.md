@@ -3,7 +3,7 @@
 - **Tags**: `compact-objects`, `accretion-physics`, `statistical-inference`, `numerical-methods`
 - **Source Reproduction(s)**: `reproductions/2026_amsp_disc_occultation_pulse_profiles/`
 - **Primary Reference(s)**: Mao, Dorsman, Watts, Salmi, Poutanen & Li (2026), *MNRAS* 554(1), `arXiv:2606.14493`; AlGendy & Morsink (2014); Bogdanov et al. (2019); Beloborodov (2002); Ibragimov & Poutanen (2009)
-- **Linked Toolkit Components**: `astrolab.gr_pulse_profile`
+- **Linked Toolkit Components**: `astrolab.schwarzschild_rays`, `astrolab.pulse_profile`
 - **Verification Level**: `L4`
 
 ## 1. Core Idea (What Problem It Solves)
@@ -12,7 +12,7 @@ In accreting millisecond X-ray pulsars (AMXPs), gravitational light bending arou
 
 ## 2. Mathematical & Physical Formulation
 
-All formulas use consistent geometric units (`km`, `s`, `rad`, `Hz`, $M_\odot$) with $r_{\rm s} = 2GM/c^2$ and $A(r) = 1 - r_{\rm s}/r$, as implemented in `astrolab.gr_pulse_profile`.
+All formulas use consistent geometric units (`km`, `s`, `rad`, `Hz`, $M_\odot$) with $r_{\rm s} = 2GM/c^2$ and $A(r) = 1 - r_{\rm s}/r$, as implemented in `astrolab.schwarzschild_rays` (oblate surface, null geodesics & disc crossings) and `astrolab.pulse_profile` (hotspot quadrature, two-spot transfer & Asimov bias grids).
 
 ### Oblate Schwarzschild Surface & Local Kinematics
 
@@ -59,7 +59,7 @@ For phase-integrated total flux (e.g., 4D Relative Obscuration scans), changing 
 ## 3. Assumptions & Failure Boundaries
 
 - **Physical regime where it holds**: Axisymmetric Schwarzschild exterior (no frame dragging or exterior mass quadrupole), geometrically thin, opaque, aligned equatorial disc extending from $R_{\rm in} > r_{\rm s}$ to infinity, single-image direct ray regime ($\Psi_{\max} < \pi$, i.e. $R \gtrsim 1.76\,r_{\rm s}$), and sub-luminal surface speed ($\beta < 1$).
-- **Asymptotic / analytic limits verified in `verify.py` and `tests/test_gr_pulse_profile.py`**:
+- **Asymptotic / analytic limits verified in `verify.py`, `tests/test_schwarzschild_rays.py`, and `tests/test_pulse_profile.py`**:
   - Flat-space ($r_{\rm s} \to 0$) recovers $\alpha = \psi_e$, $\mathcal{J} = 1$, $\Delta t = R(1-\cos\psi_e)/c$, and exact Cartesian line-plane intercepts.
   - Static isotropic spherical star integrates to exact $F_{\rm bol} D^2 = \pi I'_{\rm bol} A_R R^2$ ($< 10^{-4}$ error).
   - Exact Schwarzschild crossings match independent 8-digit geodesic solutions to $4\times 10^{-7}\,\mathrm{km}$; Beloborodov Eq. (2) vs. exact geodesic masks agree to $1.2\times 10^{-4}$ of mean flux on Mao et al. Fig. 2 and separate cleanly at the exact edge ($\phi = 84.208^\circ$).
@@ -87,10 +87,10 @@ For phase-integrated total flux (e.g., 4D Relative Obscuration scans), changing 
 
 ```python
 import numpy as np
-from astrolab import gr_pulse_profile as gp
+from astrolab import pulse_profile as pp
 
 # Paired unblocked vs. disc-occulted pulse profile for a southern hotspot (Mao et al. Fig. 2)
-prof = gp.compute_spot_pulse_profile(
+prof = pp.compute_spot_pulse_profile(
     mass_msun=1.4,
     r_eq_km=12.0,
     spin_hz=447.9,

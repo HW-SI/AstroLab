@@ -3,7 +3,7 @@
 - **Tags**: `compact-objects`, `plasma-physics`, `statistical-inference`
 - **Source Reproduction(s)**: `reproductions/2025_frb_two_screen_scintillation/`
 - **Primary Reference(s)**: Nimmo, Pleunis, Beniamini, Kumar et al. (2025), *Nature* 637, 48 (`arXiv:2406.11053`)
-- **Linked Toolkit Components**: `astrolab.scintillation`
+- **Linked Toolkit Components**: `astrolab.scintillation`, `astrolab.spectral_acf`
 - **Verification Level**: `L4`
 
 ## 1. Core Idea (What Problem It Solves)
@@ -12,7 +12,7 @@ When a compact radio transient (such as a fast radio burst or pulsar) traverses 
 
 ## 2. Mathematical & Physical Formulation
 
-All formulas follow strict SI units ($\mathrm{m}$, $\mathrm{s}$, $\mathrm{Hz}$, $\mathrm{rad}$) as implemented in `astrolab.scintillation`.
+All formulas follow strict SI units ($\mathrm{m}$, $\mathrm{s}$, $\mathrm{Hz}$, $\mathrm{rad}$) as implemented in `astrolab.scintillation` (lensing geometry & finite-source decoherence) and `astrolab.spectral_acf` (RFI-masked linear FFT ACF & blind Lorentzian fitting).
 
 ### Scattering Delay & Masked Spectral Autocorrelation
 
@@ -103,6 +103,7 @@ with $p = 1$ for a constant-size emission region ($\sigma_1 \propto \nu^{-1}$) a
 ```python
 import numpy as np
 from astrolab import scintillation as sc
+from astrolab import spectral_acf as sacf
 
 # 1. Two-screen coherence ceiling & lateral emission size at h = 11 kpc
 geom = sc.two_screen_geometry(
@@ -121,5 +122,5 @@ rng = np.random.default_rng(42)
 spec = sc.simulate_scintillated_spectrum(16384, 762.94, 60.3e3, rng, n_patches=1)
 mask = np.ones(spec.size, dtype=bool)
 mask[4000:5200] = False
-acf_out = sc.masked_spectral_acf(spec, df_hz=762.94, mask=mask, max_lag_bins=600)
+acf_out = sacf.masked_spectral_acf(spec, df_hz=762.94, mask=mask, max_lag_bins=600)
 ```

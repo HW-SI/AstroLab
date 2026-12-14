@@ -37,14 +37,13 @@ from scipy.integrate import quad
 from scipy.special import kv
 
 from astrolab._io import add_output_argument, output_directory
-from astrolab.jet_timing import (
+from astrolab.jet_synchrotron import (
     C_CGS,
     E_CHARGE_ESU,
     K_B_CGS,
     KPC_TO_CM,
     M_E_CGS,
     MJY_TO_CGS,
-    ZDCFResult,
     beta_from_gamma,
     equipartition_jet_base,
     invert_jet_speed_from_lag,
@@ -53,9 +52,8 @@ from astrolab.jet_timing import (
     photosphere_distance,
     propagation_lag,
     two_sided_flux_ratio,
-    zdcf,
-    zdcf_peak_likelihood,
 )
+from astrolab.time_series_ccf import ZDCFResult, zdcf, zdcf_peak_likelihood
 
 EXPECTED_KEYS = {
     "beta_hist_centers",

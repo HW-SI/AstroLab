@@ -22,9 +22,9 @@ from pathlib import Path
 
 import numpy as np
 from scipy.optimize import minimize
-from scipy.special import gammaln
 
-from astrolab import gr_pulse_profile as gp
+from astrolab import pulse_profile as pp
+from astrolab import schwarzschild_rays as sr
 from astrolab._io import add_output_argument, output_directory
 
 SCALES: dict[str, dict[str, int]] = {
@@ -80,81 +80,6 @@ BIAS_TOTAL_COUNTS: float = 1.5e5
 PARENT_SEED: int = 260614493
 
 
-def _poisson_nll(counts: np.ndarray, model: np.ndarray) -> float:
-    """Exact Poisson negative log-likelihood for finite positive expected counts."""
-    lam = np.maximum(model, 1e-12)
-    return float(-np.sum(counts * np.log(lam) - lam - gammaln(counts + 1.0)))
-
-
-def _two_spot_bolometric(
-    mass_msun: float,
-    r_eq_km: float,
-    inc_rad: float,
-    theta_p_rad: float,
-    theta_s_rad: float,
-    zeta_p_rad: float,
-    zeta_s_rad: float,
-    r_in_km: float,
-    n_ph: int,
-    n_rad: int,
-    n_az: int,
-    oblate: bool = True,
-    beam_h: float = 0.0,
-    crossing_method: str = "beloborodov",
-    phase_shift: float = 0.0,
-    ray_table: gp.SchwarzschildRayTable | None = None,
-    oblate_cache: gp.OblateRayCache | None = None,
-) -> dict[str, np.ndarray]:
-    """Sum antipodal primary + secondary bolometric profiles (paired unblocked & blocked)."""
-    p1 = gp.compute_spot_pulse_profile(
-        mass_msun,
-        r_eq_km,
-        SPIN_HZ,
-        inc_rad,
-        theta_p_rad,
-        0.0,
-        zeta_p_rad,
-        r_in_km,
-        n_phases=n_ph,
-        n_radial=n_rad,
-        n_azim=n_az,
-        oblate=oblate,
-        beam_h=beam_h,
-        crossing_method=crossing_method,
-        ray_table=ray_table,
-        oblate_cache=oblate_cache,
-        phase_shift=phase_shift,
-    )
-    p2 = gp.compute_spot_pulse_profile(
-        mass_msun,
-        r_eq_km,
-        SPIN_HZ,
-        inc_rad,
-        theta_s_rad,
-        np.pi,
-        zeta_s_rad,
-        r_in_km,
-        n_phases=n_ph,
-        n_radial=n_rad,
-        n_azim=n_az,
-        oblate=oblate,
-        beam_h=beam_h,
-        crossing_method=crossing_method,
-        ray_table=ray_table,
-        oblate_cache=oblate_cache,
-        phase_shift=phase_shift,
-    )
-    return {
-        "phases": p1["phases"],
-        "p1_no": p1["flux_no_occ"],
-        "p1_occ": p1["flux_occ"],
-        "p2_no": p2["flux_no_occ"],
-        "p2_occ": p2["flux_occ"],
-        "tot_no": p1["flux_no_occ"] + p2["flux_no_occ"],
-        "tot_occ": p1["flux_occ"] + p2["flux_occ"],
-    }
-
-
 def _run_fixed_geom_bias_diagnostic(
     theta_p_rad: float,
     inc_rad: float,
@@ -165,19 +90,21 @@ def _run_fixed_geom_bias_diagnostic(
     """Fixed-geometry (M, R_eq) Asimov + repeated-Poisson misspecification slice diagnostic.
 
     Holds spot geometry fixed at the injected values and evaluates exact normalized 32-phase-bin
-    templates (`16 x 20` cap mesh, `1.5e5` total counts) over a dense `(M, R_eq)` grid in
+    templates (`14 x 18` cap mesh, `1.5e5` total counts) over a dense `(M, R_eq)` grid in
     `[0.85, 1.95] Msun x [9.5, 14.5] km` for both matched (With Occ) and misspecified (No Occ)
-    models. Fits multi-start Nelder-Mead MLEs on Asimov data and `n_trials` Poisson draws.
+    models. Fits continuous multi-start Nelder-Mead MLEs on the Asimov data and discrete grid-min
+    MLEs on `n_trials` repeated Poisson draws.
     """
     n_ph, n_r, n_a = 32, 14, 18
     th_s_true = np.pi - theta_p_rad
     z_true = np.radians(ZETA_BASE_DEG)
 
     # Generate Asimov (noiseless) occulted expected count profile at truth.
-    cache_t = gp.OblateRayCache(M_BASE_MSUN, R_EQ_BASE_KM, SPIN_HZ, oblate=True, n_r=12, n_psi=160)
-    truth = _two_spot_bolometric(
+    cache_t = pp.OblateRayCache(M_BASE_MSUN, R_EQ_BASE_KM, SPIN_HZ, oblate=True, n_r=12, n_psi=160)
+    truth = pp.two_spot_bolometric_profile(
         M_BASE_MSUN,
         R_EQ_BASE_KM,
+        SPIN_HZ,
         inc_rad,
         theta_p_rad,
         th_s_true,
@@ -201,14 +128,15 @@ def _run_fixed_geom_bias_diagnostic(
     valid_mr = np.zeros((n_grid, n_grid), dtype=bool)
 
     for i, m_v in enumerate(m_grid):
-        r_s = gp.schwarzschild_radius_km(float(m_v))
+        r_s = sr.schwarzschild_radius_km(float(m_v))
         for j, r_v in enumerate(r_grid):
             if float(r_v) <= 2.1 * r_s:
                 continue
-            oc = gp.OblateRayCache(float(m_v), float(r_v), SPIN_HZ, oblate=True, n_r=10, n_psi=128)
-            pr = _two_spot_bolometric(
+            oc = pp.OblateRayCache(float(m_v), float(r_v), SPIN_HZ, oblate=True, n_r=10, n_psi=128)
+            pr = pp.two_spot_bolometric_profile(
                 float(m_v),
                 float(r_v),
+                SPIN_HZ,
                 inc_rad,
                 theta_p_rad,
                 th_s_true,
@@ -226,17 +154,8 @@ def _run_fixed_geom_bias_diagnostic(
             tmpl_no[i, j] = pr["tot_no"] / float(np.sum(pr["tot_no"]))
             valid_mr[i, j] = True
 
-    def _eval_nll_grid(counts: np.ndarray, tmpl: np.ndarray) -> np.ndarray:
-        c_tot = float(np.sum(counts))
-        out = np.full((n_grid, n_grid), np.nan)
-        for i in range(n_grid):
-            for j in range(n_grid):
-                if valid_mr[i, j]:
-                    out[i, j] = _poisson_nll(counts, tmpl[i, j] * c_tot)
-        return out
-
-    nll_as_occ = _eval_nll_grid(lam_asimov, tmpl_occ)
-    nll_as_no = _eval_nll_grid(lam_asimov, tmpl_no)
+    nll_as_occ = pp.asimov_profile_likelihood_grid(lam_asimov, tmpl_occ, valid_mr)
+    nll_as_no = pp.asimov_profile_likelihood_grid(lam_asimov, tmpl_no, valid_mr)
     dnll_occ = nll_as_occ - np.nanmin(nll_as_occ)
     dnll_no = nll_as_no - np.nanmin(nll_as_no)
 
@@ -257,12 +176,13 @@ def _run_fixed_geom_bias_diagnostic(
             mv, rv = float(x[0]), float(x[1])
             if not (0.82 <= mv <= 1.98 and 9.2 <= rv <= 14.8):
                 return 1e12
-            if rv <= 2.1 * gp.schwarzschild_radius_km(mv):
+            if rv <= 2.1 * sr.schwarzschild_radius_km(mv):
                 return 1e12
-            oc = gp.OblateRayCache(mv, rv, SPIN_HZ, oblate=True, n_r=10, n_psi=128)
-            pr = _two_spot_bolometric(
+            oc = pp.OblateRayCache(mv, rv, SPIN_HZ, oblate=True, n_r=10, n_psi=128)
+            pr = pp.two_spot_bolometric_profile(
                 mv,
                 rv,
+                SPIN_HZ,
                 inc_rad,
                 theta_p_rad,
                 th_s_true,
@@ -277,7 +197,7 @@ def _run_fixed_geom_bias_diagnostic(
                 oblate_cache=oc,
             )
             f = pr["tot_occ"] if use_occ else pr["tot_no"]
-            return _poisson_nll(counts, f * (c_tot / float(np.sum(f))))
+            return pp.poisson_profile_nll(counts, f * (c_tot / float(np.sum(f))))
 
         best = None
         for x0 in starts:
@@ -305,8 +225,8 @@ def _run_fixed_geom_bias_diagnostic(
     tr_no = np.zeros((n_trials, 2))
     for k in range(n_trials):
         c_k = rng.poisson(lam_asimov).astype(np.float64)
-        go = _eval_nll_grid(c_k, tmpl_occ)
-        gn = _eval_nll_grid(c_k, tmpl_no)
+        go = pp.asimov_profile_likelihood_grid(c_k, tmpl_occ, valid_mr)
+        gn = pp.asimov_profile_likelihood_grid(c_k, tmpl_no, valid_mr)
         io, jo = np.unravel_index(int(np.nanargmin(go)), go.shape)
         in_, jn = np.unravel_index(int(np.nanargmin(gn)), gn.shape)
         tr_occ[k] = [m_grid[io], r_grid[jo]]
@@ -332,9 +252,9 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
     cfg = SCALES[scale_name]
     child_seeds = np.random.SeedSequence(PARENT_SEED).spawn(3)
 
-    r_s = gp.schwarzschild_radius_km(M_BASE_MSUN)
-    r_co = gp.corotation_radius_km(M_BASE_MSUN, SPIN_HZ)
-    surf_end = gp.oblate_surface(
+    r_s = sr.schwarzschild_radius_km(M_BASE_MSUN)
+    r_co = sr.corotation_radius_km(M_BASE_MSUN, SPIN_HZ)
+    surf_end = sr.oblate_surface(
         M_BASE_MSUN, R_EQ_BASE_KM, SPIN_HZ, np.array([0.0, 0.5 * np.pi]), oblate=True
     )
 
@@ -346,20 +266,21 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
     ray_s_r = np.zeros((4, n_tr))
     ray_s_th = np.zeros((4, n_tr))
     for idx, al_d in enumerate(alphas_deg):
-        tn = gp.trace_schwarzschild_ray(
+        tn = sr.trace_schwarzschild_ray(
             r_s, R_EQ_BASE_KM, np.radians(45.0), np.radians(al_d), 60.0, n_tr, bend_sign=+1.0
         )
-        ts = gp.trace_schwarzschild_ray(
+        ts = sr.trace_schwarzschild_ray(
             r_s, R_EQ_BASE_KM, np.radians(135.0), np.radians(al_d), 60.0, n_tr, bend_sign=-1.0
         )
         ray_n_r[idx], ray_n_th[idx] = tn["r_km"], tn["polar_rad"]
         ray_s_r[idx], ray_s_th[idx] = ts["r_km"], ts["polar_rad"]
 
     # 2. Fig. 2: Spherical-star cross-check (Beloborodov Eq. 2 vs exact geodesic mask).
-    tbl_sph = gp.SchwarzschildRayTable(r_s, R_EQ_BASE_KM, R_EQ_BASE_KM, n_alpha=256)
-    f2_eq2 = _two_spot_bolometric(
+    tbl_sph = sr.SchwarzschildRayTable(r_s, R_EQ_BASE_KM, R_EQ_BASE_KM, n_alpha=256)
+    f2_eq2 = pp.two_spot_bolometric_profile(
         M_BASE_MSUN,
         R_EQ_BASE_KM,
+        SPIN_HZ,
         np.radians(FIG2_INC_DEG),
         np.radians(FIG2_TH_P_DEG),
         np.radians(180.0 - FIG2_TH_P_DEG),
@@ -375,9 +296,10 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         phase_shift=FIG2_PHASE_SHIFT,
         ray_table=tbl_sph,
     )
-    f2_ex = _two_spot_bolometric(
+    f2_ex = pp.two_spot_bolometric_profile(
         M_BASE_MSUN,
         R_EQ_BASE_KM,
+        SPIN_HZ,
         np.radians(FIG2_INC_DEG),
         np.radians(FIG2_TH_P_DEG),
         np.radians(180.0 - FIG2_TH_P_DEG),
@@ -404,7 +326,7 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
     # 3. Fig. 3: 4D MC Relative Obscuration scan on oblate star (full zeta in (0, 90) deg).
     rng_scan = np.random.default_rng(child_seeds[0])
     n_scan = cfg["n_scan"]
-    cache_obl = gp.OblateRayCache(
+    cache_obl = pp.OblateRayCache(
         M_BASE_MSUN, R_EQ_BASE_KM, SPIN_HZ, oblate=True, n_r=20, n_psi=224
     )
     scan_cos_i = rng_scan.uniform(1e-4, 1.0 - 1e-6, size=n_scan)
@@ -417,7 +339,7 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
     scan_f_occ = np.zeros(n_scan)
 
     for k in range(n_scan):
-        f_no_k, f_oc_k = gp.compute_spot_flux_totals(
+        f_no_k, f_oc_k = pp.compute_spot_flux_totals(
             cache_obl,
             float(np.radians(scan_i_deg[k])),
             float(np.radians(scan_th_deg[k])),
@@ -442,9 +364,10 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
     th_b = float(np.arccos(SCEN_B_COS_TH_P))
     z_sc = np.radians(ZETA_BASE_DEG)
 
-    sc_a_iso = _two_spot_bolometric(
+    sc_a_iso = pp.two_spot_bolometric_profile(
         M_BASE_MSUN,
         R_EQ_BASE_KM,
+        SPIN_HZ,
         inc_sc,
         th_a,
         np.pi - th_a,
@@ -458,9 +381,10 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         beam_h=0.0,
         oblate_cache=cache_obl,
     )
-    sc_b_iso = _two_spot_bolometric(
+    sc_b_iso = pp.two_spot_bolometric_profile(
         M_BASE_MSUN,
         R_EQ_BASE_KM,
+        SPIN_HZ,
         inc_sc,
         th_b,
         np.pi - th_b,
@@ -474,9 +398,10 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         beam_h=0.0,
         oblate_cache=cache_obl,
     )
-    sc_a_beam = _two_spot_bolometric(
+    sc_a_beam = pp.two_spot_bolometric_profile(
         M_BASE_MSUN,
         R_EQ_BASE_KM,
+        SPIN_HZ,
         inc_sc,
         th_a,
         np.pi - th_a,
@@ -490,9 +415,10 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
         beam_h=0.5,
         oblate_cache=cache_obl,
     )
-    sc_b_beam = _two_spot_bolometric(
+    sc_b_beam = pp.two_spot_bolometric_profile(
         M_BASE_MSUN,
         R_EQ_BASE_KM,
+        SPIN_HZ,
         inc_sc,
         th_b,
         np.pi - th_b,

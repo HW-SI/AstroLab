@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
-from html.parser import HTMLParser
 import pathlib
 import re
 import subprocess
 import sys
+from html.parser import HTMLParser
 
 import pytest
 
@@ -194,3 +194,25 @@ def test_built_site_html_has_no_raw_math_or_fail_badges(tmp_path: pathlib.Path) 
             all_issues.append(f"{rel}: {issue}")
 
     assert not all_issues, "Built HTML audit failed:\n" + "\n".join(all_issues)
+
+
+def test_gallery_card_citation_uses_author_year_journal() -> None:
+    """Gallery card metadata displays Author (Year) · Journal instead of raw arXiv IDs."""
+    import website  # noqa: E402
+
+    sample = {
+        "authors": ["Kenzie Nimmo", "Ziggy Pleunis", "et al. (29 authors)"],
+        "year": 2025,
+        "journal": "Nature 637(8044), 48–51 (2025)",
+        "arxiv_id": "2406.11053",
+    }
+    cit = website._format_card_citation(sample)
+    assert cit == "Nimmo et al. (2025) · Nature"
+    assert "arXiv" not in cit
+
+    collab = {
+        "authors": ["H.E.S.S. Collaboration (F. Aharonian et al.)", "Laura Olivera-Nieto (lead)"],
+        "year": 2024,
+        "journal": "Science 383(6681), 402–406 (2024)",
+    }
+    assert website._format_card_citation(collab) == "H.E.S.S. / Olivera-Nieto (2024) · Science"

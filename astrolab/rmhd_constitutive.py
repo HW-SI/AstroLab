@@ -1,31 +1,40 @@
-"""Higher-form (one-form symmetry) resistive relativistic MHD primitives.
+"""Relativistic one-form (higher-form) resistive MHD constitutive layer.
 
-Implements clean-room Apache-2.0 physics and numerical building blocks for the
-BDNK-completed one-form resistive RMHD formulation of Lier, Jain, Armas & Porth
-(2025, Phys. Rev. D 112, 083059, arXiv:2501.04638):
+Clean-room Apache-2.0 tensor algebra and state conversion for the BDNK-completed
+one-form resistive RMHD formulation of Lier, Jain, Armas & Porth (2025,
+Phys. Rev. D 112, 083059, arXiv:2501.04638).
 
-- Exact rest-frame telegraph modes and real amplitudes across overdamped,
-  critical (4 r tau k^2 = 1), and oscillatory branches, plus exact Lorentz-
-  boosted 1D and rotated-boosted 2D analytic one-form telegraph solutions.
-- Relativistic tensor algebra in Minkowski signature (-, +, +, +) and
-  Heaviside-Lorentz units (c = 1, p_mag = b^2 / 2): orthogonal comoving
-  magnetic four-vector b^mu, ideal stress-energy T^{mu nu}, full isotropic
-  dissipative + BDNK one-form current J^{mu nu}, exact relaxation matrix M
-  and Sherman-Morrison inverse for the explicit magnetic source b_dot.
-- Full 11-component balance-law state conversion U = (D, m^k, E, B^k, b^k) and
-  both independent Appendix F conservative-to-primitive Newton-Raphson solvers:
-  ``3Dui`` (Eqs. F5-F6) and ``3D-Gamma-xi-bt`` (Eqs. F1-F4).
-- Linearized Alfvén cubic dispersion roots, repaired Appendix B Eq. (B9)
-  magnetosonic wavefront cubic (chi = rho) vs. printed typo (chi = 1), and
-  independent 6-variable generalized eigenproblem causality audit.
-- Second-order TVD Koren face reconstruction and HLL / Lax-Friedrichs flux.
+Conventions
+-----------
+- Minkowski signature ``(-, +, +, +)``, flat Cartesian lab frame, Heaviside-Lorentz
+  units with ``c = 1`` so that ``p_mag = b^2 / 2``.
+- Fluid velocity enters as the spatial four-velocity ``u^i = Gamma v^i``
+  (``Gamma = sqrt(1 + u^2)``); ``b^mu`` is the comoving magnetic four-vector
+  with ``u_mu b^mu = 0`` and ``b^t = (u . b) / Gamma``.
+- Ideal-gas closure ``w = rho + gamma_hat / (gamma_hat - 1) p`` with
+  ``gamma_hat > 1``.
+- Conserved 11-vector ``U = (D, m^k, E, B^k, b^k)`` where ``D = rho Gamma``,
+  ``(E, m^k) = T^{t mu}`` (total energy *including* rest mass), and
+  ``B^k = J^{tk}`` is the lab-frame field.
+- Isotropic resistivity ``r >= 0`` and BDNK relaxation time ``tau > 0``; the
+  explicit magnetic source ``b_dot`` exists only when the relaxation matrix
+  ``M`` is positive definite (``tau + (tau - r) u^2 > 0``).
+
+Contents
+--------
+- Orthogonal ``b^mu``, ideal stress-energy ``T^{mu nu}``, full isotropic
+  dissipative + BDNK one-form current ``J^{mu nu}``.
+- Relaxation matrix ``M`` and its exact Sherman-Morrison inverse for ``b_dot``.
+- Primitive-to-conserved packing and both independent Appendix F
+  conservative-to-primitive Newton-Raphson solvers: ``3Dui`` (Eqs. F5-F6)
+  and ``3D-Gamma-xi-bt`` (Eqs. F1-F4), each with an independent ``T^{t mu}``
+  reconstitution and thermal-pressure conditioning audit.
 
 References
 ----------
 - Lier, Jain, Armas & Porth (2025), Phys. Rev. D 112, 083059 (arXiv:2501.04638)
 - Grozdanov, Hofman & Iqbal (2017), Phys. Rev. D 95, 096003
 - Bemfica, Disconzi & Noronha (2018); Kovtun (2019) (BDNK causality)
-- Tóth (2000), J. Comput. Phys. 161, 605 (cell-centered FCT)
 """
 
 from __future__ import annotations
@@ -33,16 +42,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.linalg import eigvals
 
 __all__ = [
     "ETA_METRIC",
     "PrimitiveRecoveryResult",
-    "WavefrontAuditResult",
-    "telegraph_modes",
-    "telegraph_amplitude",
-    "boosted_telegraph_1d",
-    "rotated_boosted_telegraph_2d",
     "lorentz_from_u",
     "magnetic_four_vector",
     "ideal_stress_energy",
@@ -52,11 +55,6 @@ __all__ = [
     "primitive_to_conserved",
     "conserved_to_primitive_3dui",
     "conserved_to_primitive_scalar",
-    "alfven_dispersion_roots",
-    "magnetosonic_front_speeds",
-    "linearized_front_eigenvalues",
-    "koren_reconstruct_1d",
-    "hll_flux",
 ]
 
 ETA_METRIC: np.ndarray = np.diag([-1.0, 1.0, 1.0, 1.0])
@@ -76,20 +74,6 @@ class PrimitiveRecoveryResult:
     n_iter: np.ndarray
     recon_residual: np.ndarray
     p_condition: np.ndarray
-
-
-@dataclass(frozen=True)
-class WavefrontAuditResult:
-    """Linearized characteristic wavefront speeds and causality flags."""
-
-    c_s: float
-    v_a: float
-    c_tel: float
-    w_alfven: float
-    w_ms_roots: np.ndarray  # sorted non-negative real front speeds (NaN if complex)
-    max_speed: float
-    is_real: bool
-    is_causal: bool
 
 
 def _require_positive_scalar(value: float, name: str) -> float:
@@ -120,222 +104,11 @@ def _require_gamma_hat(gamma_hat: float) -> float:
     return gh
 
 
-def _require_cos_theta(cos_theta: float) -> float:
-    ct = float(cos_theta)
-    if not np.isfinite(ct) or abs(ct) > 1.0:
-        raise ValueError("cos_theta must be finite and satisfy |cos_theta| <= 1.")
-    return ct
-
-
 def _require_finite_array(arr: np.ndarray, name: str) -> np.ndarray:
     out = np.asarray(arr, dtype=float)
     if not np.all(np.isfinite(out)):
         raise ValueError(f"{name} must contain only finite values.")
     return out
-
-
-def _sinhc(x: np.ndarray) -> np.ndarray:
-    """Cancellation-free sinh(x) / x across small and moderate arguments."""
-    ax = np.abs(x)
-    x2 = x * x
-    small = 1.0 + x2 * (1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 / 5040.0))
-    safe = np.where(ax >= 1.0e-3, x, 1.0)
-    return np.where(ax >= 1.0e-3, np.sinh(safe) / safe, small)
-
-
-def telegraph_modes(k: float, r: float, tau: float) -> tuple[complex, complex]:
-    """Exact rest-frame telegraph eigenvalues s_+/- of tau s^2 + s + r k^2 = 0.
-
-    Uses the cancellation-free form ``s_+ = -2 r k^2 / (1 + sqrt(1 - 4 r tau k^2))``
-    in the overdamped regime so the slow diffusive limit ``s_+ -> -r k^2`` is
-    accurate down to arbitrarily small ``k``, and returns exact real repeated
-    roots at the critical boundary ``|1 - 4 r tau k^2| <= 1e-12``.
-    """
-    k_val = _require_finite_scalar(k, "k")
-    r_val = _require_nonnegative_scalar(r, "r")
-    tau_val = _require_positive_scalar(tau, "tau")
-
-    disc = 1.0 - 4.0 * r_val * tau_val * (k_val * k_val)
-    if abs(disc) <= 1.0e-12:
-        root = complex(-0.5 / tau_val, 0.0)
-        return root, root
-    if disc > 0.0:
-        rt = float(np.sqrt(disc))
-        s_fast = complex((-1.0 - rt) / (2.0 * tau_val), 0.0)
-        s_slow = complex((-2.0 * r_val * k_val * k_val) / (1.0 + rt), 0.0)
-        return s_slow, s_fast
-    theta = float(np.sqrt(-disc)) / (2.0 * tau_val)
-    real_part = -0.5 / tau_val
-    return complex(real_part, theta), complex(real_part, -theta)
-
-
-def telegraph_amplitude(
-    t: float | np.ndarray,
-    k: float,
-    r: float,
-    tau: float,
-    f0: float = 1.0,
-    g0: float = 0.0,
-) -> float | np.ndarray:
-    """Exact real rest-frame solution f(t) of tau f'' + f' + r k^2 f = 0.
-
-    Smoothly and accurately handles overdamped (4 r tau k^2 < 1), near-critical
-    and repeated critical roots (4 r tau k^2 = 1), and oscillatory (4 r tau k^2 > 1)
-    regimes without catastrophic cancellation.
-    """
-    t_arr = _require_finite_array(np.asarray(t, dtype=float), "t")
-    is_scalar = t_arr.ndim == 0
-    f0_v = _require_finite_scalar(f0, "f0")
-    g0_v = _require_finite_scalar(g0, "g0")
-    r_val = _require_nonnegative_scalar(r, "r")
-    tau_val = _require_positive_scalar(tau, "tau")
-    k_val = _require_finite_scalar(k, "k")
-
-    disc = 1.0 - 4.0 * r_val * tau_val * (k_val * k_val)
-    decay = np.exp(-t_arr / (2.0 * tau_val))
-    c1 = g0_v + f0_v / (2.0 * tau_val)
-    if abs(disc) <= 1.0e-12:
-        out = (f0_v + c1 * t_arr) * decay
-    elif disc > 0.0:
-        alpha = float(np.sqrt(disc)) / (2.0 * tau_val)
-        arg = alpha * t_arr
-        # Near-critical or moderate |alpha * t|: use cancellation-free cosh/sinhc form
-        near_mask = np.abs(arg) < 5.0
-        out_near = decay * (
-            f0_v * np.cosh(np.where(near_mask, arg, 0.0))
-            + c1 * t_arr * _sinhc(np.where(near_mask, arg, 0.0))
-        )
-        # Large |alpha * t|: use separated exponentials to avoid cosh/sinh overflow
-        s_slow, s_fast = telegraph_modes(k_val, r_val, tau_val)
-        sp, sm = s_slow.real, s_fast.real
-        t_far = np.where(near_mask, 0.0, t_arr)
-        out_far = (
-            (g0_v - sm * f0_v) * np.exp(sp * t_far) + (sp * f0_v - g0_v) * np.exp(sm * t_far)
-        ) / (sp - sm)
-        out = np.where(near_mask, out_near, out_far)
-    else:
-        theta = float(np.sqrt(-disc)) / (2.0 * tau_val)
-        # np.sinc(x) = sin(pi x)/(pi x) avoids division by tiny theta near critical boundary
-        out = decay * (f0_v * np.cos(theta * t_arr) + c1 * t_arr * np.sinc(theta * t_arr / np.pi))
-    return float(out) if is_scalar else out
-
-
-def _rest_wave_and_derivatives(
-    x_star: np.ndarray, t_star: np.ndarray, k: float, r: float, tau: float
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Evaluate f = exp(-t_*/(2 tau)) sin(k x_* - Theta t_*) and its (t_*, x_*) derivatives."""
-    k_val = _require_finite_scalar(k, "k")
-    r_val = _require_positive_scalar(r, "r")
-    tau_val = _require_positive_scalar(tau, "tau")
-    disc = 4.0 * r_val * tau_val * (k_val * k_val) - 1.0
-    if disc <= 0.0:
-        raise ValueError("Oscillatory telegraph wave requires 4 * r * tau * k^2 > 1.")
-    theta = float(np.sqrt(disc)) / (2.0 * tau_val)
-    env = np.exp(-t_star / (2.0 * tau_val))
-    phase = k_val * x_star - theta * t_star
-    s = np.sin(phase)
-    c = np.cos(phase)
-    f = env * s
-    f_t = env * (-s / (2.0 * tau_val) - theta * c)
-    f_x = env * (k_val * c)
-    return f, f_t, f_x
-
-
-def boosted_telegraph_1d(
-    x: np.ndarray,
-    t: float,
-    *,
-    u_x: float = 1.0,
-    k: float = float(2.0 * np.pi),
-    r: float = 0.1,
-    tau: float = 0.1,
-) -> dict[str, np.ndarray]:
-    """Exact Lorentz-boosted 1D one-form telegraph wave (Lier et al. 2025 Fig. 1).
-
-    Boosts the rest-frame solution ``b_*^y = exp(-t_*/(2 tau)) sin(k x_* - Theta t_*)``
-    along ``+x`` with spatial four-velocity ``u^x`` (``Gamma = sqrt(1 + (u^x)^2)``)
-    and returns lab-frame ``b_y``, ``B_y = J^{ty}``, and ``J_xy``.
-    """
-    x_arr = _require_finite_array(x, "x")
-    t_val = _require_finite_scalar(t, "t")
-    ux_val = _require_finite_scalar(u_x, "u_x")
-    r_val = _require_positive_scalar(r, "r")
-    tau_val = _require_positive_scalar(tau, "tau")
-    k_val = _require_finite_scalar(k, "k")
-    gamma = float(np.sqrt(1.0 + ux_val * ux_val))
-    t_star = gamma * t_val - ux_val * x_arr
-    x_star = gamma * x_arr - ux_val * t_val
-    f, f_t, f_x = _rest_wave_and_derivatives(x_star, t_star, k_val, r_val, tau_val)
-    a_term = f + tau_val * f_t  # J_*^{ty}
-    d_term = -r_val * f_x  # J_*^{xy}
-    b_lab_y = gamma * a_term + ux_val * d_term
-    j_lab_xy = ux_val * a_term + gamma * d_term
-    return {"b_y": f, "B_y": b_lab_y, "J_xy": j_lab_xy}
-
-
-def rotated_boosted_telegraph_2d(
-    x: np.ndarray,
-    y: np.ndarray,
-    t: float,
-    *,
-    tan_alpha: float = 2.0,
-    u_y: float = 0.5,
-    k: float = float(2.0 * np.pi),
-    r: float = 0.2,
-    tau: float = 0.2,
-) -> dict[str, np.ndarray]:
-    """Exact rotated, boosted 2D one-form telegraph wave (Lier et al. 2025 Fig. 2).
-
-    Evaluates the wave in rotated primed coordinates ``(x', y')`` with boost
-    ``u'^y = u_y`` along ``y'``, then rotates vectors and two-form components
-    back into the lab ``(x, y)`` frame. Satisfies ``div(B) = 0`` and
-    ``d_t B^x - d_y J^{xy} = 0``, ``d_t B^y + d_x J^{xy} = 0`` identically.
-    """
-    x_arr, y_arr = np.broadcast_arrays(_require_finite_array(x, "x"), _require_finite_array(y, "y"))
-    t_val = _require_finite_scalar(t, "t")
-    ta_val = _require_finite_scalar(tan_alpha, "tan_alpha")
-    uy_val = _require_finite_scalar(u_y, "u_y")
-    r_val = _require_positive_scalar(r, "r")
-    tau_val = _require_positive_scalar(tau, "tau")
-    k_val = _require_finite_scalar(k, "k")
-    alpha = float(np.arctan(ta_val))
-    ca, sa = float(np.cos(alpha)), float(np.sin(alpha))
-    xp = x_arr * ca + y_arr * sa
-    yp = y_arr * ca - x_arr * sa
-
-    gamma = float(np.sqrt(1.0 + uy_val * uy_val))
-    t_star = gamma * t_val - uy_val * yp
-    x_star = xp
-    f, f_t, f_x = _rest_wave_and_derivatives(x_star, t_star, k_val, r_val, tau_val)
-    a_term = f + tau_val * f_t  # J_*^{ty}
-    d_term = -r_val * f_x  # J_*^{xy}
-
-    # Boosted primed frame (boost along y')
-    bp_t = uy_val * f
-    bp_x = np.zeros_like(f)
-    bp_y = gamma * f
-    jp_tx = -uy_val * d_term
-    jp_ty = a_term
-    jp_xy = gamma * d_term  # scalar under 2D spatial rotation in xy plane
-
-    # Rotate spatial vectors forward by +alpha from primed to lab frame:
-    # v_x = v'_x cos(a) - v'_y sin(a), v_y = v'_x sin(a) + v'_y cos(a)
-    b_x = bp_x * ca - bp_y * sa
-    b_y = bp_x * sa + bp_y * ca
-    big_bx = jp_tx * ca - jp_ty * sa
-    big_by = jp_tx * sa + jp_ty * ca
-    u_lab_x = -uy_val * sa
-    u_lab_y = uy_val * ca
-    return {
-        "b_t": bp_t,
-        "b_x": b_x,
-        "b_y": b_y,
-        "B_x": big_bx,
-        "B_y": big_by,
-        "J_xy": jp_xy,
-        "u_x": np.full_like(f, u_lab_x),
-        "u_y": np.full_like(f, u_lab_y),
-    }
 
 
 def lorentz_from_u(u_vec: np.ndarray) -> np.ndarray:
@@ -1014,231 +787,3 @@ def conserved_to_primitive_scalar(
         recon_residual=recon_res.reshape(orig_shape),
         p_condition=p_cond.reshape(orig_shape),
     )
-
-
-def alfven_dispersion_roots(
-    rho: float,
-    p: float,
-    b0: float,
-    cos_theta: float,
-    kappa: float,
-    gamma_hat: float,
-    r: float,
-    tau: float,
-) -> np.ndarray:
-    """Compute the 3 exact complex roots s_omega = -i omega of the Alfvén cubic.
-
-    Solves ``(1 + tau s)(s^2 + a kappa^2) + r kappa^2 s = 0`` with
-    ``a = v_A^2 cos^2(theta)`` via the companion matrix eigenvalues.
-    """
-    rho_v = _require_positive_scalar(rho, "rho")
-    p_v = _require_positive_scalar(p, "p")
-    b0_v = _require_finite_scalar(b0, "b0")
-    cth = _require_cos_theta(cos_theta)
-    kap_v = _require_finite_scalar(kappa, "kappa")
-    gh = _require_gamma_hat(gamma_hat)
-    r_v = _require_nonnegative_scalar(r, "r")
-    tau_v = _require_positive_scalar(tau, "tau")
-    w0 = rho_v + (gh / (gh - 1.0)) * p_v
-    h_mag = b0_v * b0_v
-    v_a2 = h_mag / (w0 + h_mag)
-    a = v_a2 * (cth * cth)
-    k2 = kap_v * kap_v
-    comp = np.array(
-        [
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-            [-a * k2 / tau_v, -(a + r_v / tau_v) * k2, -1.0 / tau_v],
-        ],
-        dtype=float,
-    )
-    return eigvals(comp)
-
-
-def magnetosonic_front_speeds(
-    rho: float,
-    p: float,
-    b0: float,
-    cos_theta: float,
-    gamma_hat: float,
-    r: float,
-    tau: float,
-    *,
-    use_printed_typo: bool = False,
-) -> WavefrontAuditResult:
-    """Compute high-frequency Alfvén & magnetosonic wavefront speeds (Appendix B Eq. B9).
-
-    By default uses the density-consistent repaired Eq. (B9d) (``chi = rho``);
-    set ``use_printed_typo=True`` (``chi = 1``) only to reproduce the field-free
-    scaling discrepancy in L838 of arXiv:2501.04638v2.
-    """
-    rho_v = _require_positive_scalar(rho, "rho")
-    p_v = _require_positive_scalar(p, "p")
-    b0_v = _require_finite_scalar(b0, "b0")
-    cth = _require_cos_theta(cos_theta)
-    gh = _require_gamma_hat(gamma_hat)
-    r_v = _require_nonnegative_scalar(r, "r")
-    tau_v = _require_positive_scalar(tau, "tau")
-
-    m = gh - 1.0
-    h_mag = b0_v * b0_v
-    w0 = rho_v + (gh / m) * p_v
-    c_s = float(np.sqrt(gh * p_v / w0))
-    v_a = float(np.sqrt(h_mag / (w0 + h_mag)))
-    r_ratio = r_v / tau_v
-    c_tel = float(np.sqrt(r_ratio))
-    c_sq = cth * cth
-    s_sq = 1.0 - c_sq
-    w_alfven = float(np.sqrt(v_a * v_a * c_sq + r_ratio))
-
-    z = gh * p_v + m * rho_v
-    chi = 1.0 if use_printed_typo else rho_v
-
-    a0 = -(m**3) * (h_mag**2) * p_v * r_ratio * c_sq * s_sq
-    a1 = m * (
-        gh * gh * (p_v**3) * r_ratio
-        + m * gh * (p_v**2) * (rho_v * r_ratio + h_mag * (c_sq + r_ratio * (2.0 * s_sq + 1.0)))
-    ) + (m**2) * s_sq * (
-        h_mag * p_v * r_ratio * (h_mag * (m * c_sq + gh) + 3.0 * m * rho_v)
-        + m * (h_mag**2) * rho_v * r_ratio
-    )
-    a2 = -m * p_v * (
-        h_mag * (gh * p_v * (m * c_sq + 1.0) + m * rho_v) + gh * p_v * z
-    ) - r_ratio * z * (m * h_mag + gh * p_v + m * chi) * (m * h_mag * s_sq + p_v)
-    a3 = p_v * z * (m * h_mag + z)
-
-    x_roots = np.roots([a3, a2, a1, a0])
-    is_real = bool(
-        np.all(np.abs(np.imag(x_roots)) < 1.0e-10) and np.all(np.real(x_roots) >= -1.0e-11)
-    )
-    if is_real:
-        w_ms = np.sort(np.sqrt(np.maximum(0.0, np.real(x_roots))))
-        max_spd = float(max(w_alfven, float(np.max(w_ms))))
-    else:
-        w_ms = np.full(3, np.nan, dtype=float)
-        max_spd = np.nan
-
-    is_causal = bool(is_real and np.isfinite(max_spd) and max_spd <= 1.0 + 1.0e-12)
-    return WavefrontAuditResult(
-        c_s=c_s,
-        v_a=v_a,
-        c_tel=c_tel,
-        w_alfven=w_alfven,
-        w_ms_roots=w_ms,
-        max_speed=max_spd,
-        is_real=is_real,
-        is_causal=is_causal,
-    )
-
-
-def linearized_front_eigenvalues(
-    rho: float,
-    p: float,
-    b0: float,
-    cos_theta: float,
-    gamma_hat: float,
-    r: float,
-    tau: float,
-) -> np.ndarray:
-    """Independent 6-variable generalized eigenproblem for magnetosonic wavefronts W.
-
-    Directly solves the linearized high-frequency system for
-    ``(delta rho / rho, delta p, delta u_x, delta u_z, beta, q_1)`` (Survey Sec. 3.5),
-    returning the 6 eigenvalues ``W`` (sorted by real part).
-    """
-    rho_v = _require_positive_scalar(rho, "rho")
-    p_v = _require_positive_scalar(p, "p")
-    b0_v = _require_finite_scalar(b0, "b0")
-    cth = _require_cos_theta(cos_theta)
-    gh = _require_gamma_hat(gamma_hat)
-    r_v = _require_nonnegative_scalar(r, "r")
-    tau_v = _require_positive_scalar(tau, "tau")
-    m = gh - 1.0
-    h_mag = b0_v * b0_v
-    w0 = rho_v + (gh / m) * p_v
-    r_ratio = r_v / tau_v
-    sth = float(np.sqrt(max(0.0, 1.0 - cth * cth)))
-
-    # A * W * v = B * v -> eigvals(B, A)
-    a_mat = np.zeros((6, 6), dtype=float)
-    b_mat = np.zeros((6, 6), dtype=float)
-    # 0: W d = S U + C V
-    a_mat[0, 0] = 1.0
-    b_mat[0, 2] = sth
-    b_mat[0, 3] = cth
-    # 1: W (rho d + P1/m + b0 S beta) = (w+H) S U + w C V
-    a_mat[1, 0] = rho_v
-    a_mat[1, 1] = 1.0 / m
-    a_mat[1, 4] = b0 * sth
-    b_mat[1, 2] = (w0 + h_mag) * sth
-    b_mat[1, 3] = w0 * cth
-    # 2: W (w+H) U = S P1 + b0 beta
-    a_mat[2, 2] = w0 + h_mag
-    b_mat[2, 1] = sth
-    b_mat[2, 4] = b0
-    # 3: W w V = C P1
-    a_mat[3, 3] = w0
-    b_mat[3, 1] = cth
-    # 4: W beta = b0 U + q1
-    a_mat[4, 4] = 1.0
-    b_mat[4, 2] = b0
-    b_mat[4, 5] = 1.0
-    # 5: W q1 = R [beta - b0 S (P1/p - d)]
-    a_mat[5, 5] = 1.0
-    b_mat[5, 0] = r_ratio * b0 * sth
-    b_mat[5, 1] = -r_ratio * b0 * sth / p_v
-    b_mat[5, 4] = r_ratio
-
-    vals = eigvals(b_mat, a_mat)
-    return vals[np.argsort(np.real(vals))]
-
-
-def _koren_phi(r_ratio: np.ndarray) -> np.ndarray:
-    """Koren TVD slope limiter phi(r) = max(0, min(2r, (2 + r)/3, 2))."""
-    return np.maximum(0.0, np.minimum(np.minimum(2.0 * r_ratio, (2.0 + r_ratio) / 3.0), 2.0))
-
-
-def koren_reconstruct_1d(q: np.ndarray, *, axis: int = -1) -> tuple[np.ndarray, np.ndarray]:
-    """Reconstruct left/right interface states along ``axis`` with Koren TVD limiter.
-
-    Given an array ``q`` with ``N >= 4`` cells along ``axis`` (including at least
-    2 ghost cells on each end), returns ``(q_L, q_R)`` at the ``N - 3`` interior
-    interfaces between cells ``i`` and ``i + 1`` for ``i = 1 .. N - 3``.
-    """
-    arr = np.moveaxis(np.asarray(q, dtype=float), axis, 0)
-    if arr.shape[0] < 4:
-        raise ValueError("Need at least 4 cells along reconstruction axis (including ghosts).")
-    eps = 1.0e-30
-    dq = np.diff(arr, axis=0)  # dq[i] = arr[i+1] - arr[i], length N-1
-    # For interface i+1/2 (between cell i and cell i+1), i = 1 .. N-3:
-    # Left state from cell i uses forward slope dq[i] and backward slope dq[i-1]
-    dq_b = dq[:-2]  # dq[i-1]
-    dq_f = dq[1:-1]  # dq[i]
-    dq_n = dq[2:]  # dq[i+1]
-
-    r_l = np.where(np.abs(dq_f) > eps, dq_b / np.where(np.abs(dq_f) > eps, dq_f, 1.0), 0.0)
-    q_l = arr[1:-2] + 0.5 * _koren_phi(r_l) * dq_f
-
-    # Right state from cell i+1 uses backward slope dq[i] and forward slope dq[i+1]
-    r_r = np.where(np.abs(dq_f) > eps, dq_n / np.where(np.abs(dq_f) > eps, dq_f, 1.0), 0.0)
-    q_r = arr[2:-1] - 0.5 * _koren_phi(r_r) * dq_f
-
-    return np.moveaxis(q_l, 0, axis), np.moveaxis(q_r, 0, axis)
-
-
-def hll_flux(
-    u_l: np.ndarray,
-    u_r: np.ndarray,
-    f_l: np.ndarray,
-    f_r: np.ndarray,
-    *,
-    s_l: float | np.ndarray = -1.0,
-    s_r: float | np.ndarray = 1.0,
-) -> np.ndarray:
-    """Exact HLL numerical interface flux (reduces to Lax-Friedrichs at s_L=-1, s_R=1)."""
-    sl = np.asarray(s_l, dtype=float)
-    sr = np.asarray(s_r, dtype=float)
-    if np.any(sr <= sl):
-        raise ValueError("Require s_r > s_l for HLL flux.")
-    f_hll = (sr * f_l - sl * f_r + sl * sr * (u_r - u_l)) / (sr - sl)
-    return np.where(sl >= 0.0, f_l, np.where(sr <= 0.0, f_r, f_hll))

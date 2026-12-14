@@ -111,6 +111,51 @@ def _plain_for_search(text: str) -> str:
     return INLINE_TEX_STRIP.sub(r"\1", text).replace("\\", "")
 
 
+def _short_journal(journal: str) -> str:
+    """Extract a clean journal name (without volume/issue/year) for compact gallery cards."""
+    cleaned = re.sub(r"\s*\(\d{4}(?:/\d{4})?\)\s*$", "", journal.strip())
+    # Strip trailing volume/issue/page numbers like "627(8005), 763-766" or "112, 083059".
+    cleaned = re.sub(r"\s+\d+.*$", "", cleaned).strip(" ,;·")
+    return cleaned or journal.strip()
+
+
+def _short_authors(authors: list[str]) -> str:
+    """Format an author list compactly for gallery cards (e.g., 'Bhadra et al.')."""
+    if not authors:
+        return ""
+    first = authors[0].strip()
+    if "Collaboration" in first:
+        collab = (
+            first.split("(")[0].replace("Collaboration", "").strip() or first.split("(")[0].strip()
+        )
+        if len(authors) > 1 and "(lead)" in authors[1]:
+            lead_last = authors[1].replace("(lead)", "").strip().split()[-1]
+            return f"{collab} / {lead_last}"
+        return first.split("(")[0].strip()
+    clean_names = [a.strip() for a in authors if not a.strip().lower().startswith("et al")]
+    last_names = [n.split()[-1] for n in clean_names if n]
+    if not last_names:
+        return first
+    has_et_al = any(a.strip().lower().startswith("et al") for a in authors)
+    if len(last_names) == 1 and not has_et_al:
+        return last_names[0]
+    if len(last_names) == 2 and not has_et_al:
+        return f"{last_names[0]} & {last_names[1]}"
+    return f"{last_names[0]} et al."
+
+
+def _format_card_citation(r: dict) -> str:
+    """Build compact human-friendly citation for gallery cards: 'Author (Year) · Journal'."""
+    if r.get("card_citation"):
+        return str(r["card_citation"]).strip()
+    authors_str = _short_authors(r.get("authors", []))
+    year = str(r.get("year", "")).strip()
+    journal_str = _short_journal(str(r.get("journal", "")))
+    head = f"{authors_str} ({year})" if authors_str and year else (authors_str or year)
+    parts = [p for p in (head, journal_str) if p]
+    return " · ".join(parts)
+
+
 def _facet_row(label: str, group: str, values: list[tuple[str, str]]) -> str:
     if not values:
         return ""
@@ -163,6 +208,8 @@ def _render_home(
         evidence = r.get("evidence_level", "L1")
         year = r.get("year", "")
         arxiv = r.get("arxiv_id", "")
+        journal = r.get("journal", "")
+        authors = r.get("authors", [])
         tags = r.get("tags", [])
         comps = r.get("components", [])
         m_cards = r.get("methods", [])
@@ -181,7 +228,19 @@ def _render_home(
         facets.extend(f"tag:{t}" for t in tags)
         facets.extend(f"comp:{c}" for c in comps)
         search_blob = _plain_for_search(
-            " ".join([slug, r.get("title", ""), summary_raw, str(arxiv), *tags, *comps])
+            " ".join(
+                [
+                    slug,
+                    r.get("title", ""),
+                    summary_raw,
+                    str(year),
+                    str(journal),
+                    str(arxiv),
+                    *authors,
+                    *tags,
+                    *comps,
+                ]
+            )
         )
 
         badge_cls = f"al-badge al-badge-{html.escape(status)}"
@@ -192,7 +251,8 @@ def _render_home(
         for t in tags[:3]:
             badges.append(f'<span class="al-badge">{html.escape(t)}</span>')
 
-        meta_parts = [p for p in [str(year), f"arXiv:{arxiv}" if arxiv else ""] if p]
+        card_cit = _format_card_citation(r)
+        meta_parts = [p for p in [card_cit] if p]
         if comps:
             meta_parts.append(f"{len(comps)} toolkit module(s)")
         if m_cards:
@@ -216,7 +276,7 @@ def _render_home(
             '<div class="al-filters">\n'
             '  <div class="al-filter-bar">\n'
             '    <input id="al-gallery-search" class="al-search" type="search" '
-            'placeholder="Search title, arXiv, topic, toolkit module...">\n'
+            'placeholder="Search author, title, journal, arXiv, topic, toolkit...">\n'
             '    <span id="al-gallery-count" class="al-filter-count"></span>\n'
             '    <button id="al-gallery-reset" class="al-reset-btn" type="button">Reset</button>\n'
             "  </div>\n"

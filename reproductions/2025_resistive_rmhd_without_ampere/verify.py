@@ -16,18 +16,20 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from astrolab._io import add_output_argument, output_directory  # noqa: E402
-from astrolab.resistive_rmhd import (  # noqa: E402
-    boosted_telegraph_1d,
+from astrolab.rmhd_constitutive import (  # noqa: E402
     conserved_to_primitive_3dui,
     conserved_to_primitive_scalar,
     ideal_stress_energy,
-    linearized_front_eigenvalues,
     magnetic_source_matrix,
-    magnetosonic_front_speeds,
     one_form_current,
     primitive_to_conserved,
-    rotated_boosted_telegraph_2d,
     solve_magnetic_time_derivative,
+)
+from astrolab.rmhd_waves import (  # noqa: E402
+    boosted_telegraph_1d,
+    linearized_front_eigenvalues,
+    magnetosonic_front_speeds,
+    rotated_boosted_telegraph_2d,
     telegraph_amplitude,
     telegraph_modes,
 )

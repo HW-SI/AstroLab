@@ -23,6 +23,7 @@ from scipy.fft import next_fast_len
 from scipy.integrate import dblquad, quad
 
 from astrolab import scintillation as sc
+from astrolab import spectral_acf as sa
 from astrolab._io import add_output_argument, output_directory
 
 REF_DIR = Path(__file__).resolve().parent / "reference"
@@ -66,7 +67,7 @@ def check_masked_acf_exact() -> None:
     """1. Exact masked ACF vs brute-force enumeration, invariance, gap NaN & bad-mask rejection."""
     s = np.array([1.0, 3.0, 9.0, 2.0])
     w = np.array([1, 1, 0, 1], dtype=bool)
-    r = sc.masked_spectral_acf(s, df_hz=100.0, mask=w, off_mean=0.0, include_zero_lag=True)
+    r = sa.masked_spectral_acf(s, df_hz=100.0, mask=w, off_mean=0.0, include_zero_lag=True)
     err_hand = float(np.max(np.abs(r["acf"] - np.array([1.0 / 6.0, -0.25, 0.0, 0.0]))))
     cnt_ok = bool(np.array_equal(r["pair_counts"], np.array([3, 1, 1, 1])))
 
@@ -76,11 +77,11 @@ def check_masked_acf_exact() -> None:
     msk = rng.random(n) > 0.35
     msk[0] = msk[-1] = True
     off = 0.6
-    r_fft = sc.masked_spectral_acf(spec, 1e3, mask=msk, off_mean=off, include_zero_lag=True)
-    r_sh = sc.masked_spectral_acf(
+    r_fft = sa.masked_spectral_acf(spec, 1e3, mask=msk, off_mean=off, include_zero_lag=True)
+    r_sh = sa.masked_spectral_acf(
         spec + 4.2, 1e3, mask=msk, off_mean=off + 4.2, include_zero_lag=True
     )
-    r_gn = sc.masked_spectral_acf(
+    r_gn = sa.masked_spectral_acf(
         2.9 * spec, 1e3, mask=msk, off_mean=2.9 * off, include_zero_lag=True
     )
 
@@ -101,7 +102,7 @@ def check_masked_acf_exact() -> None:
         float(np.max(np.abs(r_sh["acf"][v] - r_fft["acf"][v]))),
         float(np.max(np.abs(r_gn["acf"][v] - r_fft["acf"][v]))),
     )
-    r_gap = sc.masked_spectral_acf(
+    r_gap = sa.masked_spectral_acf(
         np.array([1.0, 0.0, 0.0, 5.0]),
         1.0,
         mask=np.array([1, 0, 0, 1], bool),
@@ -112,7 +113,7 @@ def check_masked_acf_exact() -> None:
     # Reject NaN in mask explicitly.
     nan_rejected = False
     try:
-        sc.masked_spectral_acf(np.array([1.0, 2.0, 3.0]), 1.0, mask=np.array([1.0, np.nan, 1.0]))
+        sa.masked_spectral_acf(np.array([1.0, 2.0, 3.0]), 1.0, mask=np.array([1.0, np.nan, 1.0]))
     except ValueError:
         nan_rejected = True
 
@@ -215,7 +216,7 @@ def check_simulator_statistics_and_cross_term() -> None:
             16384, 762.94, 120.0e3, rng, n_patches=2, patch_weights=w_b
         )
         acf0 = float(
-            sc.masked_spectral_acf(g1 * g2, 762.94, max_lag_bins=10, include_zero_lag=True)["acf"][
+            sa.masked_spectral_acf(g1 * g2, 762.94, max_lag_bins=10, include_zero_lag=True)["acf"][
                 0
             ]
         )
@@ -463,7 +464,7 @@ def check_ensembles_and_stored_consistency(
         and float(np.mean(res["two_scr_hit_bound"])) < 0.05
     )
     # Check stored fb_fit directly matches lorentzian_mixture on stored parameters.
-    fb_recomp = sc.lorentzian_mixture(
+    fb_recomp = sa.lorentzian_mixture(
         res["fb_lags_khz"], res["fb_gammas_khz"], res["fb_mods"], offset=float(res["fb_offset"][0])
     )
     fb_fit_err = float(np.max(np.abs(res["fb_fit"] - fb_recomp)))
@@ -500,16 +501,16 @@ def check_ensembles_and_stored_consistency(
     # Verify fitters explicitly raise ValueError on all-NaN input (no silent fallback to p0!).
     nan_guard_ok = False
     try:
-        m._fit_single_lorentzian(np.array([1.0, 2.0]), np.array([np.nan, np.nan]))
+        m.fit_single(np.array([1.0, 2.0]), np.array([np.nan, np.nan]))
     except ValueError:
         try:
-            m._fit_two_lorentzians(np.array([1.0, 2.0]), np.array([np.nan, np.nan]))
+            m.fit_two(np.array([1.0, 2.0]), np.array([np.nan, np.nan]))
         except ValueError:
             nan_guard_ok = True
 
     # Fixed-period instrumental scallop (390.625 kHz) stays fixed in lag.
     f_ch = np.arange(8192, dtype=np.float64) * m.DF_CHIME_HZ
-    a_sc = sc.masked_spectral_acf(
+    a_sc = sa.masked_spectral_acf(
         1.0 + 0.3 * np.cos(2.0 * np.pi * f_ch / 390625.0), m.DF_CHIME_HZ, max_lag_bins=600
     )
     i_pk = 250 + int(np.argmax(a_sc["acf"][250:]))

@@ -22,7 +22,7 @@ import numpy as np
 from matplotlib.gridspec import GridSpec
 
 from astrolab._io import add_output_argument, output_directory
-from astrolab.resistive_rmhd import rotated_boosted_telegraph_2d
+from astrolab.rmhd_waves import rotated_boosted_telegraph_2d
 
 REPRO_DIR = Path(__file__).resolve().parent
 REF_TARGETS_PATH = REPRO_DIR / "reference" / "paper_targets.json"
@@ -77,24 +77,49 @@ def _plot_fig1(d: np.lib.npyio.NpzFile, ref: dict[str, object], out_dir: Path) -
         label="Numerical (this work), $t=0.40$",
     )
     ax_w.plot(x, d["t1d_by_exact"], "m--", lw=1.5, label="Analytic curve, $t=0.4$")
+    f1_ref = ref["fig1"]
+    x_bhac = float(f1_ref["t04_endpoint_x"])
+    by_bhac = float(f1_ref["t04_bhac_numeric_by"])
+    ax_w.plot(
+        x_bhac,
+        by_bhac,
+        "D",
+        mfc="none",
+        mec="k",
+        ms=8.5,
+        mew=1.6,
+        clip_on=False,
+        zorder=6,
+        label=rf"Lier+25 Fig. 1 BHAC endpoint ($x={x_bhac:.4f}$, $t=0.4$)",
+    )
     ax_w.set_ylabel(r"$b^y$ (code units, $c=1$)")
     ax_w.set_xlim(-0.5, 0.5)
     ax_w.set_title(rf"(a) Boosted 1D One-Form Telegraph Wave ($N_x={n_x}$, $u^x=1$, $r=\tau=0.1$)")
     ax_w.legend(loc="lower left", fontsize=7.6, frameon=True, framealpha=0.92)
-    f1_ref = ref["fig1"]
+    by_num_end = float(d["t1d_by_num"][-1])
+    by_ex_end = float(d["t1d_by_exact"][-1])
+    same_x = abs(float(x[-1]) - x_bhac) < 1e-6
+    end_hdr = (
+        f"Right cell $x={x[-1]:.4f}$ ($t=0.4$):"
+        if same_x
+        else f"This work ($N_x={n_x}$, $x={x[-1]:.4f}$):"
+    )
+    bhac_hdr = (
+        "BHAC Fig. 1 ($N_x=128$):" if same_x else f"BHAC Fig. 1 ($N_x=128$, $x={x_bhac:.4f}$):"
+    )
     ax_w.text(
         0.02,
         0.95,
-        f"Right cell $x={x[-1]:.4f}$ ($t=0.4$): num {d['t1d_by_num'][-1]:.4f}, "
-        f"exact {d['t1d_by_exact'][-1]:.4f}\n"
-        f"(Lier+25 BHAC Fig. 1 vector endpoint: {f1_ref['t04_bhac_numeric_by']:.4f})",
+        f"{end_hdr}\n"
+        f"  num {by_num_end:.4f} vs. exact {by_ex_end:.4f} ({by_num_end - by_ex_end:+.4f})\n"
+        f"{bhac_hdr} {by_bhac:.4f} ({by_bhac - float(f1_ref['t04_analytic_by']):+.4f})",
         transform=ax_w.transAxes,
-        fontsize=7.3,
+        fontsize=7.0,
         va="top",
         bbox={
             "boxstyle": "round,pad=0.22",
             "facecolor": "white",
-            "alpha": 0.9,
+            "alpha": 0.92,
             "edgecolor": "#ccc",
         },
     )
@@ -243,14 +268,24 @@ def _plot_fig2(d: np.lib.npyio.NpzFile, ref: dict[str, object], out_dir: Path) -
     return out_path
 
 
-def _plot_fig3(d: np.lib.npyio.NpzFile, out_dir: Path) -> Path:
-    """Fig. 3: Transverse relativistic Brio-Wu shock tube across 3 resistivities."""
-    fig, axes = plt.subplots(2, 3, figsize=(13.8, 6.4), sharex=True, constrained_layout=True)
+def _plot_fig3(d: np.lib.npyio.NpzFile, ref: dict[str, object], out_dir: Path) -> Path:
+    """Fig. 3: Transverse relativistic Brio-Wu shock tube across 3 resistivities.
+
+    Overlays the digitized Lier+25 Fig. 3 BHAC probe values (hollow markers) at
+    ``x = 0.15`` (One-form, IMEX, Ideal) and ``x = 0.30`` (Ideal) when the run
+    reaches the paper's ``t = 0.4``.
+    """
+    fig, axes = plt.subplots(2, 3, figsize=(13.8, 6.8), sharex=True, constrained_layout=True)
     x = d["bw_x"]
     etas = d["bw_etas"]
     taus = d["bw_taus"]
     t_bw = float(d["bw_t_end"])
     l4 = None
+    show_ref = abs(t_bw - 0.4) < 1.0e-9
+    p15 = ref["fig3_probes_x015"]
+    p30 = ref["fig3_probes_x030"]
+    ref_style = {"mfc": "none", "ms": 8.0, "mew": 1.6, "ls": "none", "zorder": 6}
+    ref_handles: list = []
 
     for col in range(3):
         tag = f"e{col}"
@@ -321,11 +356,63 @@ def _plot_fig3(d: np.lib.npyio.NpzFile, out_dir: Path) -> Path:
         if col == 0:
             ax_p.set_ylabel(r"Thermal pressure $p$")
 
+        if show_ref:
+            # Digitized Lier+25 Fig. 3 BHAC (Nx=1024) probes with staggered marker sizes
+            # so overlapping right-column probes remain individually visible.
+            for ax, fld in ((ax_b, "By"), (ax_p, "p")):
+                for x_probe in (0.15, 0.30):
+                    ax.axvline(x_probe, color="#999999", ls=":", lw=0.7, zorder=1)
+                h_of = ax.plot(
+                    0.15, p15[f"oneform_{fld}"][col], "o", mec="#1f77b4", **{**ref_style, "ms": 8.6}
+                )
+                h_im = ax.plot(
+                    0.15, p15[f"imex_{fld}"][col], "D", mec="#d62728", **{**ref_style, "ms": 6.6}
+                )
+                h_id = ax.plot(
+                    [0.15, 0.30],
+                    [p15[f"ideal_{fld}"], p30[f"ideal_{fld}"]],
+                    "s",
+                    mec="#b030b0",
+                    **{**ref_style, "ms": 5.2},
+                )
+            if col == 0:
+                ref_handles = [h_of[0], h_im[0], h_id[0]]
+            # Residual callout at x = 0.15: this work minus BHAC reference
+            res_lines = []
+            for lbl, key, pre in (("OF", "oneform", "bw_of"), ("IMEX", "imex", "bw_im")):
+                num_b = float(np.interp(0.15, x, d[f"{pre}_{tag}_By"]))
+                num_p = float(np.interp(0.15, x, d[f"{pre}_{tag}_p"]))
+                db = num_b - float(p15[f"{key}_By"][col])
+                dp = num_p - float(p15[f"{key}_p"][col])
+                res_lines.append(rf"{lbl}: $\Delta B^y$ {db:+.3f}, $\Delta p$ {dp:+.3f}")
+            ax_p.text(
+                0.97,
+                0.95,
+                "This work - BHAC at $x=0.15$\n" + "\n".join(res_lines),
+                transform=ax_p.transAxes,
+                ha="right",
+                va="top",
+                fontsize=7.0,
+                bbox={
+                    "boxstyle": "round,pad=0.22",
+                    "facecolor": "white",
+                    "alpha": 0.92,
+                    "edgecolor": "#cccccc",
+                },
+            )
+
     handles = [l1, l2, l3] + ([l4] if l4 is not None else [])
+    if ref_handles:
+        ref_handles[0].set_label(r"Lier+25 Fig. 3 (BHAC $N_x=1024$, digitized): One-form")
+        ref_handles[1].set_label(r"Lier+25 Fig. 3 (BHAC $N_x=1024$, digitized): IMEX")
+        ref_handles[2].set_label(r"Lier+25 Fig. 3 (BHAC $N_x=1024$, digitized): Ideal")
+        handles += ref_handles
+    else:
+        fig.text(0.5, 0.005, f"BHAC refs omitted: t={t_bw:.2f} != paper t=0.4", ha="center")
     fig.legend(
         handles=handles,
         loc="outside upper center",
-        ncol=2,
+        ncol=3 if ref_handles else 2,
         frameon=True,
         framealpha=0.95,
         fontsize=8.8,
@@ -510,7 +597,7 @@ def render_figures(out_dir: Path) -> list[Path]:
         return [
             _plot_fig1(d, ref, out_dir),
             _plot_fig2(d, ref, out_dir),
-            _plot_fig3(d, out_dir),
+            _plot_fig3(d, ref, out_dir),
             _plot_fig4(d, out_dir),
         ]
 

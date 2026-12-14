@@ -22,18 +22,23 @@ import time
 from pathlib import Path
 
 import numpy as np
-from scipy.special import erf, ndtri
 
 from astrolab._io import add_output_argument, output_directory
-from astrolab.jet_timing import (
+from astrolab.jet_synchrotron import (
     C_CGS,
     beta_from_gamma,
     doppler_factor,
     equipartition_jet_base,
     flare_brightness_and_equipartition,
-    iccf_centroid,
     jet_frequency_lag,
     two_sided_flux_ratio,
+)
+from astrolab.time_series_ccf import (
+    ar1_red_noise,
+    iccf_centroid,
+    sample_truncated_normal,
+    split_normal_loglike,
+    weighted_quantiles,
     zdcf,
     zdcf_peak_likelihood,
 )
@@ -107,16 +112,6 @@ def _bin_average_1min(t_centers: np.ndarray, func_vals_fn, *, n_sub: int = 12) -
     return np.mean(func_vals_fn(t_sub), axis=1)
 
 
-def _ar1_noise(rng: np.random.Generator, n: int, sigma: float, phi: float) -> np.ndarray:
-    """Stationary zero-mean AR(1) red noise with marginal standard deviation sigma."""
-    eps = rng.normal(0.0, sigma * np.sqrt(1.0 - phi * phi), n)
-    out = np.empty(n, dtype=float)
-    out[0] = rng.normal(0.0, sigma)
-    for i in range(1, n):
-        out[i] = phi * out[i - 1] + eps[i]
-    return out
-
-
 def _compute_noiseless_ccf_lags(true_lags_min: tuple[float, float]) -> np.ndarray:
     """Compute exact noiseless continuum ICCF peak lags for the pulse templates."""
     lag_9, lag_55 = float(true_lags_min[0]), float(true_lags_min[1])
@@ -179,9 +174,9 @@ def _simulate_ten_burst_stack(
             )
 
         if red_noise_phi > 0.0:
-            nx = _ar1_noise(rng, n_v, noise_x, red_noise_phi)
-            n9 = _ar1_noise(rng, n_v, noise_9, red_noise_phi)
-            n55 = _ar1_noise(rng, n_v, noise_55, red_noise_phi)
+            nx = ar1_red_noise(rng, n_v, noise_x, red_noise_phi)
+            n9 = ar1_red_noise(rng, n_v, noise_9, red_noise_phi)
+            n55 = ar1_red_noise(rng, n_v, noise_55, red_noise_phi)
         else:
             nx = rng.normal(0.0, noise_x, n_v)
             n9 = rng.normal(0.0, noise_9, n_v)
@@ -225,37 +220,16 @@ def _run_zdcf_trio(stack: dict[str, np.ndarray], *, grid_size: int = 401) -> dic
     return out
 
 
-def _sample_truncated_normal(
-    rng: np.random.Generator, mean: float, std: float, lo: float, hi: float, n: int
-) -> tuple[np.ndarray, float]:
-    """Exact inverse-CDF truncated Gaussian sampling on [lo, hi], returning (draws, rejected)."""
-    inv_sqrt2 = 1.0 / np.sqrt(2.0)
-    cdf_lo = 0.5 * (1.0 + erf((lo - mean) * inv_sqrt2 / std))
-    cdf_hi = 0.5 * (1.0 + erf((hi - mean) * inv_sqrt2 / std))
-    kept = float(cdf_hi - cdf_lo)
-    u = rng.uniform(cdf_lo, cdf_hi, n)
-    draws = mean + std * ndtri(np.clip(u, 1e-15, 1.0 - 1e-15))
-    return draws, 1.0 - kept
-
-
 def _split_normal_loglike(y_mod: np.ndarray) -> np.ndarray:
     """Split-normal log-likelihood for ED Table 4 asymmetric lag uncertainties."""
-    resid = y_mod - ED_TABLE4_LAG_MIN[None, :]
-    sig = np.where(resid >= 0.0, ED_TABLE4_ERR_HI_MIN[None, :], ED_TABLE4_ERR_LO_MIN[None, :])
-    return -0.5 * np.sum((resid / sig) ** 2, axis=-1)
-
-
-def _weighted_quantiles(x: np.ndarray, weights: np.ndarray) -> tuple[float, float, float]:
-    """Return weighted (15th, 50th, 85th) percentiles matching Russell et al. convention."""
-    order = np.argsort(x)
-    cw = np.cumsum(weights[order])
-    cw /= cw[-1]
-    q15, q50, q85 = np.interp([0.15, 0.50, 0.85], cw, x[order])
-    return float(q15), float(q50), float(q85)
+    return split_normal_loglike(
+        y_mod, ED_TABLE4_LAG_MIN, ED_TABLE4_ERR_LO_MIN, ED_TABLE4_ERR_HI_MIN
+    )
 
 
 def _summarize_weighted(x: np.ndarray, w: np.ndarray) -> np.ndarray:
-    q15, q50, q85 = _weighted_quantiles(x, w)
+    """Return [median, median - q15, q85 - median] (Russell et al. 70% convention)."""
+    q15, q50, q85 = weighted_quantiles(x, w)
     return np.array([q50, q50 - q15, q85 - q50], dtype=float)
 
 
@@ -378,14 +352,14 @@ def _run_bayesian_inversions(
     cos_th = rng.uniform(cos_min, cos_max, n_draws)
     theta_rad = np.arccos(cos_th)
 
-    s_b, _ = _sample_truncated_normal(rng, S_B_MEAN_MJY, S_B_STD_MJY, S_MIN_MJY, S_MAX_MJY, n_draws)
-    dist, _ = _sample_truncated_normal(
+    s_b, _ = sample_truncated_normal(rng, S_B_MEAN_MJY, S_B_STD_MJY, S_MIN_MJY, S_MAX_MJY, n_draws)
+    dist, _ = sample_truncated_normal(
         rng, DIST_MEAN_KPC, DIST_STD_KPC, DIST_MIN_KPC, DIST_MAX_KPC, n_draws
     )
-    nu_b, _ = _sample_truncated_normal(
+    nu_b, _ = sample_truncated_normal(
         rng, NU_B_MEAN_HZ, NU_B_STD_HZ, NU_B_MIN_HZ, NU_B_MAX_HZ, n_draws
     )
-    alpha_thin, broad_p_rej = _sample_truncated_normal(
+    alpha_thin, broad_p_rej = sample_truncated_normal(
         rng, ALPHA_THIN_MEAN, ALPHA_THIN_STD, ALPHA_THIN_MIN, ALPHA_THIN_MAX, n_draws
     )
     p_broad = 1.0 - 2.0 * alpha_thin

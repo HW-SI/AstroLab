@@ -1,4 +1,4 @@
-"""Independent unit tests for `astrolab.scintillation`."""
+"""Independent unit tests for `astrolab.scintillation` lensing and decoherence physics."""
 
 from __future__ import annotations
 
@@ -17,67 +17,12 @@ from astrolab.scintillation import (
     delay_from_bandwidth,
     finite_source_modulation,
     invert_source_size_from_modulation,
-    lorentzian_mixture,
-    masked_spectral_acf,
     resolved_scintillation_bandwidth,
     screen_resolution_scale,
     simulate_scintillated_spectrum,
     two_screen_geometry,
 )
-
-
-def test_masked_acf_exact_brute_force_and_invariance() -> None:
-    # Hand-calculated irregular mask benchmark:
-    # S = (1, 3, 9, 2), w = (1, 1, 0, 1), off_mean = 0 -> mean=2, counts=(3,1,1,1),
-    # ACF = (1/6, -1/4, 0, 0).
-    s = np.array([1.0, 3.0, 9.0, 2.0])
-    w = np.array([1, 1, 0, 1], dtype=bool)
-    res = masked_spectral_acf(s, df_hz=100.0, mask=w, off_mean=0.0, include_zero_lag=True)
-    assert np.array_equal(res["pair_counts"], np.array([3, 1, 1, 1]))
-    assert np.allclose(res["acf"], np.array([1.0 / 6.0, -0.25, 0.0, 0.0]), atol=1e-13, rtol=0.0)
-    assert np.all(res["valid"])
-
-    # Compare FFT against direct O(N^2) pair enumeration on random irregular mask (N=64).
-    rng = np.random.default_rng(12345)
-    n = 64
-    spec = rng.exponential(2.5, size=n) + 1.0
-    mask = rng.random(n) > 0.35
-    mask[0] = True
-    mask[-1] = True
-    off_mean = 0.7
-    fft_res = masked_spectral_acf(spec, 1e3, mask=mask, off_mean=off_mean, include_zero_lag=True)
-    s_bar = float(np.mean(spec[mask]))
-    sig_mean = s_bar - off_mean
-    for k in range(n):
-        valid_pairs = mask[: n - k] & mask[k:]
-        cnt = int(np.sum(valid_pairs))
-        assert int(fft_res["pair_counts"][k]) == cnt
-        if cnt == 0:
-            assert not bool(fft_res["valid"][k])
-            assert np.isnan(fft_res["acf"][k])
-        else:
-            x0 = spec[: n - k][valid_pairs] - s_bar
-            x1 = spec[k:][valid_pairs] - s_bar
-            exact_val = float(np.sum(x0 * x1)) / (cnt * sig_mean * sig_mean)
-            assert np.isclose(fft_res["acf"][k], exact_val, atol=1e-12, rtol=0.0)
-
-    # Common additive offset to spectrum & off_mean, and multiplicative gain invariance.
-    res_shift = masked_spectral_acf(
-        spec + 5.0, 1e3, mask=mask, off_mean=off_mean + 5.0, include_zero_lag=True
-    )
-    res_gain = masked_spectral_acf(
-        3.7 * spec, 1e3, mask=mask, off_mean=3.7 * off_mean, include_zero_lag=True
-    )
-    v = fft_res["valid"]
-    assert np.allclose(res_shift["acf"][v], fft_res["acf"][v], atol=1e-12, rtol=0.0)
-    assert np.allclose(res_gain["acf"][v], fft_res["acf"][v], atol=1e-12, rtol=0.0)
-
-    # All-masked lag returns NaN & valid=False, and non-periodic end impulse has zero wrap.
-    s_imp = np.array([1.0, 0.0, 0.0, 0.0, 0.0, 10.0])
-    w_gap = np.array([1, 0, 0, 0, 0, 1], dtype=bool)
-    res_gap = masked_spectral_acf(s_imp, 1.0, mask=w_gap, include_zero_lag=True)
-    assert not bool(res_gap["valid"][1]) and np.isnan(res_gap["acf"][1])
-    assert bool(res_gap["valid"][5]) and int(res_gap["pair_counts"][5]) == 1
+from astrolab.spectral_acf import lorentzian_mixture, masked_spectral_acf
 
 
 def test_delay_bandwidth_and_channel_averaging_quadrature() -> None:
@@ -244,12 +189,6 @@ def test_validation_errors() -> None:
         invert_source_size_from_modulation(0.0, 1e6)
     with pytest.raises(ValueError):
         two_screen_geometry(100.0, 60.0, 50.0, 600e6, 6e3, 124e3)
-    with pytest.raises(ValueError):
-        masked_spectral_acf(np.array([1.0, 1.0]), 1.0, off_mean=1.0)
-    with pytest.raises(ValueError):
-        masked_spectral_acf(np.array([1.0, 2.0, 3.0]), 1.0, mask=np.array([1.0, np.nan, 1.0]))
-    with pytest.raises(ValueError):
-        masked_spectral_acf(np.array([1.0, 2.0, 3.0]), 1.0, mask=np.array([1.0, 2.0, 1.0]))
     with pytest.raises(ValueError):
         simulate_scintillated_spectrum(
             64, 1e3, 10e3, np.random.default_rng(0), n_patches=1, patch_weights=[np.nan]

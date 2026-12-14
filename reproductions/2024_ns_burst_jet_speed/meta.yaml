@@ -19,18 +19,18 @@ tags:
   - "radiative-processes"
   - "statistical-inference"
 components:
-  - "astrolab.jet_timing"
+  - "astrolab.jet_synchrotron"
+  - "astrolab.time_series_ccf"
 methods:
   - "methods/self_absorbed_jet_lag_inversion.md"
 status: "partial"
 evidence_level: "L4"
 budget_note: >-
-  `main.py` orchestrates three self-contained cold benchmarks (10-burst exposure-binned synthetic
-  4U 1728-34 stack + exact Alexander Eq. 13 ZDCF/ICCF + white/AR(1)-red null distributions,
-  ED Table 4 scale-free slope controls + separated multi-model Bayesian speed inversions verified
-  by unified 4D Gauss–Legendre quadrature on both static and Doppler branches, and degeneracy /
-  systematic / flare-energetics / primary-literature diagnostics); all reusable relativistic jet
-  timing, synchrotron equipartition, and irregular ZDCF primitives live in `astrolab/jet_timing.py`.
+  `main.py` orchestrates three cold benchmarks (synthetic 10-burst exposure-binned ZDCF/ICCF
+  stack + white/AR(1) nulls, ED Table 4 scale-free slope controls + multi-model Bayesian speed
+  inversions cross-checked by 4D Gauss–Legendre quadrature, and systematics/energetics/population
+  diagnostics); reusable jet synchrotron and irregular ZDCF primitives live in
+  `astrolab.jet_synchrotron` and `astrolab.time_series_ccf`.
 scales:
   test: {device: cpu, runtime: "1.4s", memory: "0.09 GB"}
   default: {device: cpu, runtime: "3.3s", memory: "0.15 GB"}
@@ -40,17 +40,31 @@ summary: >-
   ZDCF and Eq. (13) peak-likelihood timing, separated first-principles Rybicki & Lightman
   equipartition $C_1$ calibration audits, and verified NS vs. BH jet speed benchmarks.
 setup: |-
-  - **Self-absorbed conical jet lag & one-zone equipartition scale**: Generalized Blandford & Königl (1979) photosphere scaling $z(\nu) = (Z / \nu_{\rm ref})(\nu / \nu_{\rm ref})^{-q}$ (reducing to $z(\nu) = Z\,\nu^{-1}$ for $q = 1$) gives observer travel-time plus photon path-saving lags $\tau_{12} = [(z_2 - z_1) / (\beta c)](1 - \beta\cos\theta) + \tau_0$. First-principles Rybicki & Lightman (1979) isotropic pitch-angle-averaged synchrotron self-absorption at $\tau(\nu'_{\rm b}) = 1$ (verified directly against numerical single-electron Bessel $K_{5/3}$ integration to $< 10^{-6}$) yields $R' = 3.155\times 10^8\,\mathrm{cm}$, $B' = 3.442\times 10^4\,\mathrm{G}$, and $Z_{\rm axial} = \kappa_{\rm geom} R'\nu_{\rm b} = 1.893\times 10^{22}\,\mathrm{cm\,Hz}$ for $S_{\nu,{\rm b}} = 4\,\mathrm{mJy}$, $D = 5.2\,\mathrm{kpc}$, $p = 2.6$, $\gamma_{\min} = 1$, $\gamma_{\max} = 10^6$, and $\kappa_{\rm geom} = 1$:
+  - **Self-absorbed conical jet lag & equipartition scale**: Generalized Blandford & Königl (1979) photosphere scaling $z(\nu) = (Z / \nu_{\rm ref})(\nu / \nu_{\rm ref})^{-q}$ ($z(\nu) = Z\nu^{-1}$ for $q = 1$) connects multi-band arrival lags $\tau_{12}$ to the jet bulk speed $\beta$ and inclination $\theta$:
 
       $$
       \tau_{12} = \frac{Z_{\rm axial}}{\beta c}(\xi_2 - \xi_1)(1 - \beta\cos\theta), \qquad
       Z_{\rm axial} = \kappa_{\rm geom}\,C_1\,(S_{\nu,{\rm b}} D^2)^{(p+6)/(2p+13)}\,\delta^{1 - k a_p}
       $$
 
-  - **Published CC BY 4.0 stacked lags, exact supports & unified 4D verification**: ED Table 4 stacked lags $\tau_{X\to 9} = 2.5^{+0.7}_{-1.1}\,\mathrm{min}$, $\tau_{X\to 5.5} = 3.5^{+1.2}_{-0.7}\,\mathrm{min}$, and $\tau_{9\to 5.5} = 1.0^{+1.0}_{-0.9}\,\mathrm{min}$ with explicit prior supports shared identically between iid importance MC (`SeedSequence` streams, $u^2$ proposal with $2u$ weight, $\mathrm{min\ ESS} = 8{,}194$ at `default`) and 4D Gauss–Legendre deterministic quadrature: $\cos\theta \sim U(\cos 53^\circ, \cos 25^\circ)$, $S_{\nu,{\rm b}} \sim \mathcal{N}(4, 2)$ on $[0.05, 20]\,\mathrm{mJy}$, $D \sim \mathcal{N}(5.2, 0.5)$ on $[2.5, 8.0]\,\mathrm{kpc}$, $\nu_{\rm b} \sim \mathcal{N}(6, 5)\times 10^{13}$ on $[10^{11}, 5\times 10^{14}]\,\mathrm{Hz}$, $\Gamma_{\rm jet} \sim U(1.0005, 3.0)$ (plus $\Gamma_{\max} = 5.0$ upper-bound sensitivity), and broad-index control $\alpha_{\rm thin} \sim \mathcal{N}(-0.8, 0.7)$ truncated to $[-2.0, -0.525]$ ($p \in [2.05, 5.0]$, rejecting $39.05\%$ of Gaussian prior mass).
-  - **Synthetic 1-min exposure-binned ZDCF benchmark**: Ten seeded 10 s thermonuclear X-ray bursts + delayed synchrotron-broadened radio flares integrated over 1-min exposure bins (2 bursts right-truncated after $+10\,\mathrm{min}$), analysed with Alexander (2013) uninterpolated ZDCF + exact Eq. (13) latent-$u$ peak likelihood + linear ICCF centroid across `48` (`default`) / `120` (`paper`) MC realizations plus `128` (`default`) / `256` (`paper`) white and AR(1) ($\phi = 0.5$) red-noise null realizations.
+      where $\xi_i = \nu_i^{-1}$ for $q = 1$, $a_p = (p + 6)/(2p + 13)$ is the equipartition flux-distance exponent, $k \in \{0, 2, 3\}$ is the break-flux Doppler exponent (static, continuous jet, discrete zone), $\delta = [\Gamma(1 - \beta\cos\theta)]^{-1}$ is the Doppler factor, and first-principles Rybicki & Lightman (1979) synchrotron self-absorption at $\tau(\nu'_{\rm b}) = 1$ (verified against numerical $K_{5/3}$ integration to $< 10^{-6}$) yields $R' = 3.155\times 10^8\,\mathrm{cm}$, $B' = 3.442\times 10^4\,\mathrm{G}$, and $Z_{\rm axial} = 1.893\times 10^{22}\,\mathrm{cm\,Hz}$ at fiducial $S_{\nu,{\rm b}} = 4\,\mathrm{mJy}$, $D = 5.2\,\mathrm{kpc}$, $p = 2.6$, $\kappa_{\rm geom} = 1$.
+
+  - **Published ED Table 4 lags & Bayesian priors**:
+      - Stacked lags (CC BY 4.0): $\tau_{X\to 9} = 2.5^{+0.7}_{-1.1}\,\mathrm{min}$, $\tau_{X\to 5.5} = 3.5^{+1.2}_{-0.7}\,\mathrm{min}$, and $\tau_{9\to 5.5} = 1.0^{+1.0}_{-0.9}\,\mathrm{min}$.
+      - Shared priors (identical between iid importance MC with $\mathrm{min\ ESS} = 8{,}194$ and 4D Gauss–Legendre deterministic quadrature): $\cos\theta \sim U(\cos 53^\circ, \cos 25^\circ)$, $S_{\nu,{\rm b}} \sim \mathcal{N}(4, 2)$ on $[0.05, 20]\,\mathrm{mJy}$, $D \sim \mathcal{N}(5.2, 0.5)$ on $[2.5, 8.0]\,\mathrm{kpc}$, $\nu_{\rm b} \sim \mathcal{N}(6, 5)\times 10^{13}$ on $[10^{11}, 5\times 10^{14}]\,\mathrm{Hz}$, $\Gamma_{\rm jet} \sim U(1.0005, 3.0)$ (plus $\Gamma_{\max} = 5.0$ sensitivity), and $\alpha_{\rm thin} \sim \mathcal{N}(-0.8, 0.7)$ truncated to $p \in [2.05, 5.0]$.
+
+  - **Synthetic 1-min exposure-binned ZDCF benchmark**: Ten seeded $10\,\mathrm{s}$ thermonuclear X-ray bursts + delayed radio flares binned to $1\,\mathrm{min}$ (2 bursts right-truncated at $+10\,\mathrm{min}$), analysed with Alexander (2013) ZDCF + exact Eq. (13) peak likelihood + ICCF centroid across `48`/`120` MC trials and `128`/`256` white and AR(1) ($\phi = 0.5$) red-noise nulls (`default`/`paper`).
 description: |-
-  - **Reproduced targets**: Cold 1-min exposure-binned 10-burst synthetic stack and exact Alexander (2013) Eq. (13) ZDCF lag-recovery benchmark with ICCF cross-check, white/red null 95%/99% floors, and per-trial MC closure/covariance diagnostics (`fig1`), multi-band lag vs. $\Delta\xi$ fit with 70% (15th–85th) and 95% credible bands, 4 separated scale-free slope likelihood controls, and conditional Bayesian $(\beta_{\rm jet}, \Gamma_{\rm jet})$ posteriors verified by unified 4D Gauss–Legendre quadrature on both static and Doppler branches (`fig2`: static total $p=2.6$ gives $\beta = 0.429^{+0.107}_{-0.091}$; static kinetic $0.421$; continuous-jet Doppler $k=2$ kinetic $0.426$; discrete-zone Doppler $k=3$ kinetic $\kappa_{\rm geom}=1$ gives conditional $\beta = 0.391^{+0.095}_{-0.083}$, $\Gamma = 1.086^{+0.058}_{-0.035}$, numerically close to Russell et al.'s $0.38^{+0.11}_{-0.08}$ under those explicit assumptions), plus inclination/flux-ratio degeneracies, Maccarone (2022) symmetric $q=1$ algebraic counter-jet cancellation ($6.5\times 10^{-16}$), separated conditional systematic budget ($\kappa_{\rm geom}=2$, $\Gamma_{\max}=5$, flat-$\beta$, $q=0.95/1.05$, $\tau_0$, prose-scaled vs. fixed $Z$), raw-verified Fender (2006) flare energetics (stored in `results.npz`), and verified primary-literature NS vs. BH speed classes with high-$\beta$ zoom (`fig3`).
+  ### Key Quantitative Comparison vs. Russell et al. (2024)
+
+  | Model / Diagnostic | This Work (Clean-Room) | Russell et al. (2024) Reference | Notes |
+  |---|---|---|---|
+  | **Discrete-zone Doppler ($k=3$, kinetic, $\kappa_{\rm geom}=1$)** | $\beta = 0.391^{+0.095}_{-0.083}$, $\Gamma = 1.086^{+0.058}_{-0.035}$ | $\beta = 0.38^{+0.11}_{-0.08}$, $\Gamma = 1.08^{+0.06}_{-0.03}$ | Numerically closest branch; verified by 4D quadrature (`fig2`) |
+  | **Continuous Doppler ($k=2$) / Static ($p=2.6$)** | $\beta = 0.426$ ($k=2$); $0.429^{+0.107}_{-0.091}$ (static total) | — (unpublished $C_1$ convention) | Brackets calibration sensitivity under $\kappa_{\rm geom}=1$ (`fig2`) |
+  | **Prose fixed $Z$ vs. $\kappa_{\rm geom} = 2$** | $\beta = 0.206$ (fixed $Z$); $0.618$ ($\kappa_{\rm geom}=2$) | — | Highlights $C_1$ & geometry dominance (`fig3`) |
+  | **Synthetic 10-Burst ZDCF Recovery** | Mean $[2.90, 4.04, 1.00]\,\mathrm{min}$ (closure RMS $0.52\,\mathrm{min}$) | Injected $[3.0, 4.0, 1.0]\,\mathrm{min}$ | Validated against white & AR(1) red-noise null floors (`fig1`) |
+  | **Counter-Jet Cancellation & Population** | Symmetric $q=1$ cancellation $6.5\times 10^{-16}$ | 7 primary-literature NS/BH benchmarks | Includes raw-verified Fender (2006) energetics (`fig3`) |
+
   - **Not reproduced**: Raw ATCA radio visibility calibration/imaging (`MIRIAD`/`CASA`), raw INTEGRAL JEM-X/ISGRI event extraction and `XSPEC` `tbabs`/`bbodyrad` spectral fitting across 4U 1728-34 and 4U 1636-536, and direct re-execution of the unlicensed external `russell1/jet-burst-data` text light curves.
 caveats:
   - "Calibration dominance & unpublished $C_1$: multi-band lags constrain primarily the propagation slope $s \\propto Z(1/\\beta - \\cos\\theta)$; Russell et al. (2024) do not publish the numerical $C_1$ normalization, transverse-to-axial factor $\\kappa_{\\rm geom} = z_{\\rm base}/R'$, or whether $S_{\\nu,{\\rm b}}$ is approaching-only or unresolved total flux. Under $\\kappa_{\\rm geom}=1$, conditional speeds span $\\beta = 0.206$ (fixed prose $Z = 7.8\\times 10^{21}\\,\\mathrm{cm\\,Hz}$), $0.220$ (prose-scaled $Z(S,D)$), $0.391$ ($k=3$ kinetic Doppler), $0.426$ ($k=2$ continuous Doppler), and $0.429$ (static total $p=2.6$), while $\\kappa_{\\rm geom}=2$ shifts $k=3$ to $0.618$."

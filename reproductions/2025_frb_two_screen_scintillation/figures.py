@@ -281,8 +281,8 @@ def plot_fig2_acf(res: dict[str, np.ndarray], summary: dict[str, object], out_di
     ax.plot(u_sym, fit_sym, color="#111111", lw=1.9, label="2-Lorentzian + baseline fit")
     g_fit = res["fb_gammas_khz"]
     m_fit = res["fb_mods"]
-    l1 = m.sc.lorentzian_mixture(u_sym * m.sc.KHZ_TO_HZ, [g_fit[0] * m.sc.KHZ_TO_HZ], [m_fit[0]])
-    l2 = m.sc.lorentzian_mixture(u_sym * m.sc.KHZ_TO_HZ, [g_fit[1] * m.sc.KHZ_TO_HZ], [m_fit[1]])
+    l1 = m.sa.lorentzian_mixture(u_sym * m.sc.KHZ_TO_HZ, [g_fit[0] * m.sc.KHZ_TO_HZ], [m_fit[0]])
+    l2 = m.sa.lorentzian_mixture(u_sym * m.sc.KHZ_TO_HZ, [g_fit[1] * m.sc.KHZ_TO_HZ], [m_fit[1]])
     ax.plot(
         u_sym,
         l1,

@@ -138,7 +138,13 @@ def plot_fig2(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
     ax.plot(ph2, _dup(res["f2_p1_occ"]), color="#dc2626", ls="-.", lw=1.6, label="Primary (Occ)")
     ax.set_ylim(0.80, 1.22)
     ax.set_ylabel("Normalized flux")
-    ax.set_title(r"Fig. 2: Spherical-Star Mask Check ($1.4\,M_\odot, 12\,\mathrm{km}, i=58^\circ$)")
+    ax.set_title(
+        r"Fig. 2: Spherical-Star Mask Check ($1.4\,M_\odot, 12\,\mathrm{km}, i=58^\circ$)"
+        "\n"
+        r"Mao et al. (2026) Fig. 2 cross-check "
+        r"($\theta_{\rm p}=14^\circ$, $\zeta=33^\circ$, $R_{\rm in}=24.5\,\mathrm{km}$, $h=-0.65$)",
+        fontsize=9.6,
+    )
     ax.legend(loc="upper center", ncol=3, frameon=True, fontsize=7.6)
 
     # Middle: Secondary (With Occ vs No Occ) — legend cleanly above peaks.
@@ -167,7 +173,7 @@ def plot_fig2(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
     ax = axes[2]
     diff_tot = res["f2_tot_occ"] - res["f2_ex_tot"]
     max_d = max(float(np.max(np.abs(diff_tot))), 1e-4)
-    lim = max(1.6 * max_d, 5e-4)
+    lim = max(2.2 * max_d, 5e-4)  # headroom for the paper cross-check callout
     ax.axhline(0.0, color="#64748b", lw=0.9, ls="--")
     f2s = summary["fig2_cross_check"]
     lbl_d = (
@@ -175,6 +181,24 @@ def plot_fig2(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
         f"max rel sec={f2s['max_rel_diff_sec_above_1e3']:.2e})"
     )
     ax.plot(ph2, _dup(diff_tot), "k-", lw=1.4, label=lbl_d)
+    max_common = float(f2s["max_common_diff_eq2_vs_exact"])
+    max_rel_sec = float(f2s["max_rel_diff_sec_above_1e3"])
+    tot_pk = float(np.max(res["f2_tot_occ"]))
+    tot_ph = float(ph[int(np.argmax(res["f2_tot_occ"]))])
+    ax.text(
+        0.012,
+        0.95,
+        "Internal mask check (Eq. 2 vs. exact): "
+        r"max $|\Delta P|/\langle P_{\rm tot}\rangle$ = "
+        f"{max_common:.2e}, rel. sec. = {max_rel_sec:.2e}\n"
+        f"Total peak {tot_pk:.3f} at phase {tot_ph:.2f}; "
+        r"(Mao+26 Fig. 2 X-PSI vs. IC inter-code diff: $|\sigma_P| < 4\times10^{-3}$)",
+        transform=ax.transAxes,
+        va="top",
+        ha="left",
+        fontsize=7.2,
+        bbox={"boxstyle": "round,pad=0.3", "fc": "white", "ec": "#94a3b8", "alpha": 0.92},
+    )
     ax.set_ylim(-lim, lim)
     ax.set_xlim(0.0, 2.0)
     ax.set_xlabel("Rotational phase (cycles)")
@@ -184,6 +208,33 @@ def plot_fig2(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
     fig.tight_layout()
     fig.savefig(out_dir / "fig2_cross_check_profiles.png")
     plt.close(fig)
+
+
+def _fig3_paper_comparison_text(res: dict[str, np.ndarray], ok: np.ndarray) -> str:
+    """Summarize reproduced RO trends next to the qualitative Mao et al. (2026) RO survey."""
+    ro = res["scan_ro"][ok]
+    inc = res["scan_i_deg"][ok]
+    th = res["scan_th_deg"][ok]
+    r_in = res["scan_r_in_km"][ok]
+    zeta = res["scan_zeta_deg"][ok]
+
+    def _mean(sel: np.ndarray) -> float:
+        return float(np.mean(ro[sel])) if np.any(sel) else float("nan")
+
+    rows = [
+        "Reproduced vs. Mao et al. (2026) RO survey (paper Fig. 3)",
+        f"All draws: <RO> = {float(np.mean(ro)):.3f}, range [{np.min(ro):.2f}, {np.max(ro):.2f}]",
+        f"i <= 30 / >= 75 deg: {_mean(inc <= 30.0):.3f} / {_mean(inc >= 75.0):.3f}"
+        "  [paper: ~0.5 at high i]",
+        f"theta >= 150 deg: {_mean(th >= 150.0):.3f}  [paper: ~0.6 near S pole]",
+        f"R_in <= 16 / >= 26 km: {_mean(r_in <= 16.0):.3f} / {_mean(r_in >= 26.0):.3f}"
+        "  [paper: falls with R_in]",
+        f"zeta <= 30 / >= 60 deg: {_mean(zeta <= 30.0):.3f} / {_mean(zeta >= 60.0):.3f}"
+        "  [paper: weak]",
+        "Bolometric h = -0.65 baseline vs. paper Fig. 3 scan",
+        "(radiation model not uniquely specified): compare trends only.",
+    ]
+    return "\n".join(rows)
 
 
 def plot_fig3(res: dict[str, np.ndarray], out_dir: Path) -> None:
@@ -239,8 +290,10 @@ def plot_fig3(res: dict[str, np.ndarray], out_dir: Path) -> None:
                         if int(np.sum(sel)) >= 2:
                             grid[iy, ix] = float(np.mean(ro_ok[sel]))
                 cmap = plt.get_cmap("plasma").copy()
-                cmap.set_bad("#f1f5f9")
-                last_im = ax.pcolormesh(x_e, y_e, grid, cmap=cmap, vmin=0.0, vmax=0.65)
+                cmap.set_bad("#d9d9d9")  # cells with < 2 draws (matches the title note)
+                last_im = ax.pcolormesh(
+                    x_e, y_e, np.ma.masked_invalid(grid), cmap=cmap, vmin=0.0, vmax=0.65
+                )
                 if c == 0:
                     ax.set_ylabel(y_lbl)
                 else:
@@ -254,6 +307,16 @@ def plot_fig3(res: dict[str, np.ndarray], out_dir: Path) -> None:
         f"Fig. 3: Single-Spot Relative Obscuration ($N={int(np.sum(ok))}$, $<2$ draws grey)",
         y=0.995,
         fontsize=11.0,
+    )
+    fig.text(
+        0.36,
+        0.935,
+        _fig3_paper_comparison_text(res, ok),
+        va="top",
+        ha="left",
+        fontsize=7.6,
+        linespacing=1.35,
+        bbox={"boxstyle": "round,pad=0.5", "fc": "#f8fafc", "ec": "#7e22ce", "lw": 1.0},
     )
     fig.subplots_adjust(right=0.87, hspace=0.14, wspace=0.28, top=0.95)
     if last_im is not None:
@@ -300,6 +363,15 @@ def plot_fig4(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
     ax.set_ylabel("Normalized bolometric flux")
     ax.set_title(r"(a) Scenario A ($\cos\theta_{\rm p}=0.97, \cos i=0.53$)")
     ax.legend(loc="upper center", ncol=2, frameon=True, fontsize=7.3)
+    ax.text(
+        0.02,
+        0.04,
+        f"This work ($h=0$ occ) peak {float(np.max(res['sc_a_occ_iso'])):.2f} "
+        "(Mao+26 slab peak ~1.28)",
+        transform=ax.transAxes,
+        fontsize=6.9,
+        bbox={"boxstyle": "round,pad=0.22", "fc": "white", "ec": "#cbd5e1", "alpha": 0.9},
+    )
 
     # Panel (b): Scenario B bolometric profiles.
     ax = axes[0, 1]
@@ -327,11 +399,29 @@ def plot_fig4(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
     ax.set_ylabel("Normalized bolometric flux")
     ax.set_title(r"(b) Scenario B ($\cos\theta_{\rm p}=0.50, \cos i=0.53$)")
     ax.legend(loc="upper center", ncol=2, frameon=True, fontsize=7.3)
+    ax.text(
+        0.02,
+        0.04,
+        f"This work ($h=0$ occ) peak {float(np.max(res['sc_b_occ_iso'])):.2f} "
+        "(Mao+26 slab peak ~1.7)",
+        transform=ax.transAxes,
+        fontsize=6.9,
+        bbox={"boxstyle": "round,pad=0.22", "fc": "white", "ec": "#cbd5e1", "alpha": 0.9},
+    )
 
     # Panels (c) & (d): Fixed-geometry (M, R_eq) Asimov Delta(-ln L) + Poisson trials.
     mg = res["bias_m_grid"]
     rg = res["bias_r_grid"]
     bd = summary["fig4_bias_diagnostic"]
+    msun = r"$M_\odot$"
+    paper_a = (
+        f"Mao+26 X-PSI, A3 (no occ) / A4 (occ): M = 1.54 / 1.53 {msun};\n"
+        "truth missed at 68% even with blocking (geometry-driven)"
+    )
+    paper_b = (
+        f"Mao+26 X-PSI, B12 (no occ): extra 2.27 {msun}, 15.75 km mode with\n"
+        f"free secondary spot; B13 (occ): single mode 1.41 $\\pm$ 0.04 {msun}"
+    )
     specs = [
         (
             axes[1, 0],
@@ -340,6 +430,7 @@ def plot_fig4(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
             "bias_a_trials_no",
             bd["scenario_a_asimov_no_occ"],
             "(c) Scenario A: Fixed-Geometry Asimov $\\Delta(-\\ln\\mathcal{L})$ Slice",
+            paper_a,
         ),
         (
             axes[1, 1],
@@ -348,9 +439,22 @@ def plot_fig4(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
             "bias_b_trials_no",
             bd["scenario_b_asimov_no_occ"],
             "(d) Scenario B: Fixed-Geometry Asimov $\\Delta(-\\ln\\mathcal{L})$ Slice",
+            paper_b,
         ),
     ]
-    for ax, k_occ, k_no, k_tr, f_no, title in specs:
+    for ax, k_occ, k_no, k_tr, f_no, title, paper_txt in specs:
+        ax.text(
+            0.02,
+            0.98,
+            f"This slice (fixed geometry): No-Occ M = {f_no['mass_msun']:.2f} vs. "
+            f"truth {m.M_BASE_MSUN:.2f} {msun}\n" + paper_txt,
+            transform=ax.transAxes,
+            va="top",
+            ha="left",
+            fontsize=6.6,
+            zorder=9,
+            bbox={"boxstyle": "round,pad=0.3", "fc": "white", "ec": "#64748b", "alpha": 0.9},
+        )
         levels = [1.15, 3.09, 5.91]
         ax.contourf(
             mg,
@@ -369,9 +473,16 @@ def plot_fig4(res: dict[str, np.ndarray], summary: dict[str, object], out_dir: P
             [],
             color="#15803d",
             lw=1.6,
-            label=r"Matched Occ ($\Delta\mathrm{NLL}=1.15,3.09,5.91$)",
+            label=rf"Matched Occ ({len(mg)}$\times${len(rg)} grid-rel. $\Delta\mathrm{{NLL}}$)",
         )
-        ax.plot([], [], color="#dc2626", lw=1.6, ls="--", label="Misspecified No-Occ slice")
+        ax.plot(
+            [],
+            [],
+            color="#dc2626",
+            lw=1.6,
+            ls="--",
+            label=r"No-Occ (grid-rel. $\Delta\mathrm{NLL}=1.15,3.09,5.91$)",
+        )
         tr_pts = res[k_tr]
         ax.scatter(
             tr_pts[:, 0],

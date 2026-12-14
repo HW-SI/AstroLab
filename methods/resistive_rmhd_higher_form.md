@@ -8,7 +8,9 @@
   - Tóth (2000), *J. Comput. Phys.* 161, 605 (cell-centered Flux-Constrained Transport)
 - **Linked Reproduction(s)**: `reproductions/2025_resistive_rmhd_without_ampere/`
 - **Linked `astrolab/` Component(s)**:
-  - `astrolab.resistive_rmhd` (`telegraph_modes`, `telegraph_amplitude`, `boosted_telegraph_1d`, `rotated_boosted_telegraph_2d`, `magnetic_four_vector`, `ideal_stress_energy`, `one_form_current`, `magnetic_source_matrix`, `solve_magnetic_time_derivative`, `primitive_to_conserved`, `conserved_to_primitive_3dui`, `conserved_to_primitive_scalar`, `alfven_dispersion_roots`, `magnetosonic_front_speeds`, `linearized_front_eigenvalues`, `koren_reconstruct_1d`, `hll_flux`)
+  - `astrolab.fv_schemes` (`koren_reconstruct_1d`, `hll_flux`, `toth_fct_corner_emf`, `toth_fct_update_b`, `corner_div_b`, ARS(2,2,2) IMEX constants)
+  - `astrolab.rmhd_constitutive` (`lorentz_from_u`, `magnetic_four_vector`, `ideal_stress_energy`, `one_form_current`, `magnetic_source_matrix`, `solve_magnetic_time_derivative`, `primitive_to_conserved`, `conserved_to_primitive_3dui`, `conserved_to_primitive_scalar`)
+  - `astrolab.rmhd_waves` (`telegraph_modes`, `telegraph_amplitude`, `boosted_telegraph_1d`, `rotated_boosted_telegraph_2d`, `alfven_dispersion_roots`, `magnetosonic_front_speeds`, `linearized_front_eigenvalues`, `evolve_telegraph_1d`, `evolve_telegraph_2d_fct`, `evolve_brio_wu_ideal`, `evolve_brio_wu_oneform`, `evolve_brio_wu_imex`)
 
 ## 1. Core Idea & Physical Picture
 
@@ -87,22 +89,30 @@ Verified in `reproductions/2025_resistive_rmhd_without_ampere/` (`10/10` indepen
 
 ```python
 import numpy as np
-from astrolab.resistive_rmhd import (
-    magnetosonic_front_speeds,
-    one_form_current,
-    solve_magnetic_time_derivative,
+from astrolab.rmhd_constitutive import (
     conserved_to_primitive_3dui,
+    one_form_current,
+    primitive_to_conserved,
+    solve_magnetic_time_derivative,
 )
+from astrolab.rmhd_waves import magnetosonic_front_speeds
 
 # 1. Audit causality before choosing tau / r
 wf = magnetosonic_front_speeds(rho=0.125, p=0.1, b0=-0.5, cos_theta=0.0, gamma_hat=2.0, r=0.01, tau=0.04)
 assert wf.is_causal  # 0.9354c <= c (whereas tau=2r gives 1.3229c > c)
 
-# 2. Compute explicit magnetic source b_dot = M^{-1}(B - J'^{t})
+# 2. Compute explicit magnetic source b_dot = M^{-1}(B - J'^{t}) on a uniform state
+u_vec = np.array([[0.3, 0.0, 0.0]])
+b_vec = np.array([[0.0, 0.5, 0.0]])
+B_lab = np.array([[0.0, 0.55, 0.0]])
+du_dmu = np.zeros((1, 4, 3))
+db_dmu_zero_dt = np.zeros((1, 4, 3))
+dlnT_dmu = np.zeros((1, 4))
 J_prime = one_form_current(u_vec, b_vec, du_dmu, db_dmu_zero_dt, dlnT_dmu, r=0.01, tau=0.04)
 b_dot = solve_magnetic_time_derivative(u_vec, B_lab - J_prime[..., 0, 1:], r=0.01, tau=0.04)
 
 # 3. Scale-invariant primitive recovery with T^{t mu} closure & conditioning diagnostics
-rec = conserved_to_primitive_3dui(D, m_vec, E_tot, b_vec, gamma_hat=2.0)
+U_cons = primitive_to_conserved(np.array([1.0]), np.array([1.0]), u_vec, B_lab, b_vec, gamma_hat=2.0)
+rec = conserved_to_primitive_3dui(U_cons[:, 0], U_cons[:, 1:4], U_cons[:, 4], b_vec, gamma_hat=2.0)
 assert np.all(rec.converged)
 ```

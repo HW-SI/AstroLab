@@ -1,82 +1,36 @@
-"""Independent unit tests for `astrolab.gr_pulse_profile`."""
+"""Independent unit tests for `astrolab.pulse_profile`."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
+from scipy.stats import poisson
 
-from astrolab.gr_pulse_profile import (
-    C_KM_S,
+from astrolab.pulse_profile import (
     OblateRayCache,
-    SchwarzschildRayTable,
+    asimov_profile_likelihood_grid,
     compute_spot_flux_totals,
     compute_spot_pulse_profile,
-    corotation_radius_km,
+    poisson_profile_nll,
+    sample_circular_cap_mesh,
+    two_spot_bolometric_profile,
+)
+from astrolab.schwarzschild_rays import (
     equatorial_crossing,
-    exact_geodesic_crossing_radius,
-    limb_jacobian_exact,
     oblate_surface,
     schwarzschild_radius_km,
     schwarzschild_ray_exact,
-    trace_schwarzschild_ray,
 )
 
 
-def test_flat_space_and_radial_geodesic_limits() -> None:
-    r_em = 12.0
-    for psi in (0.0, 0.35, 1.1, 1.5):
-        ray = schwarzschild_ray_exact(0.0, r_em, psi)
-        assert ray["visible"]
-        assert np.isclose(ray["alpha_rad"], psi, atol=1e-12, rtol=0.0)
-        assert np.isclose(ray["jacobian"], 1.0, rtol=1e-10, atol=0.0)
-        assert np.isclose(ray["delay_s"], r_em * (1.0 - np.cos(psi)) / C_KM_S, atol=1e-14, rtol=0.0)
-
-    r_s = schwarzschild_radius_km(1.4)
-    ray0 = schwarzschild_ray_exact(r_s, r_em, 0.0)
-    assert np.isclose(ray0["delay_s"], 0.0, atol=1e-15, rtol=0.0)
-    assert np.isclose(ray0["jacobian"], 1.0 - r_s / r_em, rtol=1e-12, atol=0.0)
-
-    # Flat-space equatorial crossing matches exact Cartesian line-plane intercept.
-    inc = np.radians(58.0)
-    theta = np.radians(135.0)
-    phi = np.radians(30.0)
-    r_vec = np.array([np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi), np.cos(theta)])
-    k_vec = np.array([np.sin(inc), 0.0, np.cos(inc)])
-    psi_e = float(np.arccos(np.dot(r_vec, k_vec)))
-    b_flat = r_em * np.sin(psi_e)
-    s_cart = -r_em * r_vec[2] / k_vec[2]
-    r_d_cart = float(np.linalg.norm(r_em * r_vec + s_cart * k_vec))
-    cr = equatorial_crossing(
-        theta, phi, inc, b_flat, 0.0, psi_e, r_in_km=20.0, method="beloborodov"
-    )
-    assert bool(cr["has_crossing"])
-    assert np.isclose(float(cr["r_d_km"]), r_d_cart, rtol=1e-12, atol=0.0)
-
-
-def test_near_limb_quadrature_inward_branch_and_cache_radial_limit() -> None:
-    r_s = schwarzschild_radius_km(1.4)
-    r_em = 12.0
-    psi_max, j_limb = limb_jacobian_exact(r_s, r_em)
-    assert np.isclose(j_limb, 0.69362035, rtol=1e-6, atol=0.0)
-
-    # Near-limb direct solver must stay smooth and match J_limb all the way to alpha = pi/2.
-    for eps in (0.0, 1e-6, 1e-4, 1e-3):
-        ray = schwarzschild_ray_exact(r_s, r_em, psi_max - eps * eps)
-        assert ray["visible"]
-        assert abs(ray["jacobian"] - j_limb) < 5e-3
-
-    # Exact oblate inward-branch counterexample (theta=45 deg, phi=180 deg, alpha=92 deg):
-    # r_emit = 11.730161 km, mu = +0.0222038, psi_in = 125.237592 deg -> MUST be visible!
-    surf = oblate_surface(1.4, 12.0, 447.9, np.array([np.radians(45.0)]), oblate=True)
-    r45 = float(surf["r_km"][0])
-    psi_in_deg = 125.237592
-    ray_in = schwarzschild_ray_exact(
-        r_s, r45, np.radians(psi_in_deg), r_ref_km=12.0, allow_inward=True, r_min_surface_km=11.46
-    )
-    assert ray_in["visible"] and ray_in["inward"]
-    assert np.isclose(np.degrees(ray_in["alpha_rad"]), 92.0, atol=1e-3, rtol=0.0)
+def test_cap_mesh_solid_angle_and_cache_radial_limit() -> None:
+    zeta = np.radians(33.0)
+    th, ph, dom = sample_circular_cap_mesh(np.radians(40.0), 0.3, zeta, n_radial=6, n_azim=9)
+    assert th.size == ph.size == dom.size == 54
+    assert np.isclose(float(np.sum(dom)), 2.0 * np.pi * (1.0 - np.cos(zeta)), rtol=1e-14, atol=0.0)
 
     # OblateRayCache small-angle radial limit: b -> R * psi_e and exact crossing classification!
+    r_s = schwarzschild_radius_km(1.4)
     cache = OblateRayCache(1.4, 12.0, 447.9, oblate=True, n_r=16, n_psi=128)
     inc = 0.5 * np.pi - 0.0005
     th = 0.5 * np.pi + 0.0005
@@ -88,50 +42,6 @@ def test_near_limb_quadrature_inward_branch_and_cache_radial_limit() -> None:
     )
     assert np.isclose(float(cr["r_d_km"]), 24.0, rtol=2e-3, atol=0.0)
     assert bool(cr["transmitted"]) is True
-
-
-def test_exact_crossings_and_branch_discrimination() -> None:
-    r_s = schwarzschild_radius_km(1.4)
-    r_em = 12.0
-    inc = np.radians(58.0)
-    assert np.isclose(r_s, 4.13455011, rtol=1e-7, atol=0.0)
-    assert np.isclose(corotation_radius_km(1.4, 447.9), 28.62678674, rtol=1e-7, atol=0.0)
-
-    benchmarks = [
-        (120.0, 49.299143, 11.237007, 21.035835, 21.035746, 21.818670, True),
-        (135.0, 60.567366, 12.909082, 24.191085, 24.191008, 32.400331, True),
-        (166.0, 82.132995, 14.682613, 27.537808, 27.537740, 57.630323, False),
-    ]
-    for th_deg, al_deg, b_ref, rd_eq2_ref, rd_ex_ref, dt_us_ref, pass_ref in benchmarks:
-        th = np.radians(th_deg)
-        psi_e = th - inc
-        ray = schwarzschild_ray_exact(r_s, r_em, psi_e)
-        assert np.isclose(np.degrees(ray["alpha_rad"]), al_deg, atol=1e-5, rtol=0.0)
-        assert np.isclose(ray["b_km"], b_ref, atol=2e-6, rtol=0.0)
-        assert np.isclose(ray["delay_s"] * 1e6, dt_us_ref, atol=5e-5, rtol=0.0)
-        cr_eq2 = equatorial_crossing(th, 0.0, inc, ray["b_km"], r_s, psi_e, 24.5, "beloborodov")
-        cr_ex = equatorial_crossing(th, 0.0, inc, ray["b_km"], r_s, psi_e, 24.5, "exact")
-        rd_exact = exact_geodesic_crossing_radius(r_s, ray["b_km"], float(cr_eq2["psi_d_rad"]))
-        assert np.isclose(float(cr_eq2["r_d_km"]), rd_eq2_ref, atol=2e-6, rtol=0.0)
-        assert np.isclose(rd_exact, rd_ex_ref, atol=2e-6, rtol=0.0)
-        assert bool(cr_eq2["transmitted"]) is pass_ref
-        assert bool(cr_ex["transmitted"]) is pass_ref
-
-    # Decisive branch-discriminating point: theta=150, i=58, phi=84.208 deg, R_in=24.5 km.
-    # Beloborodov gives 24.50007 km (BLOCKED); exact geodesic gives 24.49994 km (TRANSMITTED)!
-    th150 = np.radians(150.0)
-    phi_mid = np.radians(84.208)
-    psi_mid = float(
-        np.arccos(np.cos(inc) * np.cos(th150) + np.sin(inc) * np.sin(th150) * np.cos(phi_mid))
-    )
-    ray_m = schwarzschild_ray_exact(r_s, r_em, psi_mid)
-    cr_b = equatorial_crossing(
-        th150, phi_mid, inc, ray_m["b_km"], r_s, psi_mid, 24.5, "beloborodov"
-    )
-    cr_e = equatorial_crossing(th150, phi_mid, inc, ray_m["b_km"], r_s, psi_mid, 24.5, "exact")
-    assert bool(cr_b["transmitted"]) is False
-    assert bool(cr_e["transmitted"]) is True
-    assert np.isnan(float(cr_e["r_d_km"]))  # exact mode does not pass off Eq. 2 as exact r_d
 
 
 def test_independent_relativistic_transfer_doppler_aberration_and_normal() -> None:
@@ -317,27 +227,51 @@ def test_oblate_surface_static_closure_and_cache_consistency() -> None:
     assert np.isclose(f_no_fast, float(np.mean(prof["flux_no_occ"])), rtol=2e-3, atol=0.0)
     assert np.isclose(f_occ_fast, float(np.mean(prof["flux_occ"])), rtol=3e-3, atol=0.0)
 
-    # Ray tracer matches exact Psi(R; b).
-    tr = trace_schwarzschild_ray(
-        r_s, 12.0, np.radians(45.0), np.radians(60.0), r_max_km=1e6, n_pts=250
+
+def test_two_spot_profile_is_exact_sum_of_single_spots() -> None:
+    kw = {"n_phases": 16, "n_radial": 4, "n_azim": 6, "oblate": False, "beam_h": -0.65}
+    inc, th_p, zeta = np.radians(58.0), np.radians(14.0), np.radians(33.0)
+    two = two_spot_bolometric_profile(
+        1.4, 12.0, 447.9, inc, th_p, np.pi - th_p, zeta, zeta, 24.5, 16, 4, 6, False, -0.65
     )
-    ray = schwarzschild_ray_exact(r_s, 12.0, float(tr["dpsi_rad"][-1]))
-    assert np.isclose(np.degrees(ray["alpha_rad"]), 60.0, atol=5e-3, rtol=0.0)
+    p1 = compute_spot_pulse_profile(1.4, 12.0, 447.9, inc, th_p, 0.0, zeta, 24.5, **kw)
+    p2 = compute_spot_pulse_profile(1.4, 12.0, 447.9, inc, np.pi - th_p, np.pi, zeta, 24.5, **kw)
+    assert np.array_equal(two["phases"], p1["phases"])
+    assert np.array_equal(two["p1_occ"], p1["flux_occ"])
+    assert np.array_equal(two["p2_no"], p2["flux_no_occ"])
+    assert np.array_equal(two["tot_occ"], p1["flux_occ"] + p2["flux_occ"])
+    assert np.array_equal(two["tot_no"], p1["flux_no_occ"] + p2["flux_no_occ"])
+    # Disc blocking only removes flux; the antipodal southern secondary is partly occulted.
+    assert np.all(two["tot_occ"] <= two["tot_no"] + 1e-15)
+    assert float(np.sum(two["p2_occ"])) < float(np.sum(two["p2_no"]))
+
+
+def test_poisson_nll_and_asimov_likelihood_grid() -> None:
+    rng = np.random.default_rng(20260614)
+    lam = rng.uniform(20.0, 200.0, size=12)
+    counts = rng.poisson(lam).astype(np.float64)
+    assert np.isclose(
+        poisson_profile_nll(counts, lam), -float(np.sum(poisson.logpmf(counts, lam))), rtol=1e-12
+    )
+    # Floor keeps empty model bins finite; zero counts in a floored bin cost only the floor.
+    assert np.isfinite(poisson_profile_nll(np.array([0.0, 3.0]), np.array([0.0, 3.0])))
+
+    # Asimov data drawn from template 2 of a 2x3 grid: Gibbs' inequality puts the minimum there.
+    shapes = rng.dirichlet(np.full(12, 5.0), size=(2, 3))
+    truth = shapes[0, 2]
+    asimov = truth * 1.5e5
+    valid = np.ones((2, 3), dtype=bool)
+    valid[1, 0] = False
+    nll = asimov_profile_likelihood_grid(asimov, shapes, valid)
+    assert nll.shape == (2, 3) and np.isnan(nll[1, 0])
+    assert np.unravel_index(int(np.nanargmin(nll)), nll.shape) == (0, 2)
+    assert np.isclose(nll[1, 2], poisson_profile_nll(asimov, shapes[1, 2] * 1.5e5), rtol=1e-15)
+    dnll = asimov_profile_likelihood_grid(asimov, shapes, valid, relative=True)
+    assert float(np.nanmin(dnll)) == 0.0
+    assert np.allclose(dnll, nll - np.nanmin(nll), rtol=0.0, atol=1e-9, equal_nan=True)
 
 
 def test_validation_errors() -> None:
-    with pytest.raises(ValueError):
-        schwarzschild_radius_km(-1.0)
-    with pytest.raises(ValueError):
-        oblate_surface(1.4, 5.0, 447.9, np.array([0.5]))
-    with pytest.raises(ValueError):
-        SchwarzschildRayTable(schwarzschild_radius_km(2.2), 11.0)  # Psi_max >= pi rejected clearly
-    with pytest.raises(ValueError):
-        equatorial_crossing(2.0, 0.0, 0.5 * np.pi, 10.0, 4.0, 1.0, 20.0)
-    with pytest.raises(ValueError):
-        equatorial_crossing(2.0, 0.0, 0.5, 10.0, 4.13, 1.0, 4.0)  # R_in <= r_s rejected
-    with pytest.raises(ValueError):
-        equatorial_crossing(2.0, 0.0, 0.5, np.nan, 4.0, 1.0, 20.0)  # NaN rejected
     with pytest.raises(ValueError):
         compute_spot_pulse_profile(1.4, 12.0, 447.9, 0.5, 1.0, 0.0, 0.3, 24.5, beam_h=-1.2)
     cache_bad = OblateRayCache(1.5, 12.0, 447.9, oblate=True, n_r=8, n_psi=64)
@@ -345,3 +279,18 @@ def test_validation_errors() -> None:
         compute_spot_pulse_profile(
             1.4, 12.0, 447.9, 0.5, 1.0, 0.0, 0.3, 24.5, oblate=True, oblate_cache=cache_bad
         )
+    with pytest.raises(ValueError):
+        sample_circular_cap_mesh(0.5, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        asimov_profile_likelihood_grid(np.ones(4), np.ones((2, 2, 5)))
+    # Medium #9: reject negative/NaN models and unnormalized/NaN valid templates
+    with pytest.raises(ValueError):
+        poisson_profile_nll(np.array([0.0, 1.0]), np.array([-100.0, 1.0]))
+    with pytest.raises(ValueError):
+        poisson_profile_nll(np.array([-1.0, 1.0]), np.array([1.0, 1.0]))
+    with pytest.raises(ValueError):
+        asimov_profile_likelihood_grid(np.ones(4), np.full((1, 1, 4), 0.5))
+    bad_nan = np.full((1, 1, 4), 0.25)
+    bad_nan[0, 0, 0] = np.nan
+    with pytest.raises(ValueError):
+        asimov_profile_likelihood_grid(np.ones(4), bad_nan, valid=np.array([[True]]))

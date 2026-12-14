@@ -166,15 +166,18 @@ def check_verification_json(folder: pathlib.Path, rel: pathlib.Path, errors: lis
     elapsed_s = data.get("elapsed_s")
     if not isinstance(total, int) or total != len(checks):
         errors.append(
-            f"{rel}/outputs/verification.json: 'total' ({total}) must equal len(checks) ({len(checks)})."
+            f"{rel}/outputs/verification.json: 'total' ({total}) "
+            f"must equal len(checks) ({len(checks)})."
         )
     if not isinstance(passed, int) or passed != ok_count or passed != len(checks):
         errors.append(
-            f"{rel}/outputs/verification.json: 'passed' ({passed}) must equal all {len(checks)} passing checks ({ok_count} ok)."
+            f"{rel}/outputs/verification.json: 'passed' ({passed}) "
+            f"must equal all {len(checks)} passing checks ({ok_count} ok)."
         )
     if not isinstance(elapsed_s, (int, float)) or isinstance(elapsed_s, bool) or elapsed_s < 0:
         errors.append(
-            f"{rel}/outputs/verification.json: 'elapsed_s' ({elapsed_s!r}) must be a non-negative number."
+            f"{rel}/outputs/verification.json: 'elapsed_s' ({elapsed_s!r}) "
+            "must be a non-negative number."
         )
 
 

@@ -3,7 +3,7 @@
 - **Tags**: `relativistic-jets`, `compact-objects`, `radiative-processes`, `statistical-inference`
 - **Source Reproduction(s)**: `reproductions/2024_ns_burst_jet_speed/`
 - **Primary Reference(s)**: Russell, Degenaar et al. (2024), *Nature* 627, 763 (`arXiv:2403.18135`); Blandford & Königl (1979); Rybicki & Lightman (1979); Fender (2006); Chaty et al. (2011); Alexander (2013); Tetarenko et al. (2019); Russell et al. (2020); Maccarone et al. (2022)
-- **Linked Toolkit Components**: `astrolab.jet_timing`
+- **Linked Toolkit Components**: `astrolab.jet_synchrotron`, `astrolab.time_series_ccf`
 - **Verification Level**: `L4`
 
 ## 1. Core Idea (What Problem It Solves)
@@ -12,7 +12,7 @@ In a partially self-absorbed, conical relativistic jet (Blandford & Königl 1979
 
 ## 2. Mathematical & Physical Formulation
 
-All internal formulas use CGS units (`cm`, `Hz`, `s`, `rad`, `G`, `erg`, `K`), with astrophysical boundaries in `mJy`, `kpc`, and `GHz`, as implemented in `astrolab.jet_timing`.
+All internal formulas use CGS units (`cm`, `Hz`, `s`, `rad`, `G`, `erg`, `K`), with astrophysical boundaries in `mJy`, `kpc`, and `GHz`, as implemented in `astrolab.jet_synchrotron` (jet lags, equipartition $C_1$ & flare energetics) and `astrolab.time_series_ccf` (Alexander ZDCF, Eq. 13 peak likelihood, ICCF & AR(1) nulls).
 
 ### Self-Absorbed Photosphere, Relativistic Lag & Exact Inversion
 
@@ -63,7 +63,7 @@ $$
 ## 3. Assumptions & Failure Boundaries
 
 - **Physical regime where it holds**: Steady conical self-absorbed jet with constant bulk speed $\beta$ between the X-ray/break anchor and the radio photospheres, power-law electron spectrum with break-radiating Lorentz factor $\gamma_{\rm char} = \sqrt{\nu'_b / (1.5\nu'_L)}$ strictly inside $[\gamma_{\min}, \gamma_{\max}]$, and optically thin/thick break near equipartition.
-- **Asymptotic / analytic limits verified in `verify.py` and `tests/test_jet_timing.py`**:
+- **Asymptotic / analytic limits verified in `verify.py`, `tests/test_jet_synchrotron.py`, and `tests/test_time_series_ccf.py`**:
   - Exact lag closure $\tau_{X,5.5} = \tau_{X,9} + \tau_{9,5.5}$, antisymmetry, transverse limit $\tau = \Delta z/(\beta c)$, cancellation-free ultra-relativistic inversion up to $\beta = \mathrm{nextafter}(1, 0)$, and exact Maccarone (2022) counter-jet cancellation ($6.5\times 10^{-16}$).
   - Independent single-electron Bessel $K_{5/3}$ numerical integration recovers $\tau(\nu_b) = 1.00000000$ and $S_{\rm thick}(\nu_b) = 4.000000\,\mathrm{mJy}$ to $< 10^{-6}$, exact scaling exponents $a_p, 2a_p$ to $< 10^{-12}$, and strict $\nu_b$ invariance.
   - Exact Alexander Eq. (13) reproduces the decisive heteroscedastic benchmark $r = (0.69, 0.70), n = (11, 100) \Rightarrow L = (0.4414, 0.5586)$ (picking bin 2, whereas fixed-moment approximations wrongly pick bin 1).
@@ -91,26 +91,27 @@ $$
 
 ```python
 import numpy as np
-from astrolab import jet_timing as jt
+from astrolab import jet_synchrotron as js
+from astrolab import time_series_ccf as ccf
 
 # 1. First-principles one-zone equipartition jet-base scale (4 mJy, 5.2 kpc, p = 2.6)
-base = jt.equipartition_jet_base(
+base = js.equipartition_jet_base(
     flux_mjy=4.0, dist_kpc=5.2, p=2.6, nu_break_hz=6.0e13, check_asymptotic_domain=True
 )
 print(f"Z = {float(base.z_norm_cm_hz):.3e} cm Hz, R_trans = {float(base.r_transverse_cm):.3e} cm")
 
 # 2. Predict observer lag between 9 GHz and 5.5 GHz and invert speed cleanly
 th = np.deg2rad(40.0)
-tau_s = jt.jet_frequency_lag(9.0e9, 5.5e9, float(base.z_norm_cm_hz), beta=0.38, inclination_rad=th)
-dz_cm = jt.photosphere_distance(5.5e9, float(base.z_norm_cm_hz)) - jt.photosphere_distance(9.0e9, float(base.z_norm_cm_hz))
-beta_rec, gamma_rec = jt.invert_jet_speed_from_lag(dz_cm, tau_s, th)
+tau_s = js.jet_frequency_lag(9.0e9, 5.5e9, float(base.z_norm_cm_hz), beta=0.38, inclination_rad=th)
+dz_cm = js.photosphere_distance(5.5e9, float(base.z_norm_cm_hz)) - js.photosphere_distance(9.0e9, float(base.z_norm_cm_hz))
+beta_rec, gamma_rec = js.invert_jet_speed_from_lag(dz_cm, tau_s, th)
 
 # 3. Uninterpolated Alexander (2013) ZDCF & exact Eq. (13) peak likelihood
 rng = np.random.default_rng(0)
 t = np.sort(rng.uniform(0.0, 50.0, 80))
 y1 = np.exp(-0.5 * ((t - 18.0) / 2.0) ** 2) + rng.normal(0.0, 0.05, len(t))
 y2 = np.exp(-0.5 * ((t - 21.0) / 2.0) ** 2) + rng.normal(0.0, 0.05, len(t))
-zres = jt.zdcf(t, y1, t, y2, min_pairs=11, lag_range=(-10.0, 10.0))
-peak = jt.zdcf_peak_likelihood(zres, lag_window=(-8.0, 8.0))
+zres = ccf.zdcf(t, y1, t, y2, min_pairs=11, lag_range=(-10.0, 10.0))
+peak = ccf.zdcf_peak_likelihood(zres, lag_window=(-8.0, 8.0))
 print(f"Recovered lag: {peak.peak_lag:.2f} +{peak.err_plus:.2f}/-{peak.err_minus:.2f}")
 ```

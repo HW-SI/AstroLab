@@ -15,15 +15,16 @@ tags:
   - "statistical-inference"
 components:
   - "astrolab.scintillation"
+  - "astrolab.spectral_acf"
 methods:
   - "methods/two_screen_scintillation_lensing.md"
 status: "partial"
 evidence_level: "L4"
 budget_note: >-
-  `main.py` is 433 counted lines (33 over the 400-line guideline) because it couples the exact
-  Fig. 3 / ED Fig. 4 geometry sweeps with two blind synthetic masked-ACF ensembles (64-trial
-  short-lag two-screen recovery and 8-subband frequency-scaling control) plus 2D/1D MC diagnostics;
-  all reusable scintillation math lives in `astrolab/scintillation.py`.
+  `main.py` is 405 counted lines (5 over the 400-line guideline) to orchestrate the Fig. 3 / ED
+  Fig. 4 geometry sweeps alongside two blind synthetic masked-ACF ensembles and 2D/1D MC controls;
+  all reusable lensing and spectral-ACF primitives live in `astrolab.scintillation` and
+  `astrolab.spectral_acf`.
 scales:
   test: {device: cpu, runtime: "3s", memory: "0.35 GB"}
   default: {device: cpu, runtime: "7s", memory: "0.50 GB"}
@@ -34,17 +35,27 @@ summary: >-
   region size constraint ($R_{\mathrm{em}} \lesssim 3\times 10^4\,\mathrm{km}$) and blind
   two-screen / multi-subband synthetic estimator ensembles.
 setup: |-
-  - **Cached preprint (`arXiv:2406.11053v1`) baseline & journal comparison**: Source distance $D = 65.189\,\mathrm{Mpc}$ ($z = 0.0149$), reference frequency $\nu_0 = 600\,\mathrm{MHz}$, narrow and broad scintillation bandwidths $B_1 = 6 \pm 1\,\mathrm{kHz}$ ($\alpha_1 = 3.9$) and $B_2 = 124 \pm 8\,\mathrm{kHz}$ ($\alpha_2 = 3.1$, $m_2 = 0.78 \pm 0.07$; *Nature* journal update $B_2 = 128 \pm 6\,\mathrm{kHz}$ tracked alongside), NE2001 Galactic screen distance $g = 0.64\,\mathrm{kpc}$, host apparent optical diameter $11\,\mathrm{kpc}$, and burst duration $\Delta t = 2\,\mathrm{ms}$.
+  - **Preprint (`arXiv:2406.11053v1`) baseline & journal update**: Distance $D = 65.189\,\mathrm{Mpc}$ ($z = 0.0149$), $\nu_0 = 600\,\mathrm{MHz}$, narrow/broad scintillation bandwidths $B_1 = 6 \pm 1\,\mathrm{kHz}$ ($\alpha_1 = 3.9$) and $B_2 = 124 \pm 8\,\mathrm{kHz}$ ($\alpha_2 = 3.1$, $m_2 = 0.78 \pm 0.07$; *Nature* update $B_2 = 128 \pm 6\,\mathrm{kHz}$ tracked side by side), Milky Way screen $g = 0.64\,\mathrm{kpc}$, host diameter $11\,\mathrm{kpc}$, and burst duration $\Delta t = 2\,\mathrm{ms}$.
 
-  - **Two-screen lensing & finite-source decoherence**: Requiring the Milky Way screen's illuminated cone to stay within the host screen's mutual coherence length bounds $L_{\mathrm{eff}}^2 = g h (1-g/D)/(1-h/D) \lesssim P = D^2 B_1 B_2 / (C_1 C_2 \nu^2)$ ($P_{\mathrm{v1}} = 8.7825\,\mathrm{kpc}^2$, $P_{\mathrm{journal}} = 9.0658\,\mathrm{kpc}^2$). For an isotropic 2D thin host screen with coherence scale $\chi_2 = \nu^{-1}\sqrt{c h B_2 / (2\pi C_2)}$, finite-source averaging gives:
+  - **Two-screen lensing & finite-source decoherence**: Requiring the Milky Way screen's illuminated cone to stay inside the host screen's mutual coherence length bounds $L_{\mathrm{eff}}^2 = g h (1 - g/D)/(1 - h/D) \lesssim P = D^2 B_1 B_2 / (C_1 C_2 \nu^2)$ ($P_{\mathrm{v1}} = 8.7825\,\mathrm{kpc}^2$, $P_{\mathrm{journal}} = 9.0658\,\mathrm{kpc}^2$). For an isotropic 2D thin host screen with coherence scale $\chi_2 = \nu^{-1}\sqrt{c h B_2 / (2\pi C_2)}$, finite-source averaging gives:
 
       $$
       m_2 = \left[1 + 4\left(\frac{R}{\chi_2}\right)^2\right]^{-1/2}, \qquad R = \sqrt{\frac{c h B_2(\nu)}{8\pi C_2 \nu^2}\left(m_2^{-2} - 1\right)}
       $$
 
-  - **Blind synthetic masked-ACF & two-screen ensembles**: Anti-aliased causal exponential-delay complex-Gaussian spectra at CHIME fine resolution ($\delta\nu = 762.94\,\mathrm{Hz}$) with contiguous RFI masks test the exact zero-padded FFT masked autocovariance, short-lag 2-Lorentzian + baseline two-screen ensemble recovery ($m_{\mathrm{narrow}} \simeq \sqrt{1 + m_2^2} = 1.268 > 1$), and simplified 8-subband (7-band power-law fit) $\Delta\nu_{\mathrm{dc}} \propto \nu^4$ recovery using strictly blind data-driven initial guesses.
+      where $R$ is the lateral emission-region size, $h$ is the source-to-host-screen distance, $m_2$ is the broad-scale modulation index, and $C_1, C_2$ are the scattering-delay Fourier constants ($C_1 = C_2 = 1$ for uniform thin exponential screens, $2\pi B_i \tau_i = C_i$).
+
+  - **Blind synthetic masked-ACF ensembles**: Anti-aliased causal exponential-delay complex-Gaussian spectra at CHIME fine resolution ($\delta\nu = 762.94\,\mathrm{Hz}$) with contiguous RFI masks verify exact zero-padded FFT masked autocovariance, short-lag 2-Lorentzian + baseline recovery ($m_{\mathrm{narrow}} \simeq \sqrt{1 + m_2^2} = 1.268 > 1$), and 8-subband $\Delta\nu_{\mathrm{dc}} \propto \nu^4$ scaling with strictly blind data-driven guesses.
 description: |-
-  - **Reproduced targets**: Fig. 3 lateral emission size vs. host-screen distance ($R(11\,\mathrm{kpc}) = 29{,}960\,\mathrm{km}$ in v1, $30{,}440\,\mathrm{km}$ in journal, matching vector-extracted PDF central and $\pm 3\sigma$ parameter-extreme curves to $< 3\times 10^{-6}$), ED Fig. 4 Galactic-lens coherence envelope (matching vector PDF to $9.9\times 10^{-4}$ with exact host-cap break at $g = 0.7984\,\mathrm{kpc}$), synthetic Figs. 1 & 2 masked two-screen ensemble ($64$ trials at `default`: $\gamma_1 = 3.19\,\mathrm{kHz}, \gamma_2 = 59.8\,\mathrm{kHz}$ vs. injected $3.18 / 60.3\,\mathrm{kHz}$, $0\%$ bound hits) and simplified 8-subband frequency-scaling controls (Eqs. 22, 24, 25–27), plus a 4-panel diagnostic suite (2D/1D MC decoherence, Case b/c threshold sensitivity with $h > D$ extrapolation marked, channel top-hat attenuation, and ED Fig. 3 masked ensemble control).
+  ### Key Quantitative Comparison vs. Nimmo, Pleunis et al. (2025)
+
+  | Benchmark | This Work (Clean-Room) | Nimmo et al. (2025) Reference | Notes |
+  |---|---|---|---|
+  | **Fig. 3 Emission Size at $h = 11\,\mathrm{kpc}$** | $29{,}960\,\mathrm{km}$ (v1) / $30{,}440\,\mathrm{km}$ (journal) | Matches PDF central & $\pm 3\sigma$ curves to $< 3\times 10^{-6}$ | Exact analytical closure (`fig3`) |
+  | **ED Fig. 4 Galactic-Lens Envelope** | Exact host-cap break at $g = 0.7984\,\mathrm{kpc}$ | Matches vector PDF curve to $9.9\times 10^{-4}$ | Full two-screen envelope (`figED4`) |
+  | **Figs. 1 & 2 Masked Two-Screen Ensemble** | $\gamma_1 = 3.19\,\mathrm{kHz}$, $\gamma_2 = 59.8\,\mathrm{kHz}$ (64 trials) | Injected $3.18 / 60.3\,\mathrm{kHz}$ | $0\%$ bound hits; blind HWHM init (`fig2`) |
+  | **Decoherence & Channel Controls** | 2D/1D MC decoherence, Case (b)/(c) $h > D$ check | Eqs. 22, 24, 25–27 & ED Fig. 3 control | Plus top-hat channel attenuation (`fig_diagnostics`) |
+
   - **Not reproduced**: Raw CHIME/FRB baseband voltage channelization and actual burst dynamic spectra/residuals (Figs. 1–2 observational points, ED Figs. 1–2), which depend on external Zenodo HDF5 voltages not bundled here.
 caveats:
   - "Preprint v1 vs. published Nature values: local arXiv PDFs use $B_2 = 124 \\pm 8\\,\\mathrm{kHz}$ ($P = 8.78\\,\\mathrm{kpc}^2$, $h_{\\mathrm{shock}} = 147.0\\,\\mathrm{kpc}$ exact or $148.3\\,\\mathrm{kpc}$ with rounded $1.1\\times 10^5\\,\\mathrm{km}$), whereas the published Nature article updates $B_2 = 128 \\pm 6\\,\\mathrm{kHz}$ ($P = 9.07\\,\\mathrm{kpc}^2$, $h_{\\mathrm{shock}} = 142.4\\,\\mathrm{kpc}$ exact); both are reported side by side."

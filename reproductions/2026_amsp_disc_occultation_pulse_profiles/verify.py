@@ -21,7 +21,8 @@ from pathlib import Path
 import numpy as np
 from scipy.optimize import brentq
 
-from astrolab import gr_pulse_profile as gp
+from astrolab import pulse_profile as pp
+from astrolab import schwarzschild_rays as sr
 from astrolab._io import add_output_argument, output_directory
 
 RESULTS: list[tuple[str, bool, str]] = []
@@ -35,8 +36,8 @@ def record(name: str, ok: bool, detail: str) -> None:
 
 def check_geodesic_limb_inward_and_branch_discrimination(summary: dict[str, object]) -> None:
     """1. Flat/radial/limb limits, inward branch, 8-digit crossings & branch discrimination."""
-    r_s = gp.schwarzschild_radius_km(1.4)
-    r_co = gp.corotation_radius_km(1.4, 447.9)
+    r_s = sr.schwarzschild_radius_km(1.4)
+    r_co = sr.corotation_radius_km(1.4, 447.9)
     sb = summary["star_benchmarks"]
     err_sb = max(
         abs(float(sb["r_s_km"]) - 4.13455011) / 4.13455011,
@@ -46,12 +47,12 @@ def check_geodesic_limb_inward_and_branch_discrimination(summary: dict[str, obje
     )
 
     # Near-limb exact Jacobian & inward-branch counterexample (theta=45, phi=180, alpha=92 deg).
-    psi_max, j_limb = gp.limb_jacobian_exact(r_s, 12.0)
-    ray_near = gp.schwarzschild_ray_exact(r_s, 12.0, psi_max - 1e-8)
+    psi_max, j_limb = sr.limb_jacobian_exact(r_s, 12.0)
+    ray_near = sr.schwarzschild_ray_exact(r_s, 12.0, psi_max - 1e-8)
     limb_ok = abs(j_limb - 0.69362035) < 1e-6 and abs(ray_near["jacobian"] - j_limb) < 2e-3
 
-    r45 = float(gp.oblate_surface(1.4, 12.0, 447.9, np.array([np.radians(45.0)]), True)["r_km"][0])
-    ray_in = gp.schwarzschild_ray_exact(
+    r45 = float(sr.oblate_surface(1.4, 12.0, 447.9, np.array([np.radians(45.0)]), True)["r_km"][0])
+    ray_in = sr.schwarzschild_ray_exact(
         r_s, r45, np.radians(125.237592), r_ref_km=12.0, allow_inward=True, r_min_surface_km=11.46
     )
     inward_ok = bool(
@@ -70,9 +71,9 @@ def check_geodesic_limb_inward_and_branch_discrimination(summary: dict[str, obje
     ):
         th = np.radians(th_d)
         psi_e = th - inc
-        ray = gp.schwarzschild_ray_exact(r_s, 12.0, psi_e)
-        cr = gp.equatorial_crossing(th, 0.0, inc, ray["b_km"], r_s, psi_e, 24.5, "beloborodov")
-        rd_ex = gp.exact_geodesic_crossing_radius(r_s, ray["b_km"], float(cr["psi_d_rad"]))
+        ray = sr.schwarzschild_ray_exact(r_s, 12.0, psi_e)
+        cr = sr.equatorial_crossing(th, 0.0, inc, ray["b_km"], r_s, psi_e, 24.5, "beloborodov")
+        rd_ex = sr.exact_geodesic_crossing_radius(r_s, ray["b_km"], float(cr["psi_d_rad"]))
         max_rd_err = max(max_rd_err, abs(float(cr["r_d_km"]) - eq2_ref), abs(rd_ex - ex_ref))
 
     # Branch-discriminating boundary check: theta=150, i=58, phi=84.208 deg, R_in=24.5 km.
@@ -81,21 +82,21 @@ def check_geodesic_limb_inward_and_branch_discrimination(summary: dict[str, obje
     psi_mid = float(
         np.arccos(np.cos(inc) * np.cos(th150) + np.sin(inc) * np.sin(th150) * np.cos(phi_mid))
     )
-    ray_m = gp.schwarzschild_ray_exact(r_s, 12.0, psi_mid)
-    cr_b = gp.equatorial_crossing(
+    ray_m = sr.schwarzschild_ray_exact(r_s, 12.0, psi_mid)
+    cr_b = sr.equatorial_crossing(
         th150, phi_mid, inc, ray_m["b_km"], r_s, psi_mid, 24.5, "beloborodov"
     )
-    cr_e = gp.equatorial_crossing(th150, phi_mid, inc, ray_m["b_km"], r_s, psi_mid, 24.5, "exact")
+    cr_e = sr.equatorial_crossing(th150, phi_mid, inc, ray_m["b_km"], r_s, psi_mid, 24.5, "exact")
     discrim_ok = (bool(cr_b["transmitted"]) is False) and (bool(cr_e["transmitted"]) is True)
 
     def _edge(phi_v: float, exact: bool) -> float:
         c = np.cos(inc) * np.cos(th150) + np.sin(inc) * np.sin(th150) * np.cos(phi_v)
         psi = float(np.arccos(c))
-        ray = gp.schwarzschild_ray_exact(r_s, 12.0, psi)
-        cr = gp.equatorial_crossing(th150, phi_v, inc, ray["b_km"], r_s, psi, 24.5, "beloborodov")
+        ray = sr.schwarzschild_ray_exact(r_s, 12.0, psi)
+        cr = sr.equatorial_crossing(th150, phi_v, inc, ray["b_km"], r_s, psi, 24.5, "beloborodov")
         if not exact:
             return float(cr["r_d_km"]) - 24.5
-        return gp.exact_geodesic_crossing_radius(r_s, ray["b_km"], float(cr["psi_d_rad"])) - 24.5
+        return sr.exact_geodesic_crossing_radius(r_s, ray["b_km"], float(cr["psi_d_rad"])) - 24.5
 
     phi_eq2 = np.degrees(brentq(_edge, np.radians(45.0), np.radians(90.0), args=(False,)))
     phi_ex = np.degrees(brentq(_edge, np.radians(45.0), np.radians(90.0), args=(True,)))
@@ -120,8 +121,8 @@ def check_geodesic_limb_inward_and_branch_discrimination(summary: dict[str, obje
 def check_static_star_and_mask_invariants() -> None:
     """2. Static isotropic star flux closure, northern invariance & southern blocking."""
     r_em = 12.0
-    a_r = 1.0 - gp.schwarzschild_radius_km(1.4) / r_em
-    pn = gp.compute_spot_pulse_profile(
+    a_r = 1.0 - sr.schwarzschild_radius_km(1.4) / r_em
+    pn = pp.compute_spot_pulse_profile(
         1.4,
         r_em,
         0.0,
@@ -135,7 +136,7 @@ def check_static_star_and_mask_invariants() -> None:
         n_azim=32,
         oblate=False,
     )
-    ps = gp.compute_spot_pulse_profile(
+    ps = pp.compute_spot_pulse_profile(
         1.4,
         r_em,
         0.0,
@@ -153,7 +154,7 @@ def check_static_star_and_mask_invariants() -> None:
         float(np.mean(pn["flux_no_occ"] + ps["flux_no_occ"])) / (np.pi * a_r * r_em * r_em) - 1.0
     )
 
-    p_north = gp.compute_spot_pulse_profile(
+    p_north = pp.compute_spot_pulse_profile(
         1.4,
         r_em,
         447.9,
@@ -174,7 +175,7 @@ def check_static_star_and_mask_invariants() -> None:
     prev_f = None
     first_occ_ratio = 1.0
     for idx, rin in enumerate((13.0, 18.0, 24.5, 40.0, 1e5)):
-        p_s = gp.compute_spot_pulse_profile(
+        p_s = pp.compute_spot_pulse_profile(
             1.4,
             r_em,
             447.9,

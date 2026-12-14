@@ -38,4 +38,5 @@ AstroLab runs on a clear separation of responsibilities across three specialized
 
 - **Independence = isolated context**: Codex reviews in a fresh read-only session that does not share the implementation conversation.
 - **Strictly one review round**: Repeated review loops rarely converge. After the single round, the implementer resolves each numbered finding explicitly (`Fixed`, `Declined`, or `Deferred`). Declining corner-case over-engineering is expected.
+- **Orthogonal toolkit & figure comparison gate**: Every paper plan and review must explicitly verify (a) reusable algorithms are decomposed into orthogonal `astrolab/` modules rather than bundled into a single paper-specific file or trapped in `main.py`, (b) figures overlay or annotate explicit paper targets alongside `"This work"`, and (c) portal prose/tables/equations are scannable and human-readable.
 - **Periodic Gardener cadence**: Every 5–8 completed reproductions (or monthly), Codex performs one read-only whole-lab audit of `astrolab/`, `tests/`, and `methods/`, surfacing at most 3 high-payoff consolidation or convention-alignment tasks.

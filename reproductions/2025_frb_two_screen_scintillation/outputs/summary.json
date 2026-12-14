@@ -7,7 +7,7 @@
     "n_two_scr": 64,
     "n_mc_decoh": 2500
   },
-  "runtime_s": 5.487,
+  "runtime_s": 4.116,
   "seed": 240611053,
   "benchmarks": {
     "p_v1_kpc2": 8.782518490066666,

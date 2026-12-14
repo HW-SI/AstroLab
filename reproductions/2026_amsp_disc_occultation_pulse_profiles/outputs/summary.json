@@ -11,7 +11,7 @@
     "n_bias_grid": 25,
     "n_bias_trials": 16
   },
-  "runtime_s": 60.741,
+  "runtime_s": 54.614,
   "seed": 260614493,
   "star_benchmarks": {
     "r_s_km": 4.13455010654035,

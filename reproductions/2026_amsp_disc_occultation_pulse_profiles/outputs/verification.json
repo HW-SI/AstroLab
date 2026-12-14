@@ -1,7 +1,7 @@
 {
   "passed": 8,
   "total": 8,
-  "elapsed_s": 34.54,
+  "elapsed_s": 29.07,
   "checks": [
     {
       "name": "1 geodesic, limb J, inward branch & branch-discriminating crossings",

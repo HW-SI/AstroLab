@@ -17,9 +17,9 @@ import time
 from pathlib import Path
 
 import numpy as np
-from scipy.optimize import least_squares
 
 from astrolab import scintillation as sc
+from astrolab import spectral_acf as sa
 from astrolab._io import add_output_argument, output_directory
 
 SCALES: dict[str, dict[str, int]] = {
@@ -91,6 +91,27 @@ SUBBAND_FREQS_MHZ: np.ndarray = np.array([411.2, 431.2, 450.2, 471.1, 502.5, 548
 SUBBAND_MASK_FRAC: np.ndarray = np.array([0.055, 0.025, 0.020, 0.055, 0.43, 0.42, 0.49, 0.415])
 PARENT_SEED: int = 240611053
 
+# Blind (not data-tuned) Lorentzian ACF fit settings: (gamma [Hz], m, offset) bounds for the
+# single-component fit with half-maximum HWHM guess, and fixed p0/bounds for the two-screen
+# (gamma_1, gamma_2, m_1, m_2, offset) fit.
+SINGLE_FIT_BOUNDS = ([1.0e3, 0.05, -0.3], [1.5e6, 2.0, 0.3])
+HWHM_GUESS_FALLBACK_HZ: float = 75.0e3
+HWHM_GUESS_CLIP_HZ: tuple[float, float] = (5.0e3, 3.5e5)
+TWO_FIT_P0: tuple[float, ...] = (4.0e3, 5.0e4, 1.15, 0.75, 0.0)
+TWO_FIT_BOUNDS = ([0.5e3, 1.2e4, 0.1, 0.1, -0.3], [2.0e4, 4.0e5, 2.5, 2.0, 0.3])
+
+
+def fit_single(lags_hz: np.ndarray, acf: np.ndarray) -> sa.LorentzianFit:
+    """Single Lorentzian + baseline fit with the FRB blind bounds and HWHM guess."""
+    return sa.fit_single_lorentzian(
+        lags_hz, acf, SINGLE_FIT_BOUNDS, HWHM_GUESS_FALLBACK_HZ, HWHM_GUESS_CLIP_HZ
+    )
+
+
+def fit_two(lags_hz: np.ndarray, acf: np.ndarray) -> sa.LorentzianFit:
+    """Short-lag two-Lorentzian + baseline fit with the FRB blind fixed initial guess."""
+    return sa.fit_two_lorentzians(lags_hz, acf, TWO_FIT_P0, TWO_FIT_BOUNDS)
+
 
 def emission_size_km(
     h_kpc: np.ndarray, bw2_khz: float, m2: float, nu_mhz: float = NU_REF_MHZ
@@ -100,59 +121,6 @@ def emission_size_km(
         h_kpc * sc.KPC_TO_M, nu_mhz * sc.MHZ_TO_HZ, bw2_khz * sc.KHZ_TO_HZ
     )
     return sc.invert_source_size_from_modulation(m2, res["coherence_scale_m"], ndim=2) / sc.KM_TO_M
-
-
-def _data_driven_hwhm_guess(u: np.ndarray, y: np.ndarray) -> float:
-    """Estimate initial Lorentzian HWHM blindly from empirical ACF half-maximum crossing."""
-    peak = float(np.max(y[: min(5, y.size)]))
-    if not np.isfinite(peak) or peak <= 0.0:
-        return 75.0e3
-    below = np.flatnonzero(y <= 0.5 * peak)
-    g0 = float(u[below[0]]) if below.size > 0 else 75.0e3
-    return float(np.clip(g0, 5.0e3, 3.5e5))
-
-
-def _fit_single_lorentzian(lags_hz: np.ndarray, acf: np.ndarray) -> tuple[float, float, bool, bool]:
-    """Blind bounded least-squares fit of single Lorentzian + finite-band baseline offset."""
-    valid = np.isfinite(acf) & np.isfinite(lags_hz)
-    if int(np.sum(valid)) < 8:
-        raise ValueError("insufficient finite ACF lags for 3-parameter Lorentzian fit")
-    u = lags_hz[valid]
-    y = acf[valid]
-    p0 = np.array([_data_driven_hwhm_guess(u, y), 0.80, 0.0])
-
-    def _resid(p: np.ndarray) -> np.ndarray:
-        return sc.lorentzian_mixture(u, [p[0]], [p[1]], offset=p[2]) - y
-
-    sol = least_squares(_resid, p0, bounds=([1.0e3, 0.05, -0.3], [1.5e6, 2.0, 0.3]), max_nfev=300)
-    fit_ok = bool(sol.success and np.all(np.isfinite(sol.x)))
-    hit_bound = bool(np.any(sol.active_mask != 0))
-    return float(sol.x[0]), float(sol.x[1]), fit_ok, hit_bound
-
-
-def _fit_two_lorentzians(
-    lags_hz: np.ndarray, acf: np.ndarray
-) -> tuple[np.ndarray, np.ndarray, float, bool, bool]:
-    """Short-lag 2-Lorentzian + constant baseline fit with blind fixed initial guess."""
-    valid = np.isfinite(acf) & np.isfinite(lags_hz)
-    if int(np.sum(valid)) < 12:
-        raise ValueError("insufficient finite ACF lags for 5-parameter two-Lorentzian fit")
-    u = lags_hz[valid]
-    y = acf[valid]
-    p0 = np.array([4.0e3, 5.0e4, 1.15, 0.75, 0.0])
-    lo = [0.5e3, 1.2e4, 0.1, 0.1, -0.3]
-    hi = [2.0e4, 4.0e5, 2.5, 2.0, 0.3]
-
-    def _resid(p: np.ndarray) -> np.ndarray:
-        return sc.lorentzian_mixture(u, p[:2], p[2:4], offset=float(p[4])) - y
-
-    sol = least_squares(_resid, p0, bounds=(lo, hi), max_nfev=400)
-    gammas = sol.x[:2]
-    mods = sol.x[2:4]
-    order = np.argsort(gammas)
-    fit_ok = bool(sol.success and np.all(np.isfinite(sol.x)))
-    hit_bound = bool(np.any(sol.active_mask != 0))
-    return gammas[order], mods[order], float(sol.x[4]), fit_ok, hit_bound
 
 
 def _build_rfi_mask(n_channels: int, mask_fraction: float, rng: np.random.Generator) -> np.ndarray:
@@ -285,21 +253,22 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
             patch_weights=w_broad,
         )
         mask_fb = _build_rfi_mask(n_fb, 0.15, rng_fb)
-        acf_r = sc.masked_spectral_acf(
+        acf_r = sa.masked_spectral_acf(
             g_narrow * g_broad, DF_CHIME_HZ, mask=mask_fb, max_lag_bins=max_lag_fb
         )
         fb_acfs[idx] = acf_r["acf"]
-        g_f, m_f, _, f_ok, f_hit = _fit_two_lorentzians(acf_r["lags_hz"], acf_r["acf"])
-        two_scr_gammas[idx] = g_f / sc.KHZ_TO_HZ
-        two_scr_mods[idx] = m_f
-        two_scr_ok[idx] = f_ok
-        two_scr_hit[idx] = f_hit
+        fit_idx = fit_two(acf_r["lags_hz"], acf_r["acf"])
+        two_scr_gammas[idx] = fit_idx.hwhms_hz / sc.KHZ_TO_HZ
+        two_scr_mods[idx] = fit_idx.modulations
+        two_scr_ok[idx] = fit_idx.success
+        two_scr_hit[idx] = fit_idx.hit_bound
 
     fb_acf_med = np.median(fb_acfs, axis=0)
     fb_acf_q16 = np.percentile(fb_acfs, 16, axis=0)
     fb_acf_q84 = np.percentile(fb_acfs, 84, axis=0)
-    fb_gammas, fb_mods, fb_off, _, _ = _fit_two_lorentzians(fb_lags_hz, fb_acf_med)
-    fb_fit = sc.lorentzian_mixture(fb_lags_hz, fb_gammas, fb_mods, offset=fb_off)
+    fit_med = fit_two(fb_lags_hz, fb_acf_med)
+    fb_gammas, fb_mods, fb_off = fit_med.hwhms_hz, fit_med.modulations, fit_med.offset
+    fb_fit = sa.lorentzian_mixture(fb_lags_hz, fb_gammas, fb_mods, offset=fb_off)
 
     # 5. Simplified single-component 8-subband masked vs unmasked control (power-law fit on 7).
     rng_ens = np.random.default_rng(child_seeds[1])
@@ -330,15 +299,15 @@ def run_reproduction(scale_name: str, out_dir: Path, make_plots: bool = True) ->
                 patch_weights=w_broad,
             )
             msk = _build_rfi_mask(n_sub, float(mfrac), rng_ens)
-            a_m = sc.masked_spectral_acf(spec_s, DF_CHIME_HZ, mask=msk, max_lag_bins=max_lag_sub)
-            a_u = sc.masked_spectral_acf(spec_s, DF_CHIME_HZ, mask=None, max_lag_bins=max_lag_sub)
-            gm, mm, ok_m, _ = _fit_single_lorentzian(a_m["lags_hz"], a_m["acf"])
-            gu, _, ok_u, _ = _fit_single_lorentzian(a_u["lags_hz"], a_u["acf"])
-            if not (ok_m and ok_u):
+            a_m = sa.masked_spectral_acf(spec_s, DF_CHIME_HZ, mask=msk, max_lag_bins=max_lag_sub)
+            a_u = sa.masked_spectral_acf(spec_s, DF_CHIME_HZ, mask=None, max_lag_bins=max_lag_sub)
+            fit_m = fit_single(a_m["lags_hz"], a_m["acf"])
+            fit_u = fit_single(a_u["lags_hz"], a_u["acf"])
+            if not (fit_m.success and fit_u.success):
                 sub_fit_fail += 1
-            rec_bw_masked[t_idx, s_idx] = gm / sc.KHZ_TO_HZ
-            rec_bw_unmasked[t_idx, s_idx] = gu / sc.KHZ_TO_HZ
-            rec_m_masked[t_idx, s_idx] = mm
+            rec_bw_masked[t_idx, s_idx] = fit_m.hwhms_hz[0] / sc.KHZ_TO_HZ
+            rec_bw_unmasked[t_idx, s_idx] = fit_u.hwhms_hz[0] / sc.KHZ_TO_HZ
+            rec_m_masked[t_idx, s_idx] = fit_m.modulations[0]
 
         slope_m, inter_m = np.polyfit(ln_f_fit, np.log(rec_bw_masked[t_idx, :7]), 1)
         slope_u, inter_u = np.polyfit(ln_f_fit, np.log(rec_bw_unmasked[t_idx, :7]), 1)

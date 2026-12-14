@@ -97,24 +97,59 @@ def fig3_cluster_spectrum(res, summary, path: Path) -> None:
     for name in LEGEND_ORDER:
         color, ls = STYLE[name]
         ax.plot(e, _positive(res["cluster_e3i"][NAMES.index(name)]), ls, color=color, label=name)
-    ax.plot(e, _positive(res["cluster_total_e3i"]), color=TOTAL_COLOR, lw=2.8, label="Total")
+    ax.plot(
+        e,
+        _positive(res["cluster_total_e3i"]),
+        color=TOTAL_COLOR,
+        lw=2.8,
+        label="Total (this work, Mode B)",
+    )
     ref = _load_fig3_reference()
     if ref is not None:
-        ax.plot(
-            ref[0],
-            ref[1],
-            "x",
-            color="0.35",
-            ms=7,
-            mew=1.5,
-            label="Paper Fig. 3 total (raster)",
+        ref_e = np.asarray(ref[0], dtype=float)
+        ref_v = np.asarray(ref[1], dtype=float)
+        ax.errorbar(
+            ref_e,
+            ref_v,
+            yerr=0.10 * ref_v,
+            fmt="x",
+            color="0.25",
+            ms=8,
+            mew=2.0,
+            elinewidth=1.1,
+            capsize=3.0,
+            label="Bhadra+24 Fig. 3 total (raster ±10%)",
+        )
+        peak_ours = float(np.nanmax(res["cluster_total_e3i"]))
+        peak_ref = float(np.max(ref_v))
+        factor = peak_ref / peak_ours if peak_ours > 0 else np.nan
+        ax.text(
+            0.02,
+            0.57,
+            (
+                "Comparison vs. Bhadra+24 Fig. 3\n"
+                f"Peak amplitude: {factor:.1f}× below paper "
+                f"({peak_ours:.1f} vs. ~{peak_ref:.0f})\n"
+                "Deficit grows to 13–16× above 1 EeV\n"
+                "Species normalization remains uncertain"
+            ),
+            transform=ax.transAxes,
+            ha="left",
+            va="top",
+            fontsize=8.6,
+            bbox={
+                "facecolor": "white",
+                "alpha": 0.92,
+                "edgecolor": "0.65",
+                "boxstyle": "round,pad=0.35",
+            },
         )
     _spectrum_axes(ax, (0.02, 1.0e3))
     ax.set_ylabel(E3I_LABEL, fontsize=14)
     ax.legend(loc="upper left", ncol=2, fontsize=10, framealpha=0.9)
     ax.set_title(
-        f"Star clusters, f = {summary['f_cr']:g}, $p_{{max}}c$ = 50 PeV "
-        "(exact azimuthal kernel, Mode B)",
+        f"Star clusters, f = {summary['f_cr']:g}, $p_{{\\max}}c$ = 50 PeV "
+        "(exact azimuthal kernel vs. Bhadra+24 Fig. 3)",
         fontsize=11,
     )
     fig.tight_layout()

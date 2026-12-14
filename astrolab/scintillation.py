@@ -1,11 +1,12 @@
-"""Thin-screen scintillation lensing, finite-source decoherence, and masked spectral ACF.
+"""Thin-screen scintillation lensing physics and finite-source decoherence.
 
 All public functions follow strict SI units (`Hz`, `m`, `s`, `rad`) with exported
 astrophysical conversion constants. Contains no source-specific constants.
+Masked spectral ACF estimation and Lorentzian ACF fitting live in
+`astrolab.spectral_acf`.
 
 Key capabilities:
-- Exact linear FFT masked spectral autocovariance (`masked_spectral_acf`),
-  avoiding circular wrap-around and handling arbitrary RFI channel masks.
+- Scattering delay <-> decorrelation bandwidth conversion (`delay_from_bandwidth`).
 - Two-screen thin-lens Euclidean and endpoint geometry (`two_screen_geometry`),
   coherence vs. illuminated cone scales, and mutual partial-resolution modulation.
 - Thin-screen lens resolution (`screen_resolution_scale`), forward/inverse
@@ -18,12 +19,10 @@ Key capabilities:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
 import astropy.constants as const
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
-from scipy.fft import irfft, next_fast_len, rfft
+from scipy.fft import next_fast_len
 
 FloatArray = NDArray[np.float64]
 
@@ -64,117 +63,6 @@ def bandwidth_from_delay(delay_s: ArrayLike, c1: float = 1.0) -> FloatArray:
     tau = _positive_array(delay_s, "delay_s")
     c_val = _positive_scalar(c1, "c1")
     return c_val / (2.0 * np.pi * tau)
-
-
-def masked_spectral_acf(
-    spectrum: ArrayLike,
-    df_hz: float,
-    mask: ArrayLike | None = None,
-    off_mean: float = 0.0,
-    max_lag_bins: int | None = None,
-    include_zero_lag: bool = False,
-) -> dict[str, object]:
-    """Exact linear FFT masked spectral autocovariance normalized by signal mean squared.
-
-    Computes for integer lag `k >= 0` (`u = k * df_hz`):
-        A(k) = sum_i [w_i (S_i - S_bar) w_{i+k} (S_{i+k} - S_bar)]
-               / [N_k * (S_bar - off_mean)^2]
-    where `w_i in {0, 1}` is the channel validity mask, `S_bar` is the mean of
-    valid channels, and `N_k = sum_i w_i w_{i+k}` is the valid pair count.
-
-    Uses zero-padded real FFTs (`M = next_fast_len(2 * N - 1)`) so there is zero
-    circular wrap-around. Lags with `N_k == 0` return `np.nan` with `valid[k] = False`.
-    """
-    spec = np.asarray(spectrum, dtype=np.float64)
-    if spec.ndim != 1 or spec.size < 2:
-        raise ValueError("spectrum must be a 1D array with length >= 2")
-    df = _positive_scalar(df_hz, "df_hz")
-    off_val = float(off_mean)
-    if not np.isfinite(off_val):
-        raise ValueError("off_mean must be finite")
-
-    n = spec.size
-    if mask is None:
-        w = np.ones(n, dtype=np.float64)
-    else:
-        m_arr = np.asarray(mask)
-        if m_arr.shape != (n,):
-            raise ValueError("mask must match spectrum shape")
-        if m_arr.dtype == np.bool_:
-            w = m_arr.astype(np.float64)
-        else:
-            m_flt = np.asarray(m_arr, dtype=np.float64)
-            if not np.all(np.isfinite(m_flt)) or not np.all((m_flt == 0.0) | (m_flt == 1.0)):
-                raise ValueError("mask must be boolean or a finite binary {0, 1} array")
-            w = m_flt
-
-    valid_ch = w > 0.0
-    n_valid = int(np.sum(valid_ch))
-    if n_valid == 0:
-        raise ValueError("mask must retain at least one valid channel")
-    if not np.all(np.isfinite(spec[valid_ch])):
-        raise ValueError("valid spectrum channels must be finite")
-
-    s_bar = float(np.mean(spec[valid_ch]))
-    sig_mean = s_bar - off_val
-    if sig_mean == 0.0:
-        raise ValueError("signal mean (valid mean - off_mean) is zero; ACF normalization undefined")
-
-    x = np.where(valid_ch, spec - s_bar, 0.0)
-    m_fft = int(next_fast_len(2 * n - 1))
-
-    fx = rfft(x, n=m_fft)
-    fw = rfft(w, n=m_fft)
-    num_all = irfft(fx * np.conj(fx), n=m_fft)[:n]
-    cnt_all = np.rint(irfft(fw * np.conj(fw), n=m_fft)[:n]).astype(np.int64)
-
-    max_k = n - 1 if max_lag_bins is None else int(max_lag_bins)
-    if max_k < 0 or max_k >= n:
-        raise ValueError(f"max_lag_bins must be in [0, {n - 1}]")
-
-    start_k = 0 if include_zero_lag else 1
-    if start_k > max_k:
-        raise ValueError("empty lag range; increase max_lag_bins or set include_zero_lag=True")
-
-    lags_k = np.arange(start_k, max_k + 1, dtype=np.int64)
-    counts = cnt_all[start_k : max_k + 1]
-    numer = num_all[start_k : max_k + 1]
-    valid = counts > 0
-
-    denom = np.where(valid, counts.astype(np.float64) * (sig_mean * sig_mean), 1.0)
-    acf = np.where(valid, numer / denom, np.nan)
-
-    return {
-        "lags_hz": lags_k.astype(np.float64) * df,
-        "acf": acf,
-        "pair_counts": counts,
-        "valid": valid,
-        "signal_mean": sig_mean,
-    }
-
-
-def lorentzian_mixture(
-    lags_hz: ArrayLike,
-    hwhms_hz: Sequence[float] | ArrayLike,
-    modulations: Sequence[float] | ArrayLike,
-    offset: float = 0.0,
-) -> FloatArray:
-    """Evaluate `sum_j m_j^2 / [1 + (u / gamma_j)^2] + offset` for Lorentzian ACF components."""
-    u = np.asarray(lags_hz, dtype=np.float64)
-    gammas = _positive_array(hwhms_hz, "hwhms_hz")
-    mods = np.asarray(modulations, dtype=np.float64)
-    if gammas.ndim != 1 or mods.ndim != 1 or gammas.size != mods.size:
-        raise ValueError("hwhms_hz and modulations must be 1D arrays of equal length")
-    if not np.all(np.isfinite(mods)) or np.any(mods < 0.0):
-        raise ValueError("modulations must be finite and non-negative")
-    off = float(offset)
-    if not np.isfinite(off):
-        raise ValueError("offset must be finite")
-
-    out = np.full_like(u, off, dtype=np.float64)
-    for g, m in zip(gammas, mods):
-        out += (m * m) / (1.0 + (u / g) ** 2)
-    return out
 
 
 def two_screen_geometry(
