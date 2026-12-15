@@ -25,7 +25,7 @@ MD_LINK = re.compile(r"(\]\()([^)\s]+)(\))")
 INLINE_TEX_STRIP = re.compile(r"\$+([^$]+)\$+")
 
 ABOUT_DOCS = [
-    ("Vision", "docs/vision.md", "about/vision.md"),
+    ("About", "docs/vision.md", "about/index.md"),
     ("Architecture", "docs/architecture.md", "about/architecture.md"),
     ("Reproduction Standards", "reproductions/README.md", "about/reproductions.md"),
 ]
@@ -1070,13 +1070,16 @@ def on_files(files, config):
     )
 
     # 5. Public About docs (strictly exclude internal queues, agent guides, workflows, and records)
-    about_nav: list[dict[str, str]] = []
+    about_nav: list = []
     for label, src_rel, dest_rel in ABOUT_DOCS:
         src = ROOT / src_rel
         if src.exists():
             txt = _relink(src.read_text(encoding="utf-8"), src_rel, dest_rel, page_map)
             files.append(_generated_file(dest_rel, txt, config))
-            about_nav.append({label: dest_rel})
+            if dest_rel == "about/index.md":
+                about_nav.append(dest_rel)
+            else:
+                about_nav.append({label: dest_rel})
 
     config["nav"] = [
         {"Papers": ["index.md", *repro_nav]},

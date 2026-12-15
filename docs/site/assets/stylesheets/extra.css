@@ -662,3 +662,42 @@
   text-align: center;
   max-width: 80vw;
 }
+
+/* Public Workflow Steps (About Page) */
+
+.al-workflow-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.9rem;
+  margin: 1rem 0 1.4rem;
+}
+
+.al-wf-step {
+  padding: 0.95rem 1.05rem;
+  border-radius: 10px;
+  background: var(--al-wash);
+  border: 1px solid var(--al-line);
+  border-top: 3px solid var(--md-accent-fg-color);
+}
+
+.al-wf-num {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--md-accent-fg-color);
+  margin-bottom: 0.25rem;
+}
+
+.al-wf-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--md-default-fg-color);
+  margin-bottom: 0.35rem;
+}
+
+.al-wf-step p {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  margin: 0;
+  opacity: 0.86;
+}

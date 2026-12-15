@@ -246,6 +246,12 @@ def test_built_site_html_has_no_raw_math_or_fail_badges(tmp_path: pathlib.Path) 
     assert "Galactic CR Transport" in meth_html
     assert "Planned Multi-Paper Merges" not in meth_html
 
+    # Confirm public About landing page explains site motivation and scientific workflow
+    about_html = (site_dir / "about" / "index.html").read_text(encoding="utf-8")
+    assert "Motivation" in about_html
+    assert "Core Workflow" in about_html
+    assert "al-workflow-steps" in about_html
+
     rmhd_html = (
         site_dir / "reproductions" / "2025_resistive_rmhd_without_ampere" / "index.html"
     ).read_text(encoding="utf-8")
