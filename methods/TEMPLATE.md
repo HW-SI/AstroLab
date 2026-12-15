@@ -6,7 +6,6 @@
 - **Primary Reference(s)**: `<Author (Year), Journal (arXiv:XXXX.XXXXX)>`
 - **Linked Toolkit Components**: `astrolab.<module>` (or `none yet — single-paper solver`)
 - **Verification Level**: `L2` / `L3` / `L4` / `L5`
-- **Planned Extensions (Queue Merges)**: *(optional — list queued papers expected to merge into this playbook)*
 
 ## 1. Core Idea (What Problem It Solves)
 

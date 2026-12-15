@@ -9,7 +9,6 @@ reproductions/
 ├── README.md
 ├── taxonomy.yaml
 └── <YYYY>_<slug>/
-    ├── plan.md         # Antigravity's Computational Unit Inventory & reproduction plan
     ├── meta.yaml       # Single source of truth for metadata, scales, status, and provenance
     ├── main.py         # Runs simulation/computation; --scale {test,default,paper}
     ├── figures.py      # Plotting styled after the paper's target figures

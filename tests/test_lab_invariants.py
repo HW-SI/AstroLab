@@ -204,38 +204,54 @@ def test_built_site_html_has_no_raw_math_or_fail_badges(tmp_path: pathlib.Path) 
         assert domain in tk_html, f"Missing toolkit domain heading: {domain}"
     assert "Relativistic cosmic-ray nuclear kinematics" in tk_html
 
-    # Confirm streamlined 5-tab IA (no duplicate Gallery + Reproductions or top-level Records)
+    # Confirm streamlined 4-tab public IA (no internal Queue, Records, Agent Guide, or Workflow)
     idx_html = (site_dir / "index.html").read_text(encoding="utf-8")
     top_tabs = re.findall(r'class="md-tabs__link[^"]*"[^>]*>\s*([^<]+?)\s*</a>', idx_html)
-    assert top_tabs == [
-        "Papers",
-        "Methods",
-        "Toolkit",
-        "Queue",
-        "About",
-    ], f"Unexpected tabs: {top_tabs}"
+    assert top_tabs == ["Papers", "Methods", "Toolkit", "About"], f"Unexpected tabs: {top_tabs}"
+    assert "<title>Index -" not in idx_html
     assert "al-entrypoints" in idx_html
     assert "al-more-filters" in idx_html
     assert 'href="methods/"' in idx_html
     assert 'href="toolkit/"' in idx_html
-    assert 'href="scouting/"' in idx_html
+    assert "Verified Checks" in idx_html
 
-    # Confirm Queue splits Upcoming vs Completed and exposes planned multi-paper method merges
-    sc_html = (site_dir / "scouting" / "index.html").read_text(encoding="utf-8")
-    assert "Upcoming Papers" in sc_html
-    assert "Completed Papers" in sc_html
-    assert "Merge →" in sc_html
+    # Confirm internal planning/governance pages are NOT published to the public portal
+    for forbidden_dir in (
+        "scouting",
+        "records",
+        "about/agents",
+        "about/workflow",
+        "methods/TEMPLATE",
+    ):
+        assert not (site_dir / forbidden_dir).exists(), f"Internal page published: {forbidden_dir}"
 
-    # Confirm Methods index has short domain-grouped playbooks and merge roadmap
+    # Confirm zero internal agent/review/queue disclosure leaks on any built HTML page
+    internal_leak_re = re.compile(
+        r"(?i)\b(?:codex|claude|antigravity|gpt-6|opus|gemini|tri-agent|gardener|"
+        r"agent guide|agents\.md|queue roadmap|planned multi-paper|planned extensions|"
+        r"internal review|nyuad|zotero)\b|scouting/"
+    )
+    leak_hits: list[str] = []
+    for html_path in html_files:
+        raw_html = html_path.read_text(encoding="utf-8")
+        no_scripts = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", raw_html, flags=re.S | re.I)
+        visible = re.sub(r"<[^>]+>", " ", no_scripts)
+        matches = sorted(set(m.group(0).lower() for m in internal_leak_re.finditer(visible)))
+        if matches:
+            leak_hits.append(f"{html_path.relative_to(site_dir)}: {matches}")
+    assert not leak_hits, "Internal disclosure leaked onto public site:\n" + "\n".join(leak_hits)
+
+    # Confirm Methods index has short domain-grouped playbooks and no internal roadmap
     meth_html = (site_dir / "methods" / "index.html").read_text(encoding="utf-8")
     assert "Galactic CR Transport" in meth_html
-    assert "Planned Multi-Paper Merges" in meth_html
+    assert "Planned Multi-Paper Merges" not in meth_html
 
     rmhd_html = (
         site_dir / "reproductions" / "2025_resistive_rmhd_without_ampere" / "index.html"
     ).read_text(encoding="utf-8")
     rmhd_text = re.sub(r"<[^>]+>", "", rmhd_html)
     assert "All Papers" in rmhd_html
+    assert "Reproduction Plan" not in rmhd_html
     assert "Source on GitHub" in rmhd_html
     assert (
         "python reproductions/2025_resistive_rmhd_without_ampere/main.py --scale default"

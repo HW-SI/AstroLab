@@ -3,17 +3,14 @@
 ## Layering & Dependency Direction
 
 ```text
-scouting/               Paper discovery queue & Codex survey briefs
-    |
-    v
-reproductions/          One self-contained folder per paper: plan, main, figures, verify, meta
+reproductions/          One self-contained folder per paper: main, figures, verify, meta
     |         \
-    |          +------> methods/      Distilled methodology cards + searchable INDEX.md
+    |          +------> methods/      Problem-first Method Playbooks + INDEX.md
     v
 astrolab/               Reusable scientific primitives (general interfaces, unit-tested)
     |
     v
-Dedicated .conda/       Public APIs only (NumPy, SciPy, Astropy, Matplotlib, ...)
+Standard Python stack   Public scientific packages (NumPy, SciPy, Astropy, Matplotlib, ...)
 ```
 
 - **Strict downward imports**: `reproductions/` imports from `astrolab/` and installed packages. `astrolab/` never imports from `reproductions/`. One reproduction never imports from another. `scripts/check_lab.py` enforces this automatically.
@@ -32,8 +29,7 @@ Dedicated .conda/       Public APIs only (NumPy, SciPy, Astropy, Matplotlib, ...
 ## Reproductions (`reproductions/<YYYY>_<slug>/`)
 
 Allowed tracked files in each reproduction folder:
-- `meta.yaml` — single source of truth (paper metadata, target figures, status, scales, `paper_scale` estimate, components, linked method cards, external reference provenance).
-- `plan.md` — Antigravity's pre-implementation plan (Computational Unit Inventory, component plan, scales, verification checks).
+- `meta.yaml` — single source of truth (paper metadata, target figures, status, scales, `paper_scale` estimate, components, linked method playbooks, external reference provenance).
 - `main.py` — computation script with module-level `SCALES` (`test`, `default`, optional `paper`) and identical code path across scales.
 - `figures.py` — all plotting, styled closely after the paper's target figures panel by panel.
 - `verify.py` — independent verification checks (analytic limits, conservation laws, numerical convergence, or comparison against cited external data); runs on CPU in about a minute.
@@ -52,7 +48,7 @@ Each validated reproduction distills its generalizable methodology into a **prob
 
 ## Portal Information Architecture
 
-The static site (`scripts/website.py` + `docs/site/mkdocs.yml`) exposes five non-overlapping top-level tabs: `Papers` (home gallery + individual paper reproduction pages), `Methods` (problem-first playbooks + merge roadmap), `Toolkit` (domain-grouped `astrolab` API reference), `Queue` (upcoming papers with target method merges + completed surveys), and `About` (vision, architecture, workflow, and lab records).
+The static portal (`scripts/website.py` + `docs/site/mkdocs.yml`) exposes four non-overlapping top-level tabs: `Papers` (home gallery + individual paper reproduction pages), `Methods` (problem-first playbooks), `Toolkit` (domain-grouped `astrolab` API reference), and `About` (vision, architecture, and reproduction standards).
 
 ## Environment & Dependencies
 

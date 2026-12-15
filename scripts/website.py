@@ -18,7 +18,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 REPRO_DIR = ROOT / "reproductions"
 METHODS_DIR = ROOT / "methods"
 ASTROLAB_DIR = ROOT / "astrolab"
-SCOUTING_DIR = ROOT / "scouting"
 DOCS_DIR = ROOT / "docs"
 IMAGES = {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"}
 DOWNLOADABLE = IMAGES | {".json", ".npz", ".csv"}
@@ -28,9 +27,7 @@ INLINE_TEX_STRIP = re.compile(r"\$+([^$]+)\$+")
 ABOUT_DOCS = [
     ("Vision", "docs/vision.md", "about/vision.md"),
     ("Architecture", "docs/architecture.md", "about/architecture.md"),
-    ("Tri-Agent Workflow", "docs/workflow.md", "about/workflow.md"),
-    ("Reproduction Format", "reproductions/README.md", "about/reproductions.md"),
-    ("Agent Guide", "AGENTS.md", "about/agents.md"),
+    ("Reproduction Standards", "reproductions/README.md", "about/reproductions.md"),
 ]
 
 # Display order of method-playbook domains (read from `- **Domain**: ...` in methods/*.md).
@@ -89,15 +86,25 @@ def _load_methods() -> list[pathlib.Path]:
     return sorted(p for p in METHODS_DIR.glob("*.md") if p.name not in {"INDEX.md", "TEMPLATE.md"})
 
 
-def _load_scouting() -> tuple[list[dict], list[pathlib.Path]]:
-    queue_path = SCOUTING_DIR / "queue.yaml"
-    candidates: list[dict] = []
-    if queue_path.exists():
-        data = yaml.safe_load(queue_path.read_text(encoding="utf-8")) or {}
-        candidates = data.get("candidates", []) or []
-    surveys_dir = SCOUTING_DIR / "surveys"
-    surveys = sorted(surveys_dir.glob("*.md")) if surveys_dir.exists() else []
-    return candidates, surveys
+def _total_verification_counts(repros: list[dict]) -> tuple[int, int]:
+    """Sum verified passing and total checks across all reproduced papers."""
+    passed_sum = 0
+    total_sum = 0
+    for r in repros:
+        ver_path = r["_dir"] / "outputs" / "verification.json"
+        if not ver_path.exists():
+            continue
+        data = json.loads(ver_path.read_text(encoding="utf-8"))
+        checks = data.get("checks", [])
+        total = int(data["total"]) if "total" in data else len(checks)
+        passed = (
+            int(data["passed"])
+            if "passed" in data
+            else sum(1 for c in checks if bool(c.get("ok", c.get("passed", False))))
+        )
+        passed_sum += passed
+        total_sum += total
+    return passed_sum, total_sum
 
 
 def _first_title(md_path: pathlib.Path, fallback: str) -> str:
@@ -188,9 +195,6 @@ def _short_topic(r: dict) -> str:
     if not words:
         return str(r.get("title", slug))
     ref_parts = [str(r.get(k, "")) for k in ("title", "summary", "description", "setup")]
-    folder = r.get("_dir")
-    if isinstance(folder, pathlib.Path) and (folder / "plan.md").exists():
-        ref_parts.append((folder / "plan.md").read_text(encoding="utf-8"))
     ref_text = " ".join(ref_parts)
     acronyms = {w.rstrip("s").lower() for w in re.findall(r"\b[A-Z][A-Z0-9]+s?\b", ref_text)}
     title_forms = {_ascii_fold(w): w for w in re.findall(r"\w+", str(r.get("title", "")))}
@@ -326,7 +330,6 @@ def _render_home(
     repros: list[dict],
     methods: list[pathlib.Path],
     components: list[str],
-    candidates: list[dict],
 ) -> str:
     all_statuses = sorted({r.get("status", "") for r in repros if r.get("status")})
     all_evidence = sorted({r.get("evidence_level", "") for r in repros if r.get("evidence_level")})
@@ -353,8 +356,8 @@ def _render_home(
             f'    <div class="al-more-filters-body">\n    {more_html}\n    </div>\n'
             "  </details>"
         )
-    n_completed = sum(1 for c in candidates if c.get("status") == "completed")
-    n_upcoming = len(candidates) - n_completed
+    passed_checks, total_checks = _total_verification_counts(repros)
+    checks_display = f"{passed_checks}/{total_checks}" if total_checks else "—"
 
     cards: list[str] = []
     for r in repros:
@@ -445,12 +448,10 @@ def _render_home(
             '<div class="al-grid" markdown="1">\n' + "\n".join(cards) + "\n</div>"
         )
     else:
-        gallery_block = (
-            "> No paper reproductions merged yet. Check the [Paper Queue](scouting/index.md) "
-            "to follow papers currently being surveyed and reproduced."
-        )
+        gallery_block = "> No paper reproductions published yet."
 
     return f"""---
+title: Papers
 hide:
   - navigation
   - toc
@@ -459,9 +460,9 @@ hide:
 <div class="al-hero">
   <h1>AstroLab</h1>
   <p>
-    An independent, objective research laboratory that surveys and reproduces scientific papers
-    to distill reusable <strong>computational toolkits</strong> and
-    <strong>methodology playbooks</strong>.
+    An independent, open-source astrophysics laboratory reproducing landmark papers to distill
+    reusable <strong>computational toolkits</strong> and
+    <strong>verified methodology playbooks</strong>.
   </p>
   <div class="al-stats">
     <a class="al-stat al-stat-link" href="#papers">
@@ -476,9 +477,9 @@ hide:
       <div class="al-stat-num">{len(components)}</div>
       <div class="al-stat-label">Toolkit Modules</div>
     </a>
-    <a class="al-stat al-stat-link" href="scouting/">
-      <div class="al-stat-num">{n_upcoming}</div>
-      <div class="al-stat-label">Queued Papers</div>
+    <a class="al-stat al-stat-link" href="#papers">
+      <div class="al-stat-num">{checks_display}</div>
+      <div class="al-stat-label">Verified Checks</div>
     </a>
   </div>
   <div class="al-entrypoints">
@@ -811,18 +812,7 @@ def _render_reproduction_page(r: dict) -> str:
     if readme_path.exists():
         lines.extend(["## Extended Notes", "", readme_path.read_text(encoding="utf-8"), ""])
 
-    # 6. Collapsible Plan & Source Code
-    plan_path = folder / "plan.md"
-    if plan_path.exists():
-        lines.extend(
-            [
-                '??? note "Reproduction Plan (`plan.md`)"',
-                "",
-                "\n".join(f"    {ln}" for ln in plan_path.read_text(encoding="utf-8").splitlines()),
-                "",
-            ]
-        )
-
+    # 6. Collapsible Source Code (keep internal plan.md out of public pages)
     for code_name in ("main.py", "verify.py", "figures.py"):
         code_path = folder / code_name
         if code_path.exists():
@@ -838,119 +828,6 @@ def _render_reproduction_page(r: dict) -> str:
                 ]
             )
 
-    return "\n".join(lines)
-
-
-def _queue_slug(c: dict) -> str:
-    return str(c.get("slug") or pathlib.Path(str(c.get("reproduction", ""))).name)
-
-
-def _queue_paper_cell(c: dict) -> str:
-    title = _md_cell(c.get("title", c.get("slug", "Untitled"))).replace("[", "(").replace("]", ")")
-    url = str(c.get("url", "")).strip()
-    return f"[{title}]({url})" if url else title
-
-
-def _queue_survey_link(c: dict) -> str:
-    slug = _queue_slug(c)
-    survey_rel = str(c.get("survey", ""))
-    if survey_rel and (ROOT / survey_rel).exists():
-        return f"[Survey]({pathlib.Path(survey_rel).name})"
-    if slug and (SCOUTING_DIR / "surveys" / f"{slug}.md").exists():
-        return f"[Survey]({slug}.md)"
-    return "—"
-
-
-def _queue_method_plan(c: dict) -> str:
-    action = str(c.get("method_action", "")).strip().lower()
-    target = str(c.get("target_method", "")).strip()
-    target_file = str(c.get("target_method_file", "")).strip()
-    if action == "merge":
-        if target_file and (ROOT / target_file).exists():
-            label = _md_cell(target or _method_title(target_file))
-            return f"Merge → [{label}](../methods/{pathlib.Path(target_file).stem}.md)"
-        if target:
-            return f"Merge → {_md_cell(target)}"
-    if action == "new" and target:
-        return f"New family: {_md_cell(target)}"
-    return "—"
-
-
-def _render_scouting_index(
-    candidates: list[dict], surveys: list[pathlib.Path], repros: list[dict] | None = None
-) -> str:
-    repro_by_slug = {r["_slug"]: r for r in (repros or [])}
-    upcoming = [c for c in candidates if c.get("status", "proposed") != "completed"]
-    completed = [c for c in candidates if c.get("status", "proposed") == "completed"]
-    n_merges = sum(1 for c in upcoming if str(c.get("method_action", "")).lower() == "merge")
-    lines = [
-        "# Paper Queue & Surveys",
-        "",
-        f"**{len(upcoming)} upcoming · {len(completed)} completed · "
-        f"{n_merges} planned method merges**",
-        "",
-        "Papers discovered autonomously by Codex or submitted manually for survey & reproduction. "
-        "Upcoming papers list the method playbook they will extend (merge) or start (new family).",
-        "",
-    ]
-    if not candidates:
-        lines.extend(["> No papers in the queue yet.", ""])
-
-    if upcoming:
-        lines.extend(
-            [
-                "## Upcoming Papers",
-                "",
-                "| Paper | Author (Year) | Focus | Method Plan |",
-                "|---|---|---|---|",
-            ]
-        )
-        for c in upcoming:
-            paper = _queue_paper_cell(c)
-            status = str(c.get("status", "proposed"))
-            if status != "proposed":
-                paper += f" · `{_md_cell(status)}`"
-            focus = _md_cell(c.get("focus", "")) or "—"
-            lines.append(
-                f"| {paper} | {_md_cell(_format_card_citation(c)) or '—'} | {focus} | "
-                f"{_queue_method_plan(c)} |"
-            )
-        lines.append("")
-
-    if completed:
-        lines.extend(
-            [
-                "## Completed Papers",
-                "",
-                "| Paper | Author (Year) | Reproduction | Method Playbook | Survey |",
-                "|---|---|---|---|---|",
-            ]
-        )
-        for c in completed:
-            slug = _queue_slug(c)
-            repro = repro_by_slug.get(slug)
-            repro_link = f"[Reproduction](../reproductions/{slug}/index.md)" if repro else "—"
-            method_rels = c.get("methods") or (repro or {}).get("methods") or []
-            if isinstance(method_rels, str):
-                method_rels = [method_rels]
-            method_links = [
-                f"[{_md_cell(_method_title(m))}](../methods/{pathlib.Path(m).stem}.md)"
-                for m in method_rels
-                if (ROOT / m).exists()
-            ]
-            lines.append(
-                f"| {_queue_paper_cell(c)} | {_md_cell(_format_card_citation(c)) or '—'} | "
-                f"{repro_link} | {', '.join(method_links) or '—'} | {_queue_survey_link(c)} |"
-            )
-        lines.append("")
-
-    if surveys:
-        lines.append("## Deep Survey Cards")
-        lines.append("")
-        for s in surveys:
-            title = _first_title(s, s.stem)
-            lines.append(f"- [{title}]({s.name})")
-        lines.append("")
     return "\n".join(lines)
 
 
@@ -1076,7 +953,6 @@ def on_files(files, config):
     repros = _load_reproductions()
     methods = _load_methods()
     components = _public_components()
-    candidates, surveys = _load_scouting()
 
     fan_in: dict[str, list[str]] = {c: [] for c in components}
     for r in repros:
@@ -1084,10 +960,8 @@ def on_files(files, config):
             if c in fan_in:
                 fan_in[c].append(r["_slug"])
 
-    # 1. Home / Gallery
-    files.append(
-        _generated_file("index.md", _render_home(repros, methods, components, candidates), config)
-    )
+    # 1. Home / Paper Gallery
+    files.append(_generated_file("index.md", _render_home(repros, methods, components), config))
 
     # 2. Reproductions + output assets (figures + downloadable data)
     repro_nav: list[dict[str, str]] = []
@@ -1119,11 +993,7 @@ def on_files(files, config):
 
     page_map: dict[str, str] = {
         "methods/INDEX.md": "methods/index.md",
-        "methods/TEMPLATE.md": "methods/TEMPLATE.md",
-        "scouting/README.md": "scouting/index.md",
-        "scouting/queue.yaml": "scouting/index.md",
         "astrolab": "toolkit/index.md",
-        "docs/records/README.md": "records/index.md",
         "LICENSE": "https://github.com/HW-SI/AstroLab/blob/main/LICENSE",
         "pyproject.toml": "https://github.com/HW-SI/AstroLab/blob/main/pyproject.toml",
     }
@@ -1136,7 +1006,7 @@ def on_files(files, config):
         page_map[f"reproductions/{r_slug}"] = f"reproductions/{r_slug}/index.md"
         page_map[f"reproductions/{r_slug}/index.md"] = f"reproductions/{r_slug}/index.md"
 
-    # 3. Methods Knowledge Base
+    # 3. Method Playbooks
     methods_index = _relink(
         (METHODS_DIR / "INDEX.md").read_text(encoding="utf-8"),
         "methods/INDEX.md",
@@ -1144,13 +1014,6 @@ def on_files(files, config):
         page_map,
     )
     files.append(_generated_file("methods/index.md", methods_index, config))
-    template_path = METHODS_DIR / "TEMPLATE.md"
-    if template_path.exists():
-        files.append(
-            _generated_file(
-                "methods/TEMPLATE.md", template_path.read_text(encoding="utf-8"), config
-            )
-        )
     for m in methods:
         files.append(
             _generated_file(
@@ -1206,53 +1069,7 @@ def on_files(files, config):
         )
     )
 
-    # 5. Paper Queue
-    files.append(
-        _generated_file(
-            "scouting/index.md", _render_scouting_index(candidates, surveys, repros), config
-        )
-    )
-    scouting_nav: list = ["scouting/index.md"]
-    for s in surveys:
-        survey_md = _relink(
-            s.read_text(encoding="utf-8"),
-            f"scouting/surveys/{s.name}",
-            f"scouting/{s.name}",
-            page_map,
-        )
-        files.append(_generated_file(f"scouting/{s.name}", survey_md, config))
-        scouting_nav.append({_first_title(s, s.stem): f"scouting/{s.name}"})
-
-    # 6. Records (ADRs & Journal)
-    rec_readme = (DOCS_DIR / "records" / "README.md").read_text(encoding="utf-8")
-    files.append(_generated_file("records/index.md", rec_readme, config))
-    rec_nav: list = ["records/index.md"]
-
-    decisions_dir = DOCS_DIR / "records" / "decisions"
-    decision_nav: list[dict[str, str]] = []
-    if decisions_dir.exists():
-        for d in sorted(decisions_dir.glob("*.md")):
-            files.append(
-                _generated_file(
-                    f"records/decisions/{d.name}", d.read_text(encoding="utf-8"), config
-                )
-            )
-            decision_nav.append({_first_title(d, d.stem): f"records/decisions/{d.name}"})
-    if decision_nav:
-        rec_nav.append({"Decisions": decision_nav})
-
-    journal_dir = DOCS_DIR / "records" / "journal"
-    journal_nav: list[dict[str, str]] = []
-    if journal_dir.exists():
-        for j in sorted(journal_dir.glob("*.md"), reverse=True):
-            files.append(
-                _generated_file(f"records/journal/{j.name}", j.read_text(encoding="utf-8"), config)
-            )
-            journal_nav.append({_first_title(j, j.stem): f"records/journal/{j.name}"})
-    if journal_nav:
-        rec_nav.append({"Journal": journal_nav})
-
-    # 7. About docs
+    # 5. Public About docs (strictly exclude internal queues, agent guides, workflows, and records)
     about_nav: list[dict[str, str]] = []
     for label, src_rel, dest_rel in ABOUT_DOCS:
         src = ROOT / src_rel
@@ -1265,8 +1082,7 @@ def on_files(files, config):
         {"Papers": ["index.md", *repro_nav]},
         {"Methods": method_nav},
         {"Toolkit": tk_nav},
-        {"Queue": scouting_nav},
-        {"About": [*about_nav, {"Records": rec_nav}]},
+        {"About": about_nav},
     ]
 
     return files

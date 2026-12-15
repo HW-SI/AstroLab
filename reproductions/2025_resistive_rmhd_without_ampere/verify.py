@@ -355,7 +355,7 @@ def _check_tensors_and_inversion(d: np.lib.npyio.NpzFile) -> tuple[bool, str]:
     eig_exp = np.sort(np.array([float(eig_par), float(eig_perp), float(eig_perp)]))
     sm_err = max(float(np.max(np.abs(sol_sm - sol_np))), float(np.max(np.abs(eig_ref - eig_exp))))
 
-    # Live inversion check + BOTH Codex H1 counterexamples (A: ill-cond rejected; B: 1e-15)
+    # Live inversion check + adversarial counterexamples (A: ill-cond rejected; B: 1e-15)
     u_a = np.array([[np.sqrt(9999.0), 0.0, 0.0]])
     b_a = np.array([[0.0, np.sqrt(3.0e6), 0.0]])
     ua_c = primitive_to_conserved(np.array([1.0]), np.array([1.0]), u_a, b_a, b_a, 2.0)
