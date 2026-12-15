@@ -1,5 +1,6 @@
-# Method: Two-Screen Scintillation Lensing & Finite-Source Decoherence Inversion
+# Two-Screen Scintillation
 
+- **Domain**: Compact Objects & Timing
 - **Tags**: `compact-objects`, `plasma-physics`, `statistical-inference`
 - **Source Reproduction(s)**: `reproductions/2025_frb_two_screen_scintillation/`
 - **Primary Reference(s)**: Nimmo, Pleunis, Beniamini, Kumar et al. (2025), *Nature* 637, 48 (`arXiv:2406.11053`)

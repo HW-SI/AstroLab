@@ -29,9 +29,10 @@ AstroLab runs on a clear separation of responsibilities across three specialized
    Audit physics, units, paper-scale feasibility, convergence, figure match, boundaries
    -> Numbered findings; Claude responds Fixed / Declined / Deferred and re-verifies
         |
-5. DISTILL METHOD KNOWLEDGE (Antigravity)
-   Write methods/<slug>.md (idea, equations, failure boundaries, pitfalls, toolkit links)
-   -> Update methods/INDEX.md -> Commit clean green state on main
+5. DISTILL OR MERGE METHOD PLAYBOOK (Antigravity)
+   Merge into an existing methods/<family>.md playbook when extending a covered family,
+   or create a concise (2–5 word) problem-first playbook only for a genuinely new family
+   -> Update methods/INDEX.md & scouting/queue.yaml -> Commit clean green state on main
 ```
 
 ## Review & Anti-Drift Rules

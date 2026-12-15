@@ -1,16 +1,11 @@
-# Method: Higher-Form (One-Form Symmetry) Resistive Relativistic MHD without Ampère's Law
+# Higher-Form Resistive RMHD
 
+- **Domain**: Relativistic MHD & Numerics
 - **Tags**: `magnetohydrodynamics`, `plasma-physics`, `numerical-methods`, `differential-equations`
-- **Source Paper(s)**:
-  - Lier, Jain, Armas & Porth (2025), *Resistive relativistic magnetohydrodynamics without Ampère's Law*, *Phys. Rev. D* 112, 083059 (`arXiv:2501.04638v2`)
-  - Grozdanov, Hofman & Iqbal (2017), *Generalized global symmetries and dissipative magnetohydrodynamics*, *Phys. Rev. D* 95, 096003 (one-form formulation)
-  - Bemfica, Disconzi & Noronha (2018); Kovtun (2019) (BDNK first-order causal hydrodynamic frames)
-  - Tóth (2000), *J. Comput. Phys.* 161, 605 (cell-centered Flux-Constrained Transport)
-- **Linked Reproduction(s)**: `reproductions/2025_resistive_rmhd_without_ampere/`
-- **Linked `astrolab/` Component(s)**:
-  - `astrolab.fv_schemes` (`koren_reconstruct_1d`, `hll_flux`, `toth_fct_corner_emf`, `toth_fct_update_b`, `corner_div_b`, ARS(2,2,2) IMEX constants)
-  - `astrolab.rmhd_constitutive` (`lorentz_from_u`, `magnetic_four_vector`, `ideal_stress_energy`, `one_form_current`, `magnetic_source_matrix`, `solve_magnetic_time_derivative`, `primitive_to_conserved`, `conserved_to_primitive_3dui`, `conserved_to_primitive_scalar`)
-  - `astrolab.rmhd_waves` (`telegraph_modes`, `telegraph_amplitude`, `boosted_telegraph_1d`, `rotated_boosted_telegraph_2d`, `alfven_dispersion_roots`, `magnetosonic_front_speeds`, `linearized_front_eigenvalues`, `evolve_telegraph_1d`, `evolve_telegraph_2d_fct`, `evolve_brio_wu_ideal`, `evolve_brio_wu_oneform`, `evolve_brio_wu_imex`)
+- **Source Reproduction(s)**: `reproductions/2025_resistive_rmhd_without_ampere/`
+- **Primary Reference(s)**: Lier, Jain, Armas & Porth (2025), *Phys. Rev. D* 112, 083059 (`arXiv:2501.04638v2`); Grozdanov, Hofman & Iqbal (2017), *Phys. Rev. D* 95, 096003; Bemfica, Disconzi & Noronha (2018); Kovtun (2019); Tóth (2000), *J. Comput. Phys.* 161, 605
+- **Linked Toolkit Components**: `astrolab.fv_schemes`, `astrolab.rmhd_constitutive`, `astrolab.rmhd_waves`
+- **Verification Level**: `L4`
 
 ## 1. Core Idea & Physical Picture
 

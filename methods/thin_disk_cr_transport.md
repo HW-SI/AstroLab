@@ -1,10 +1,12 @@
-# Method: Thin-Disk Diffusive-Halo Cosmic-Ray Transport with Weak-Shock Re-Acceleration
+# Galactic CR Transport
 
+- **Domain**: Particle Transport & Escape
 - **Tags**: `cosmic-rays`, `particle-transport`, `particle-acceleration`, `galactic-astrophysics`, `differential-equations`
 - **Source Reproduction(s)**: `reproductions/2024_star_clusters_knee_ankle/`
 - **Primary Reference(s)**: Bhadra, Thoudam, Nath & Sharma (2024), *ApJ* 961(2), 215 (`arXiv:2312.06992`); Thoudam & Hörandel (2014), *A&A* 567, A33
 - **Linked Toolkit Components**: `astrolab.cr_kinematics`, `astrolab.cr_transport`, `astrolab.cr_composition`
 - **Verification Level**: `L4` (analytic limits, conservation laws, independent quadrature + ODE cross-check, resolution/cutoff convergence)
+- **Planned Extensions (Queue Merges)**: Time-dependent SNR proton/electron escape (Cristofari et al. 2021) and finite-region 3D microquasar diffusion halos (Ohira 2025) will merge into this playbook as new regimes rather than separate 1:1 method cards.
 
 ## 1. Core Idea (What Problem It Solves)
 

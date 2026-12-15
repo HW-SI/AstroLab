@@ -200,10 +200,42 @@ def test_built_site_html_has_no_raw_math_or_fail_badges(tmp_path: pathlib.Path) 
     tk_text = re.sub(r"<[^>]+>", "", tk_html)
     assert "pip install git+https://github.com/HW-SI/AstroLab.git" in tk_text
     assert "https://github.com/HW-SI/AstroLab/blob/main/astrolab/rmhd_waves.py" in tk_html
+    for domain in ("Cosmic Rays", "Relativistic MHD", "Timing &amp; Spectral Inference"):
+        assert domain in tk_html, f"Missing toolkit domain heading: {domain}"
+    assert "Relativistic cosmic-ray nuclear kinematics" in tk_html
+
+    # Confirm streamlined 5-tab IA (no duplicate Gallery + Reproductions or top-level Records)
+    idx_html = (site_dir / "index.html").read_text(encoding="utf-8")
+    top_tabs = re.findall(r'class="md-tabs__link[^"]*"[^>]*>\s*([^<]+?)\s*</a>', idx_html)
+    assert top_tabs == [
+        "Papers",
+        "Methods",
+        "Toolkit",
+        "Queue",
+        "About",
+    ], f"Unexpected tabs: {top_tabs}"
+    assert "al-entrypoints" in idx_html
+    assert "al-more-filters" in idx_html
+    assert 'href="methods/"' in idx_html
+    assert 'href="toolkit/"' in idx_html
+    assert 'href="scouting/"' in idx_html
+
+    # Confirm Queue splits Upcoming vs Completed and exposes planned multi-paper method merges
+    sc_html = (site_dir / "scouting" / "index.html").read_text(encoding="utf-8")
+    assert "Upcoming Papers" in sc_html
+    assert "Completed Papers" in sc_html
+    assert "Merge →" in sc_html
+
+    # Confirm Methods index has short domain-grouped playbooks and merge roadmap
+    meth_html = (site_dir / "methods" / "index.html").read_text(encoding="utf-8")
+    assert "Galactic CR Transport" in meth_html
+    assert "Planned Multi-Paper Merges" in meth_html
+
     rmhd_html = (
         site_dir / "reproductions" / "2025_resistive_rmhd_without_ampere" / "index.html"
     ).read_text(encoding="utf-8")
     rmhd_text = re.sub(r"<[^>]+>", "", rmhd_html)
+    assert "All Papers" in rmhd_html
     assert "Source on GitHub" in rmhd_html
     assert (
         "python reproductions/2025_resistive_rmhd_without_ampere/main.py --scale default"

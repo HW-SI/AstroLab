@@ -1,5 +1,6 @@
-# Method: Oblate Schwarzschild Pulse Profile Modelling & Thin-Disc Geometric Occultation
+# GR Pulse Profile Modelling
 
+- **Domain**: Compact Objects & Timing
 - **Tags**: `compact-objects`, `accretion-physics`, `statistical-inference`, `numerical-methods`
 - **Source Reproduction(s)**: `reproductions/2026_amsp_disc_occultation_pulse_profiles/`
 - **Primary Reference(s)**: Mao, Dorsman, Watts, Salmi, Poutanen & Li (2026), *MNRAS* 554(1), `arXiv:2606.14493`; AlGendy & Morsink (2014); Bogdanov et al. (2019); Beloborodov (2002); Ibragimov & Poutanen (2009)

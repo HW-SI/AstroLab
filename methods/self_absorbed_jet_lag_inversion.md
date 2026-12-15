@@ -1,10 +1,12 @@
-# Method: Self-Absorbed Compact-Jet Lag Inversion & Irregular ZDCF Timing
+# Compact-Jet Synchrotron & Lags
 
+- **Domain**: Relativistic Jets & Radiation
 - **Tags**: `relativistic-jets`, `compact-objects`, `radiative-processes`, `statistical-inference`
 - **Source Reproduction(s)**: `reproductions/2024_ns_burst_jet_speed/`
 - **Primary Reference(s)**: Russell, Degenaar et al. (2024), *Nature* 627, 763 (`arXiv:2403.18135`); Blandford & Königl (1979); Rybicki & Lightman (1979); Fender (2006); Chaty et al. (2011); Alexander (2013); Tetarenko et al. (2019); Russell et al. (2020); Maccarone et al. (2022)
 - **Linked Toolkit Components**: `astrolab.jet_synchrotron`, `astrolab.time_series_ccf`
 - **Verification Level**: `L4`
+- **Planned Extensions (Queue Merges)**: Multi-wavelength jet spectral-break inversion (Russell et al. 2013 / 2023) and internal Faraday spectropolarimetry for baryonic mass loading (Hughes et al. 2026) will merge into this unified compact-jet diagnostics playbook.
 
 ## 1. Core Idea (What Problem It Solves)
 

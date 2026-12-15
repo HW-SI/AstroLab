@@ -7,6 +7,22 @@ function initAstroLabGallery() {
   if (!cards.length) return;
 
   const active = {};
+  const moreBadge = document.getElementById("al-more-filters-badge");
+  const moreGroups = new Set(
+    Array.from(document.querySelectorAll(".al-more-filters .al-pill[data-facet-group]")).map(
+      (p) => p.getAttribute("data-facet-group")
+    )
+  );
+
+  function updateMoreBadge() {
+    if (!moreBadge) return;
+    let n = 0;
+    moreGroups.forEach((group) => {
+      if (active[group] && active[group] !== "all") n += 1;
+    });
+    moreBadge.textContent = n ? `${n} active` : "";
+    moreBadge.hidden = n === 0;
+  }
 
   function applyFilter() {
     const query = (searchInput ? searchInput.value : "").trim().toLowerCase();
@@ -28,6 +44,7 @@ function initAstroLabGallery() {
     if (countEl) {
       countEl.textContent = `Showing ${shown} / ${cards.length}`;
     }
+    updateMoreBadge();
   }
 
   if (searchInput) {

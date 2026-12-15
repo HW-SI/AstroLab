@@ -99,6 +99,8 @@ candidates:
     url: "https://arxiv.org/abs/1406.7369"
     tags: [radiative-processes, cosmic-rays, numerical-methods]
     focus: "Universal hadronic pp -> gamma differential cross-section and emissivity engine (kinematic threshold to PeV across Geant4/Pythia/SIBYLL/QGSJET)."
+    method_action: new
+    target_method: "Hadronic pp Gamma & Neutrino Emission"
     status: proposed
 
   - slug: 2021_snr_cr_proton_electron_escape
@@ -110,6 +112,9 @@ candidates:
     url: "https://www.aanda.org/10.1051/0004-6361/202140448"
     tags: [supernova-remnants, cosmic-rays, particle-acceleration, particle-transport]
     focus: "Time-dependent SNR shock evolution, DSA maximum momentum, and cumulative proton vs. synchrotron-cooled electron escape spectra."
+    method_action: merge
+    target_method: "Galactic CR Transport"
+    target_method_file: "methods/thin_disk_cr_transport.md"
     status: proposed
 
   - slug: 2025_microquasar_cr_diffusion_halo
@@ -121,6 +126,9 @@ candidates:
     url: "https://academic.oup.com/mnras/article/541/3/2434/8203290"
     tags: [cosmic-rays, particle-transport, relativistic-jets, compact-objects, radiative-processes]
     focus: "Finite-size escape region 3D cosmic-ray diffusion with continuous injection producing single/double spectral breaks in extended microquasar UHE gamma-ray halos."
+    method_action: merge
+    target_method: "Galactic CR Transport"
+    target_method_file: "methods/thin_disk_cr_transport.md"
     status: proposed
 
   - slug: 2026_jet_spectropolarimetry_mass_loading
@@ -132,6 +140,9 @@ candidates:
     url: "https://doi.org/10.1093/mnras/stag1283"
     tags: [relativistic-jets, compact-objects, radiative-processes, plasma-physics]
     focus: "Relativistic jet synchrotron spectropolarimetry, internal Faraday rotation/depolarization, and baryonic mass-loading inversion."
+    method_action: merge
+    target_method: "Compact-Jet Synchrotron & Lags"
+    target_method_file: "methods/self_absorbed_jet_lag_inversion.md"
     status: proposed
 
   - slug: 2026_xrb_jets_extreme_acceleration
@@ -143,6 +154,8 @@ candidates:
     url: "https://www.aanda.org/10.1051/0004-6361/202661862"
     tags: [relativistic-jets, compact-objects, particle-acceleration, statistical-inference]
     focus: "Censored/small-sample Kendall tau_K rank correlation and Galactic-plane Monte Carlo spatial association against unassociated 1LHAASO/1HGPS gamma-ray sources."
+    method_action: new
+    target_method: "High-Energy Catalog Association & Censored Stats"
     status: proposed
 
   - slug: 2009_pwn_dynamical_radiative_evolution
@@ -154,6 +167,9 @@ candidates:
     url: "https://arxiv.org/abs/0904.4053"
     tags: [supernova-remnants, compact-objects, radiative-processes, particle-transport, differential-equations]
     focus: "Time-dependent dynamical-radiative evolution of a pulsar wind nebula interacting with its host SNR reverse shock (pwn_dynamics + pwn_sed)."
+    method_action: merge
+    target_method: "1D Leptonic Transport"
+    target_method_file: "methods/leptonic_1d_jet_transport.md"
     status: proposed
 
   - slug: 2013_bhxb_jet_spectral_breaks
@@ -165,6 +181,9 @@ candidates:
     url: "https://arxiv.org/abs/1211.1655"
     tags: [relativistic-jets, compact-objects, radiative-processes, accretion-physics]
     focus: "Multi-wavelength synchrotron jet-break frequency (nu_b) and cooling-break inversion for inner-jet magnetic field, radius, and X-ray jet contribution."
+    method_action: merge
+    target_method: "Compact-Jet Synchrotron & Lags"
+    target_method_file: "methods/self_absorbed_jet_lag_inversion.md"
     status: proposed
 
   - slug: 2023_hadronic_jet_composition_mass_loading
@@ -177,6 +196,8 @@ candidates:
     url: "https://arxiv.org/abs/2301.06382"
     tags: [relativistic-jets, compact-objects, radiative-processes, multi-messenger, cosmic-rays]
     focus: "Clean-room lepto-hadronic jet composition, baryonic mass-loading energetics, and multi-messenger gamma-ray/neutrino scaling (built on hadronic_pp)."
+    method_action: new
+    target_method: "Hadronic pp Gamma & Neutrino Emission"
     status: proposed
 
   - slug: 2016_spider_pulsar_intrabinary_shock
@@ -188,6 +209,8 @@ candidates:
     url: "https://arxiv.org/abs/1606.03518"
     tags: [compact-objects, radiative-processes, particle-acceleration, numerical-methods]
     focus: "Thin-shell momentum-balance intrabinary shock geometry (Canto solution) and Doppler-boosted orbital X-ray/optical light curves for spider pulsars."
+    method_action: new
+    target_method: "Intrabinary Shock Emission"
     status: proposed
 
   - slug: 2020_blazar_neutrino_counterpart_association
@@ -199,4 +222,6 @@ candidates:
     url: "https://arxiv.org/abs/2001.09355"
     tags: [multi-messenger, relativistic-jets, statistical-inference, monte-carlo]
     focus: "Multi-wavelength counterpart selection inside high-energy neutrino error circles and Monte Carlo spatial association significance testing."
+    method_action: new
+    target_method: "High-Energy Catalog Association & Censored Stats"
     status: proposed

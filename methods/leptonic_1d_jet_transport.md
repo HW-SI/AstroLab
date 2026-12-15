@@ -1,10 +1,12 @@
-# Method: Finite-Age 1D Leptonic Advection–Diffusion–Cooling Transport & Morphology Inversion
+# 1D Leptonic Transport
 
+- **Domain**: Particle Transport & Escape
 - **Tags**: `relativistic-jets`, `particle-transport`, `radiative-processes`, `compact-objects`
 - **Source Reproduction(s)**: `reproductions/2024_ss433_jet_electron_transport/`
 - **Primary Reference(s)**: H.E.S.S. Collaboration / Laura Olivera-Nieto et al. (2024), *Science* 383, 402 (`arXiv:2401.16019`); Blumenthal & Gould (1970), *Rev. Mod. Phys.* 42, 237; Crusius & Schlickeiser (1986), *A&A* 164, L16
 - **Linked Toolkit Components**: `astrolab.leptonic_radiation`, `astrolab.transport_1d`
 - **Verification Level**: `L4`
+- **Planned Extensions (Queue Merges)**: Time-dependent dynamical–radiative PWN evolution inside an SNR reverse shock (Gelfand, Slane & Zhang 2009) will merge into this leptonic evolution & radiation family.
 
 ## 1. Core Idea (What Problem It Solves)
 

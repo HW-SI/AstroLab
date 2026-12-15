@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import ast
 import csv
 import html
 import json
 import pathlib
 import posixpath
 import re
+import unicodedata
 
 import yaml
 from mkdocs.structure.files import File
@@ -30,6 +32,33 @@ ABOUT_DOCS = [
     ("Reproduction Format", "reproductions/README.md", "about/reproductions.md"),
     ("Agent Guide", "AGENTS.md", "about/agents.md"),
 ]
+
+# Display order of method-playbook domains (read from `- **Domain**: ...` in methods/*.md).
+METHOD_DOMAIN_ORDER = [
+    "Particle Transport & Escape",
+    "Relativistic Jets & Radiation",
+    "Compact Objects & Timing",
+    "Relativistic MHD & Numerics",
+]
+OTHER_METHODS = "Other Methods"
+
+# Toolkit module grouping (short module name -> domain); unmapped modules fall into OTHER_MODULES.
+TOOLKIT_DOMAINS: dict[str, list[str]] = {
+    "Cosmic Rays": ["cr_kinematics", "cr_transport", "cr_composition"],
+    "Leptonic & Jet Radiation": ["leptonic_radiation", "transport_1d", "jet_synchrotron"],
+    "Compact Objects & GR": ["schwarzschild_rays", "pulse_profile", "scintillation"],
+    "Relativistic MHD & Numerics": ["fv_schemes", "rmhd_constitutive", "rmhd_waves"],
+    "Timing & Spectral Inference": ["time_series_ccf", "spectral_acf"],
+}
+OTHER_MODULES = "Other Modules"
+
+METHOD_DOMAIN_RE = re.compile(r"^\s*[-*]\s*\*\*Domain\*\*\s*:\s*(.+?)\s*$", re.MULTILINE)
+METHOD_COMPONENTS_RE = re.compile(
+    r"^\s*[-*]\s*\*\*Linked Toolkit Components\*\*\s*:(.*)$", re.MULTILINE
+)
+SMALL_WORDS = {"a", "an", "and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with"}
+SMALL_WORDS |= {"without", "from", "via", "vs"}
+SHORT_TOPIC_MAX = 36
 
 
 def _public_components() -> list[str]:
@@ -72,10 +101,125 @@ def _load_scouting() -> tuple[list[dict], list[pathlib.Path]]:
 
 
 def _first_title(md_path: pathlib.Path, fallback: str) -> str:
+    """Return the first H1 heading (without a legacy ``Method: `` prefix) or ``fallback``."""
     for line in md_path.read_text(encoding="utf-8").splitlines():
         if line.startswith("# "):
-            return line[2:].strip()
+            return re.sub(r"^Method:\s*", "", line[2:].strip()) or fallback
     return fallback
+
+
+def _method_title(method_rel: str) -> str:
+    """Short playbook title for a repo-relative ``methods/<stem>.md`` path."""
+    path = ROOT / method_rel
+    stem = pathlib.Path(method_rel).stem
+    return _first_title(path, stem) if path.exists() else stem
+
+
+def _method_domain(md_path: pathlib.Path) -> str:
+    """Domain from the ``- **Domain**: ...`` metadata bullet ("" if absent)."""
+    match = METHOD_DOMAIN_RE.search(md_path.read_text(encoding="utf-8"))
+    return match.group(1).strip() if match else ""
+
+
+def _method_components(md_path: pathlib.Path) -> list[str]:
+    """``astrolab.<mod>`` names listed on the ``Linked Toolkit Components`` bullet."""
+    match = METHOD_COMPONENTS_RE.search(md_path.read_text(encoding="utf-8"))
+    if not match:
+        return []
+    return [f"astrolab.{m}" for m in re.findall(r"`astrolab\.(\w+)`", match.group(1))]
+
+
+def _group_methods(methods: list[pathlib.Path]) -> list[tuple[str, list[pathlib.Path]]]:
+    """Group method cards by domain: known order first, new domains alphabetically, then other."""
+    groups: dict[str, list[pathlib.Path]] = {}
+    for m in methods:
+        groups.setdefault(_method_domain(m) or OTHER_METHODS, []).append(m)
+    extra = sorted(d for d in groups if d not in METHOD_DOMAIN_ORDER and d != OTHER_METHODS)
+    order = [*METHOD_DOMAIN_ORDER, *extra, OTHER_METHODS]
+    return [(d, groups[d]) for d in order if d in groups]
+
+
+def _group_components(components: list[str]) -> list[tuple[str, list[str]]]:
+    """Group ``astrolab.<mod>`` names by TOOLKIT_DOMAINS, keeping the mapping's order."""
+    groups: list[tuple[str, list[str]]] = []
+    placed: set[str] = set()
+    for domain, shorts in TOOLKIT_DOMAINS.items():
+        members = [f"astrolab.{s}" for s in shorts if f"astrolab.{s}" in components]
+        if members:
+            groups.append((domain, members))
+            placed.update(members)
+    rest = [c for c in components if c not in placed]
+    if rest:
+        groups.append((OTHER_MODULES, rest))
+    return groups
+
+
+def _module_summary(short: str) -> str:
+    """First line of ``astrolab/<short>.py``'s module docstring ("" if unavailable)."""
+    try:
+        source = (ASTROLAB_DIR / f"{short}.py").read_text(encoding="utf-8")
+        doc = ast.get_docstring(ast.parse(source)) or ""
+    except (OSError, SyntaxError, ValueError):
+        return ""
+    return doc.strip().splitlines()[0].strip() if doc.strip() else ""
+
+
+def _md_cell(text: str) -> str:
+    """Make free text safe inside a Markdown table cell."""
+    return " ".join(str(text).split()).replace("|", "\\|")
+
+
+def _ascii_fold(word: str) -> str:
+    return unicodedata.normalize("NFKD", word).encode("ascii", "ignore").decode().lower()
+
+
+def _short_topic(r: dict) -> str:
+    """Compact, distinct topic label for a reproduction (``short_title`` or slug keywords).
+
+    Slug keywords are re-cased against the paper's own text: words that appear there as
+    upper-case acronyms (``AMSP``, ``RMHD``) stay upper case, accents are restored from title
+    words (``ampere`` -> ``Ampère``), and vowel-less or numeric tokens (``frb``, ``ss433``) are
+    treated as acronyms.
+    """
+    if r.get("short_title"):
+        return str(r["short_title"]).strip()
+    slug = r.get("_slug", "")
+    words = [w for w in re.sub(r"^\d{4}_", "", slug).split("_") if w]
+    if not words:
+        return str(r.get("title", slug))
+    ref_parts = [str(r.get(k, "")) for k in ("title", "summary", "description", "setup")]
+    folder = r.get("_dir")
+    if isinstance(folder, pathlib.Path) and (folder / "plan.md").exists():
+        ref_parts.append((folder / "plan.md").read_text(encoding="utf-8"))
+    ref_text = " ".join(ref_parts)
+    acronyms = {w.rstrip("s").lower() for w in re.findall(r"\b[A-Z][A-Z0-9]+s?\b", ref_text)}
+    title_forms = {_ascii_fold(w): w for w in re.findall(r"\w+", str(r.get("title", "")))}
+
+    def fmt(i: int, word: str) -> str:
+        low = word.lower()
+        is_acronym = (len(low) <= 5 and low in acronyms) or not re.search(r"[aeiouy]", low)
+        if is_acronym or any(ch.isdigit() for ch in low):
+            return low.upper()
+        if i > 0 and low in SMALL_WORDS:
+            return low
+        original = title_forms.get(low, low)
+        return original[:1].upper() + original[1:]
+
+    out = ""
+    for i, word in enumerate(words):
+        candidate = f"{out} {fmt(i, word)}".strip()
+        if out and len(candidate) > SHORT_TOPIC_MAX:
+            return f"{out}…"
+        out = candidate
+    return out
+
+
+def _author_year(r: dict) -> str:
+    authors = _short_authors(r.get("authors", []))
+    year = str(r.get("year", "")).strip()
+    if authors and year:
+        return f"{authors} ({year})"
+    return authors or year
 
 
 def _generated_file(path: str, content: str, config) -> File:
@@ -114,6 +258,8 @@ def _plain_for_search(text: str) -> str:
 def _short_journal(journal: str) -> str:
     """Extract a clean journal name (without volume/issue/year) for compact gallery cards."""
     cleaned = re.sub(r"\s*\(\d{4}(?:/\d{4})?\)\s*$", "", journal.strip())
+    # Drop trailing editorial notes like "(paired with ...)" or "(arXiv:...)".
+    cleaned = re.sub(r"\s+\(.*$", "", cleaned)
     # Strip trailing volume/issue/page numbers like "627(8005), 763-766" or "112, 083059".
     cleaned = re.sub(r"\s+\d+.*$", "", cleaned).strip(" ,;·")
     return cleaned or journal.strip()
@@ -187,17 +333,28 @@ def _render_home(
     all_tags = sorted({t for r in repros for t in r.get("tags", [])})
     all_comps = sorted({c for r in repros for c in r.get("components", [])})
 
-    facet_rows = [
+    topic_row = _facet_row("Topic", "tag", [(f"tag:{t}", t) for t in all_tags])
+    more_rows = [
         _facet_row("Status", "status", [(f"status:{s}", s.title()) for s in all_statuses]),
         _facet_row("Evidence", "evidence", [(f"evidence:{e}", e) for e in all_evidence]),
-        _facet_row("Topic", "tag", [(f"tag:{t}", t) for t in all_tags]),
         _facet_row(
             "Toolkit",
             "comp",
             [(f"comp:{c}", c.removeprefix("astrolab.")) for c in all_comps],
         ),
     ]
-    facet_html = "\n  ".join(row for row in facet_rows if row)
+    more_html = "\n    ".join(row for row in more_rows if row)
+    facet_html = topic_row
+    if more_html:
+        facet_html += (
+            '\n  <details class="al-more-filters">\n'
+            "    <summary>More filters (Status, Evidence, Toolkit)"
+            '<span id="al-more-filters-badge" class="al-more-badge" hidden></span></summary>\n'
+            f'    <div class="al-more-filters-body">\n    {more_html}\n    </div>\n'
+            "  </details>"
+        )
+    n_completed = sum(1 for c in candidates if c.get("status") == "completed")
+    n_upcoming = len(candidates) - n_completed
 
     cards: list[str] = []
     for r in repros:
@@ -252,11 +409,14 @@ def _render_home(
             badges.append(f'<span class="al-badge">{html.escape(t)}</span>')
 
         card_cit = _format_card_citation(r)
-        meta_parts = [p for p in [card_cit] if p]
+        meta_parts = [html.escape(card_cit)] if card_cit else []
+        for m in m_cards:
+            meta_parts.append(
+                f'<a href="methods/{html.escape(pathlib.Path(m).stem)}/">'
+                f"{html.escape(_method_title(m))}</a>"
+            )
         if comps:
-            meta_parts.append(f"{len(comps)} toolkit module(s)")
-        if m_cards:
-            meta_parts.append(f"{len(m_cards)} method card(s)")
+            meta_parts.append(f"{len(comps)} module{'s' if len(comps) != 1 else ''}")
 
         cards.append(
             f'<div class="al-card" markdown="1" data-search="{html.escape(search_blob)}" '
@@ -286,7 +446,7 @@ def _render_home(
         )
     else:
         gallery_block = (
-            "> No paper reproductions merged yet. Check the [Scouting Queue](scouting/index.md) "
+            "> No paper reproductions merged yet. Check the [Paper Queue](scouting/index.md) "
             "to follow papers currently being surveyed and reproduced."
         )
 
@@ -304,26 +464,43 @@ hide:
     <strong>methodology playbooks</strong>.
   </p>
   <div class="al-stats">
-    <div class="al-stat">
+    <a class="al-stat al-stat-link" href="#papers">
       <div class="al-stat-num">{len(repros)}</div>
-      <div class="al-stat-label">Reproductions</div>
-    </div>
-    <div class="al-stat">
+      <div class="al-stat-label">Reproduced Papers</div>
+    </a>
+    <a class="al-stat al-stat-link" href="methods/">
       <div class="al-stat-num">{len(methods)}</div>
-      <div class="al-stat-label">Distilled Methods</div>
-    </div>
-    <div class="al-stat">
+      <div class="al-stat-label">Method Playbooks</div>
+    </a>
+    <a class="al-stat al-stat-link" href="toolkit/">
       <div class="al-stat-num">{len(components)}</div>
       <div class="al-stat-label">Toolkit Modules</div>
-    </div>
-    <div class="al-stat">
-      <div class="al-stat-num">{len(candidates)}</div>
-      <div class="al-stat-label">Scouted Papers</div>
-    </div>
+    </a>
+    <a class="al-stat al-stat-link" href="scouting/">
+      <div class="al-stat-num">{n_upcoming}</div>
+      <div class="al-stat-label">Queued Papers</div>
+    </a>
+  </div>
+  <div class="al-entrypoints">
+    <a class="al-entry" href="#papers">
+      <span class="al-entry-title">Papers</span>
+      <span class="al-entry-desc">Reproduced figures, paper-vs-code benchmarks,
+        <code>verify.py</code> checks &amp; caveats.</span>
+    </a>
+    <a class="al-entry" href="methods/">
+      <span class="al-entry-title">Methods</span>
+      <span class="al-entry-desc">Problem-first equations, failure boundaries &amp;
+        multi-paper playbooks.</span>
+    </a>
+    <a class="al-entry" href="toolkit/">
+      <span class="al-entry-title">Toolkit (<code>astrolab</code>)</span>
+      <span class="al-entry-desc">Ready-to-import Python primitives (<code>pip install</code>)
+        &amp; source links.</span>
+    </a>
   </div>
 </div>
 
-## Reproduction Gallery
+## Paper Reproductions {{ #papers }}
 
 {gallery_block}
 """
@@ -448,7 +625,12 @@ def _render_reproduction_page(r: dict) -> str:
     ]
     default_rt = scales.get("default", {}).get("runtime", "—") if isinstance(scales, dict) else "—"
 
-    lines = [f"# {title}", ""]
+    lines = [
+        '<div class="al-backlink"><a href="../../">← All Papers</a></div>',
+        "",
+        f"# {title}",
+        "",
+    ]
 
     citation_bits = [b for b in [authors, journal, f"arXiv:{arxiv}" if arxiv else ""] if b]
     if url:
@@ -496,9 +678,8 @@ def _render_reproduction_page(r: dict) -> str:
         if methods:
             m_items = []
             for m in methods:
-                m_path = ROOT / m
                 m_slug = pathlib.Path(m).stem
-                m_title = _first_title(m_path, m_slug) if m_path.exists() else m_slug
+                m_title = _method_title(m)
                 m_items.append(
                     f'<li><a href="../../methods/{html.escape(m_slug)}/">'
                     f"{html.escape(m_title)}</a></li>"
@@ -660,37 +841,107 @@ def _render_reproduction_page(r: dict) -> str:
     return "\n".join(lines)
 
 
-def _render_scouting_index(candidates: list[dict], surveys: list[pathlib.Path]) -> str:
+def _queue_slug(c: dict) -> str:
+    return str(c.get("slug") or pathlib.Path(str(c.get("reproduction", ""))).name)
+
+
+def _queue_paper_cell(c: dict) -> str:
+    title = _md_cell(c.get("title", c.get("slug", "Untitled"))).replace("[", "(").replace("]", ")")
+    url = str(c.get("url", "")).strip()
+    return f"[{title}]({url})" if url else title
+
+
+def _queue_survey_link(c: dict) -> str:
+    slug = _queue_slug(c)
+    survey_rel = str(c.get("survey", ""))
+    if survey_rel and (ROOT / survey_rel).exists():
+        return f"[Survey]({pathlib.Path(survey_rel).name})"
+    if slug and (SCOUTING_DIR / "surveys" / f"{slug}.md").exists():
+        return f"[Survey]({slug}.md)"
+    return "—"
+
+
+def _queue_method_plan(c: dict) -> str:
+    action = str(c.get("method_action", "")).strip().lower()
+    target = str(c.get("target_method", "")).strip()
+    target_file = str(c.get("target_method_file", "")).strip()
+    if action == "merge":
+        if target_file and (ROOT / target_file).exists():
+            label = _md_cell(target or _method_title(target_file))
+            return f"Merge → [{label}](../methods/{pathlib.Path(target_file).stem}.md)"
+        if target:
+            return f"Merge → {_md_cell(target)}"
+    if action == "new" and target:
+        return f"New family: {_md_cell(target)}"
+    return "—"
+
+
+def _render_scouting_index(
+    candidates: list[dict], surveys: list[pathlib.Path], repros: list[dict] | None = None
+) -> str:
+    repro_by_slug = {r["_slug"]: r for r in (repros or [])}
+    upcoming = [c for c in candidates if c.get("status", "proposed") != "completed"]
+    completed = [c for c in candidates if c.get("status", "proposed") == "completed"]
+    n_merges = sum(1 for c in upcoming if str(c.get("method_action", "")).lower() == "merge")
     lines = [
-        "# Scouting Queue & Paper Surveys",
+        "# Paper Queue & Surveys",
         "",
-        "Papers discovered autonomously by Codex or submitted manually for survey & reproduction.",
+        f"**{len(upcoming)} upcoming · {len(completed)} completed · "
+        f"{n_merges} planned method merges**",
+        "",
+        "Papers discovered autonomously by Codex or submitted manually for survey & reproduction. "
+        "Upcoming papers list the method playbook they will extend (merge) or start (new family).",
         "",
     ]
-    if candidates:
+    if not candidates:
+        lines.extend(["> No papers in the queue yet.", ""])
+
+    if upcoming:
         lines.extend(
             [
-                "| Paper | Year | arXiv / DOI | Status | Survey |",
+                "## Upcoming Papers",
+                "",
+                "| Paper | Author (Year) | Focus | Method Plan |",
+                "|---|---|---|---|",
+            ]
+        )
+        for c in upcoming:
+            paper = _queue_paper_cell(c)
+            status = str(c.get("status", "proposed"))
+            if status != "proposed":
+                paper += f" · `{_md_cell(status)}`"
+            focus = _md_cell(c.get("focus", "")) or "—"
+            lines.append(
+                f"| {paper} | {_md_cell(_format_card_citation(c)) or '—'} | {focus} | "
+                f"{_queue_method_plan(c)} |"
+            )
+        lines.append("")
+
+    if completed:
+        lines.extend(
+            [
+                "## Completed Papers",
+                "",
+                "| Paper | Author (Year) | Reproduction | Method Playbook | Survey |",
                 "|---|---|---|---|---|",
             ]
         )
-        for c in candidates:
-            title = c.get("title", c.get("slug", "Untitled"))
-            year = c.get("year", "-")
-            ref = c.get("arxiv_id") or c.get("doi") or "-"
-            status = c.get("status", "proposed")
-            slug = c.get("slug", "")
-            survey_rel = c.get("survey", "")
-            if survey_rel and (ROOT / survey_rel).exists():
-                survey_link = f"[Survey]({pathlib.Path(survey_rel).name})"
-            elif slug and (SCOUTING_DIR / "surveys" / f"{slug}.md").exists():
-                survey_link = f"[Survey]({slug}.md)"
-            else:
-                survey_link = "-"
-            lines.append(f"| {title} | {year} | `{ref}` | `{status}` | {survey_link} |")
-        lines.append("")
-    else:
-        lines.append("> No papers in the scouting queue yet.")
+        for c in completed:
+            slug = _queue_slug(c)
+            repro = repro_by_slug.get(slug)
+            repro_link = f"[Reproduction](../reproductions/{slug}/index.md)" if repro else "—"
+            method_rels = c.get("methods") or (repro or {}).get("methods") or []
+            if isinstance(method_rels, str):
+                method_rels = [method_rels]
+            method_links = [
+                f"[{_md_cell(_method_title(m))}](../methods/{pathlib.Path(m).stem}.md)"
+                for m in method_rels
+                if (ROOT / m).exists()
+            ]
+            lines.append(
+                f"| {_queue_paper_cell(c)} | {_md_cell(_format_card_citation(c)) or '—'} | "
+                f"{repro_link} | {', '.join(method_links) or '—'} | {_queue_survey_link(c)} |"
+            )
         lines.append("")
 
     if surveys:
@@ -701,6 +952,124 @@ def _render_scouting_index(candidates: list[dict], surveys: list[pathlib.Path]) 
             lines.append(f"- [{title}]({s.name})")
         lines.append("")
     return "\n".join(lines)
+
+
+def _component_method_map(
+    components: list[str], repros: list[dict], methods: list[pathlib.Path]
+) -> dict[str, list[str]]:
+    """Map ``astrolab.<mod>`` -> ordered repo-relative method cards that use it.
+
+    Sources: each reproduction's ``components`` x ``methods`` in meta.yaml, plus each method
+    card's own ``Linked Toolkit Components`` bullet. Only existing method files are kept.
+    """
+    mapping: dict[str, list[str]] = {c: [] for c in components}
+
+    def add(comp: str, method_rel: str) -> None:
+        if comp in mapping and method_rel not in mapping[comp] and (ROOT / method_rel).exists():
+            mapping[comp].append(method_rel)
+
+    for r in repros:
+        for comp in r.get("components", []) or []:
+            for m in r.get("methods", []) or []:
+                add(comp, str(m))
+    for m in methods:
+        for comp in _method_components(m):
+            add(comp, f"methods/{m.name}")
+    return mapping
+
+
+def _toolkit_user_links(users: list[str], repros: list[dict]) -> str:
+    by_slug = {r["_slug"]: r for r in repros}
+    links = [
+        f"[{_md_cell(_author_year(by_slug[u]) or u)}](../reproductions/{u}/index.md)"
+        for u in users
+        if u in by_slug
+    ]
+    return ", ".join(links) if links else "—"
+
+
+def _toolkit_method_links(method_rels: list[str]) -> str:
+    links = [
+        f"[{_md_cell(_method_title(m))}](../methods/{pathlib.Path(m).stem}.md)" for m in method_rels
+    ]
+    return ", ".join(links) if links else "—"
+
+
+def _render_toolkit_index(
+    components: list[str],
+    fan_in: dict[str, list[str]],
+    comp_methods: dict[str, list[str]],
+    repros: list[dict],
+) -> str:
+    groups = _group_components(components)
+    lines = [
+        "# Toolkit Reference (`astrolab`)",
+        "",
+        "Reusable scientific primitives extracted from paper reproductions, grouped by domain "
+        f"([browse `astrolab/` on GitHub]({GITHUB_TREE}/astrolab)). Each module links to the "
+        "method playbook that explains when to use it and the reproductions that exercise it.",
+        "",
+        "## Quick Install",
+        "",
+        "```bash",
+        f"pip install git+{REPO_URL}.git",
+        "```",
+        "",
+    ]
+    if not components:
+        lines.extend(["> No public toolkit modules extracted yet.", ""])
+        return "\n".join(lines)
+
+    sample = [members[0].removeprefix("astrolab.") for _domain, members in groups[:3]]
+    lines.extend(
+        [
+            "```python",
+            "import astrolab",
+            f"from astrolab import {', '.join(sample)}",
+            "print(astrolab.__version__)",
+            "```",
+            "",
+            "## Modules by Domain",
+            "",
+        ]
+    )
+    for domain, members in groups:
+        lines.extend(
+            [
+                f"### {domain}",
+                "",
+                "| Module | Summary | Method Playbook | Used By | Source |",
+                "|---|---|---|---|---|",
+            ]
+        )
+        for comp in members:
+            short = comp.removeprefix("astrolab.")
+            gh_src = f"{GITHUB_BLOB}/astrolab/{short}.py"
+            lines.append(
+                f"| [`{short}`]({short}.md) | {_md_cell(_module_summary(short)) or '—'} | "
+                f"{_toolkit_method_links(comp_methods.get(comp, []))} | "
+                f"{_toolkit_user_links(fan_in.get(comp, []), repros)} | "
+                f"[`{short}.py`]({gh_src}) |"
+            )
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _render_toolkit_page(
+    comp: str, users: list[str], method_rels: list[str], repros: list[dict]
+) -> str:
+    short = comp.removeprefix("astrolab.")
+    gh_src = f"{GITHUB_BLOB}/astrolab/{short}.py"
+    return (
+        f"# `{comp}`\n\n"
+        f"**Method Playbook(s):** {_toolkit_method_links(method_rels)}\n\n"
+        f"**Used by ({len(users)}):** {_toolkit_user_links(users, repros)} · "
+        f"[View source on GitHub]({gh_src})\n\n"
+        "```bash\n"
+        f"pip install git+{REPO_URL}.git\n"
+        "```\n\n"
+        f"::: {comp}\n"
+    )
 
 
 def on_files(files, config):
@@ -722,12 +1091,18 @@ def on_files(files, config):
 
     # 2. Reproductions + output assets (figures + downloadable data)
     repro_nav: list[dict[str, str]] = []
+    seen_labels: set[str] = set()
     for r in repros:
         slug = r["_slug"]
         folder: pathlib.Path = r["_dir"]
         page_path = f"reproductions/{slug}/index.md"
         files.append(_generated_file(page_path, _render_reproduction_page(r), config))
-        repro_nav.append({r.get("title", slug): page_path})
+        head = _author_year(r)
+        label = f"{head} · {_short_topic(r)}" if head else _short_topic(r)
+        if label in seen_labels:
+            label = f"{label} ({slug})"
+        seen_labels.add(label)
+        repro_nav.append({label: page_path})
 
         out_dir = folder / "outputs"
         if out_dir.exists():
@@ -776,7 +1151,6 @@ def on_files(files, config):
                 "methods/TEMPLATE.md", template_path.read_text(encoding="utf-8"), config
             )
         )
-    method_nav: list = ["methods/index.md"]
     for m in methods:
         files.append(
             _generated_file(
@@ -790,59 +1164,53 @@ def on_files(files, config):
                 config,
             )
         )
-        method_nav.append({_first_title(m, m.stem): f"methods/{m.name}"})
+    method_groups = _group_methods(methods)
+    method_nav: list = ["methods/index.md"]
+    if len(method_groups) == 1 and method_groups[0][0] == OTHER_METHODS:
+        # No card declares a Domain yet: keep a flat list rather than one "Other" bucket.
+        method_nav.extend({_first_title(m, m.stem): f"methods/{m.name}"} for m in methods)
+    else:
+        for domain, members in method_groups:
+            method_nav.append(
+                {domain: [{_first_title(m, m.stem): f"methods/{m.name}"} for m in members]}
+            )
 
     # 4. Toolkit Component Reference
-    tk_lines = [
-        "# Toolkit Reference (`astrolab`)",
-        "",
-        "Reusable scientific primitives extracted from paper reproductions "
-        f"([browse `astrolab/` on GitHub]({GITHUB_TREE}/astrolab)).",
-        "",
-        "## Quick Install",
-        "",
-        "```bash",
-        f"pip install git+{REPO_URL}.git",
-        "```",
-        "",
-        "## Public Modules",
-        "",
-    ]
+    comp_methods = _component_method_map(components, repros, methods)
     tk_nav: list = ["toolkit/index.md"]
-    if components:
-        tk_lines.extend(["| Module | Used By (Fan-in) | Source |", "|---|---|---|"])
-        for comp in components:
-            short = comp.removeprefix("astrolab.")
-            users = fan_in.get(comp, [])
-            user_str = (
-                ", ".join(f"[`{u}`](../reproductions/{u}/index.md)" for u in users)
-                if users
-                else "—"
+    for domain, members in _group_components(components):
+        tk_nav.append(
+            {
+                domain: [
+                    {c.removeprefix("astrolab."): f"toolkit/{c.removeprefix('astrolab.')}.md"}
+                    for c in members
+                ]
+            }
+        )
+    for comp in components:
+        short = comp.removeprefix("astrolab.")
+        files.append(
+            _generated_file(
+                f"toolkit/{short}.md",
+                _render_toolkit_page(
+                    comp, fan_in.get(comp, []), comp_methods.get(comp, []), repros
+                ),
+                config,
             )
-            gh_src = f"{GITHUB_BLOB}/astrolab/{short}.py"
-            tk_lines.append(
-                f"| [`{comp}`]({short}.md) | {len(users)} ({user_str}) | "
-                f"[`{short}.py`]({gh_src}) |"
-            )
-
-            comp_md = (
-                f"# `{comp}`\n\n"
-                f"**Used by ({len(users)}):** {user_str} · "
-                f"[View source on GitHub]({gh_src})\n\n"
-                "```bash\n"
-                f"pip install git+{REPO_URL}.git\n"
-                "```\n\n"
-                f"::: {comp}\n"
-            )
-            files.append(_generated_file(f"toolkit/{short}.md", comp_md, config))
-            tk_nav.append({comp: f"toolkit/{short}.md"})
-    else:
-        tk_lines.append("> No public toolkit modules extracted yet.")
-    files.append(_generated_file("toolkit/index.md", "\n".join(tk_lines), config))
-
-    # 5. Scouting Queue
+        )
     files.append(
-        _generated_file("scouting/index.md", _render_scouting_index(candidates, surveys), config)
+        _generated_file(
+            "toolkit/index.md",
+            _render_toolkit_index(components, fan_in, comp_methods, repros),
+            config,
+        )
+    )
+
+    # 5. Paper Queue
+    files.append(
+        _generated_file(
+            "scouting/index.md", _render_scouting_index(candidates, surveys, repros), config
+        )
     )
     scouting_nav: list = ["scouting/index.md"]
     for s in surveys:
@@ -893,14 +1261,12 @@ def on_files(files, config):
             files.append(_generated_file(dest_rel, txt, config))
             about_nav.append({label: dest_rel})
 
-    nav: list = [{"Gallery": "index.md"}]
-    if repro_nav:
-        nav.append({"Reproductions": repro_nav})
-    nav.append({"Methods": method_nav})
-    nav.append({"Toolkit": tk_nav})
-    nav.append({"Scouting": scouting_nav})
-    nav.append({"Records": rec_nav})
-    nav.append({"About": about_nav})
-    config["nav"] = nav
+    config["nav"] = [
+        {"Papers": ["index.md", *repro_nav]},
+        {"Methods": method_nav},
+        {"Toolkit": tk_nav},
+        {"Queue": scouting_nav},
+        {"About": [*about_nav, {"Records": rec_nav}]},
+    ]
 
     return files

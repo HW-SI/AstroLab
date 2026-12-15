@@ -41,14 +41,18 @@ Allowed tracked files in each reproduction folder:
 - `outputs/` — default-scale figures and compact numerical outputs (`.npz`/`.json`), max 2 MiB per file. Never read by `main.py`.
 - `reference/` — optional citable external data (published tables or digitized figure points), each file declared with its `source` in `meta.yaml`, max 2 MiB per file. Read only by `verify.py` and `figures.py`.
 
-## Method Knowledge Base (`methods/`)
+## Method Playbooks (`methods/`)
 
-Each validated reproduction (and optionally high-value theoretical surveys) distills its generalizable methodology into `methods/<topic_slug>.md` using `methods/TEMPLATE.md`, indexed in `methods/INDEX.md`. A method card explicitly records:
-- Core physical/mathematical idea and governing equations
-- Explicit assumptions, approximations, and **failure boundaries**
-- Hidden numerical/implementation pitfalls discovered during reproduction
-- Linked reusable `astrolab/` components and source reproductions
-- General domains and problem classes where the method transfers
+Each validated reproduction distills its generalizable methodology into a **problem-first Method Playbook** in `methods/<topic_slug>.md` using `methods/TEMPLATE.md`, indexed by problem domain in `methods/INDEX.md`.
+- **Many-to-one by default**: Related papers merge into one shared living playbook (adding new regimes, approximations, or validation cases) rather than creating 1:1 paper-specific duplicates. Titles stay concise (2–5 words, problem-first) while filenames remain stable for URL compatibility.
+- **Clear separation from Paper and Toolkit pages**:
+  - **Papers** (`reproductions/<slug>/`): paper-specific figures, paper-vs-reproduction comparisons, `verify.py` ledgers, parameters, and paper-specific caveats.
+  - **Methods** (`methods/<slug>.md`): cross-paper equations, physical assumptions, **failure boundaries**, implementation pitfalls, and transferable use cases.
+  - **Toolkit** (`astrolab/<module>.py`): ready-to-import Python API reference grouped by domain.
+
+## Portal Information Architecture
+
+The static site (`scripts/website.py` + `docs/site/mkdocs.yml`) exposes five non-overlapping top-level tabs: `Papers` (home gallery + individual paper reproduction pages), `Methods` (problem-first playbooks + merge roadmap), `Toolkit` (domain-grouped `astrolab` API reference), `Queue` (upcoming papers with target method merges + completed surveys), and `About` (vision, architecture, workflow, and lab records).
 
 ## Environment & Dependencies
 

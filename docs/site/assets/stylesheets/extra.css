@@ -122,6 +122,78 @@
   white-space: nowrap;
 }
 
+/* Clickable Stats & Orientation Strip (Papers · Methods · Toolkit) */
+
+.md-typeset a.al-stat-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+}
+
+.md-typeset a.al-stat-link:hover,
+.md-typeset a.al-stat-link:focus-visible {
+  color: inherit;
+  border-color: var(--md-accent-fg-color);
+  box-shadow: 0 4px 14px rgba(19, 33, 44, 0.08);
+  transform: translateY(-1px);
+}
+
+.md-typeset a.al-stat-link:hover .al-stat-label {
+  opacity: 0.9;
+}
+
+.al-entrypoints {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.md-typeset a.al-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--al-line);
+  border-left: 3px solid var(--md-accent-fg-color);
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.md-typeset a.al-entry:hover,
+.md-typeset a.al-entry:focus-visible {
+  color: inherit;
+  background: var(--al-wash);
+  border-color: var(--md-accent-fg-color);
+}
+
+.al-entry-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--md-typeset-a-color);
+}
+
+.al-entry-desc {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  opacity: 0.8;
+}
+
+.md-typeset .al-entry code {
+  font-size: 0.92em;
+  padding: 0 0.25em;
+}
+
+@media screen and (max-width: 44.984375em) {
+  .al-entrypoints {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Multi-Row Gallery Filters */
 
 .al-filters {
@@ -213,6 +285,90 @@
 [data-md-color-scheme="slate"] .al-pill.active {
   color: #0d171f;
   font-weight: 600;
+}
+
+/* Collapsible secondary filters (Status, Evidence, Toolkit) */
+
+.md-typeset details.al-more-filters {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-top: 1px dashed var(--al-line);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  font-size: inherit;
+}
+
+.md-typeset details.al-more-filters > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0 0.1rem;
+  margin: 0;
+  background: transparent;
+  border: none;
+  font-size: 0.74rem;
+  font-weight: 600;
+  opacity: 0.8;
+  cursor: pointer;
+  list-style: none;
+}
+
+.md-typeset details.al-more-filters > summary::-webkit-details-marker {
+  display: none;
+}
+
+.md-typeset details.al-more-filters > summary::before {
+  content: "▸";
+  position: static;
+  width: auto;
+  height: auto;
+  background: none;
+  mask-image: none;
+  -webkit-mask-image: none;
+  transform: none;
+  font-size: 0.8rem;
+  transition: transform 0.12s ease;
+}
+
+.md-typeset details.al-more-filters[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.md-typeset details.al-more-filters > summary::after {
+  display: none;
+}
+
+.md-typeset details.al-more-filters > summary:hover {
+  opacity: 1;
+  color: var(--md-accent-fg-color);
+}
+
+.al-more-filters-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.5rem;
+}
+
+.al-more-badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: rgba(15, 138, 138, 0.14);
+  border: 1px solid rgba(15, 138, 138, 0.34);
+  color: var(--al-teal-dark);
+}
+
+.al-more-badge[hidden] {
+  display: none;
+}
+
+[data-md-color-scheme="slate"] .al-more-badge {
+  color: #5fd3cd;
 }
 
 /* Gallery Cards */
@@ -329,6 +485,20 @@
 }
 
 /* Reproduction Detail Page Components */
+
+.al-backlink {
+  font-size: 0.78rem;
+  margin: 0 0 0.35rem;
+}
+
+.md-typeset .al-backlink a {
+  color: var(--md-default-fg-color--light);
+  text-decoration: none;
+}
+
+.md-typeset .al-backlink a:hover {
+  color: var(--md-accent-fg-color);
+}
 
 .al-citation {
   font-size: 0.86rem;
