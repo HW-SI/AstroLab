@@ -88,3 +88,115 @@ candidates:
     survey: scouting/surveys/2025_resistive_rmhd_without_ampere.md
     reproduction: reproductions/2025_resistive_rmhd_without_ampere
     methods: [methods/resistive_rmhd_higher_form.md]
+
+  - slug: 2014_hadronic_pp_gamma_parametrization
+    title: "Parametrization of gamma-ray production cross-sections for pp interactions in a broad proton energy range from the kinematic threshold to PeV energies"
+    authors: ["Ervin Kafexhiu", "Felix Aharonian", "Andrew M. Taylor", "Gabriela S. Vila"]
+    year: 2014
+    journal: "Phys. Rev. D 90(12), 123014"
+    doi: "10.1103/PhysRevD.90.123014"
+    arxiv_id: "1406.7369"
+    url: "https://arxiv.org/abs/1406.7369"
+    tags: [radiative-processes, cosmic-rays, numerical-methods]
+    focus: "Universal hadronic pp -> gamma differential cross-section and emissivity engine (kinematic threshold to PeV across Geant4/Pythia/SIBYLL/QGSJET)."
+    status: proposed
+
+  - slug: 2021_snr_cr_proton_electron_escape
+    title: "Cosmic ray protons and electrons from supernova remnants"
+    authors: ["P. Cristofari", "P. Blasi", "D. Caprioli"]
+    year: 2021
+    journal: "A&A 650, A62"
+    doi: "10.1051/0004-6361/202140448"
+    url: "https://www.aanda.org/10.1051/0004-6361/202140448"
+    tags: [supernova-remnants, cosmic-rays, particle-acceleration, particle-transport]
+    focus: "Time-dependent SNR shock evolution, DSA maximum momentum, and cumulative proton vs. synchrotron-cooled electron escape spectra."
+    status: proposed
+
+  - slug: 2025_microquasar_cr_diffusion_halo
+    title: "Very-high-energy gamma-rays from cosmic rays escaping from Galactic black hole binaries"
+    authors: ["Yutaka Ohira"]
+    year: 2025
+    journal: "MNRAS 541(3), 2434-2439"
+    doi: "10.1093/mnras/staf1176"
+    url: "https://academic.oup.com/mnras/article/541/3/2434/8203290"
+    tags: [cosmic-rays, particle-transport, relativistic-jets, compact-objects, radiative-processes]
+    focus: "Finite-size escape region 3D cosmic-ray diffusion with continuous injection producing single/double spectral breaks in extended microquasar UHE gamma-ray halos."
+    status: proposed
+
+  - slug: 2026_jet_spectropolarimetry_mass_loading
+    title: "Spectropolarimetric detection of baryonic mass loading in a transient relativistic jet: application to the black hole X-ray binary Swift J1727.8-1613"
+    authors: ["A. K. Hughes", "R. P. Fender", "G. R. Sivakoff", "F. J. Cowie", "et al."]
+    year: 2026
+    journal: "MNRAS 551(1), stag1283"
+    doi: "10.1093/mnras/stag1283"
+    url: "https://doi.org/10.1093/mnras/stag1283"
+    tags: [relativistic-jets, compact-objects, radiative-processes, plasma-physics]
+    focus: "Relativistic jet synchrotron spectropolarimetry, internal Faraday rotation/depolarization, and baryonic mass-loading inversion."
+    status: proposed
+
+  - slug: 2026_xrb_jets_extreme_acceleration
+    title: "The link between extreme particle acceleration and X-ray binary jets"
+    authors: ["Laura Olivera-Nieto", "Fraser J. Cowie", "Sera Markoff", "Rob Fender", "Justine Crook-Mansour"]
+    year: 2026
+    journal: "A&A"
+    doi: "10.1051/0004-6361/202661862"
+    url: "https://www.aanda.org/10.1051/0004-6361/202661862"
+    tags: [relativistic-jets, compact-objects, particle-acceleration, statistical-inference]
+    focus: "Censored/small-sample Kendall tau_K rank correlation and Galactic-plane Monte Carlo spatial association against unassociated 1LHAASO/1HGPS gamma-ray sources."
+    status: proposed
+
+  - slug: 2009_pwn_dynamical_radiative_evolution
+    title: "A Dynamical Model for the Evolution of a Pulsar Wind Nebula inside a Non-Radiative Supernova Remnant"
+    authors: ["Joseph D. Gelfand", "Patrick O. Slane", "Weiqun Zhang"]
+    year: 2009
+    journal: "ApJ 703, 2051 (paired with NYUAD 2025 application arXiv:2508.18999)"
+    arxiv_id: "0904.4053"
+    url: "https://arxiv.org/abs/0904.4053"
+    tags: [supernova-remnants, compact-objects, radiative-processes, particle-transport, differential-equations]
+    focus: "Time-dependent dynamical-radiative evolution of a pulsar wind nebula interacting with its host SNR reverse shock (pwn_dynamics + pwn_sed)."
+    status: proposed
+
+  - slug: 2013_bhxb_jet_spectral_breaks
+    title: "Jet spectral breaks in black hole X-ray binaries"
+    authors: ["David M. Russell", "S. Markoff", "P. Casella", "A. G. Cantrell", "et al."]
+    year: 2013
+    journal: "MNRAS 429, 815 (paired with Russell 2023 arXiv:2301.07133)"
+    arxiv_id: "1211.1655"
+    url: "https://arxiv.org/abs/1211.1655"
+    tags: [relativistic-jets, compact-objects, radiative-processes, accretion-physics]
+    focus: "Multi-wavelength synchrotron jet-break frequency (nu_b) and cooling-break inversion for inner-jet magnetic field, radius, and X-ray jet contribution."
+    status: proposed
+
+  - slug: 2023_hadronic_jet_composition_mass_loading
+    title: "Exploring the role of composition and mass-loading on the properties of hadronic jets"
+    authors: ["Dimitrios Kantzas", "Sera Markoff", "Matteo Lucchini", "Chiara Ceccobello", "Koushik Chatterjee"]
+    year: 2023
+    journal: "MNRAS (arXiv:2301.06382; paired with Kantzas & Calore 2024 A&A 690, A87)"
+    doi: "10.48550/ARXIV.2301.06382"
+    arxiv_id: "2301.06382"
+    url: "https://arxiv.org/abs/2301.06382"
+    tags: [relativistic-jets, compact-objects, radiative-processes, multi-messenger, cosmic-rays]
+    focus: "Clean-room lepto-hadronic jet composition, baryonic mass-loading energetics, and multi-messenger gamma-ray/neutrino scaling (built on hadronic_pp)."
+    status: proposed
+
+  - slug: 2016_spider_pulsar_intrabinary_shock
+    title: "Intra-Binary Shock Heating of Black Widow Companions (with Roberts et al. 2014 IBS framework)"
+    authors: ["Roger W. Romani", "Nicolas Sanchez", "Mallory S. E. Roberts (framework)"]
+    year: 2016
+    journal: "ApJ 828, 7 (paired with Roberts et al. 2014 arXiv:1402.5507)"
+    arxiv_id: "1606.03518"
+    url: "https://arxiv.org/abs/1606.03518"
+    tags: [compact-objects, radiative-processes, particle-acceleration, numerical-methods]
+    focus: "Thin-shell momentum-balance intrabinary shock geometry (Canto solution) and Doppler-boosted orbital X-ray/optical light curves for spider pulsars."
+    status: proposed
+
+  - slug: 2020_blazar_neutrino_counterpart_association
+    title: "Dissecting the regions around IceCube high-energy neutrinos: growing evidence for the blazar connection"
+    authors: ["Paolo Giommi", "T. Glauch", "P. Padovani", "E. Resconi", "A. Turcati", "Y. L. Chang"]
+    year: 2020
+    journal: "MNRAS 497, 865"
+    arxiv_id: "2001.09355"
+    url: "https://arxiv.org/abs/2001.09355"
+    tags: [multi-messenger, relativistic-jets, statistical-inference, monte-carlo]
+    focus: "Multi-wavelength counterpart selection inside high-energy neutrino error circles and Monte Carlo spatial association significance testing."
+    status: proposed
