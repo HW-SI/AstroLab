@@ -1,0 +1,116 @@
+title: "The link between extreme particle acceleration and X-ray binary jets"
+arxiv_id: "2607.06360"
+journal: "Astronomy & Astrophysics (2026)"
+url: "https://arxiv.org/abs/2607.06360"
+year: 2026
+authors:
+  - "Laura Olivera-Nieto"
+  - "Fraser J. Cowie"
+  - "Sera Markoff"
+  - "Rob Fender"
+  - "Justine Crook-Mansour"
+tags:
+  - "relativistic-jets"
+  - "compact-objects"
+  - "particle-acceleration"
+  - "statistical-inference"
+components:
+  - "astrolab.censored_stats"
+  - "astrolab.catalog_association"
+methods:
+  - "methods/catalog_association_censored_stats.md"
+status: "partial"
+evidence_level: "L4"
+cold_run_reference: >-
+  Observational catalog correlation and spatial association analyses require the published
+  MIT-licensed BHXRB catalog, H.E.S.S. 1HGPS DR1 catalog, and 1LHAASO catalog staged in
+  reference/.
+scales:
+  test: {device: cpu, runtime: "0.5 s compute", memory: "330 MiB peak RSS"}
+  default: {device: cpu, runtime: "7.4 s compute", memory: "575 MiB peak RSS"}
+  paper: {device: cpu, runtime: "20 s compute (est.)", memory: "950 MiB peak RSS"}
+budget_note: >-
+  694 counted lines in main.py cover paper-specific catalog ingestion (BHXRB ECSV, 1HGPS
+  FITS, 1LHAASO FITS), 9-variable correlation orchestration across 3 Cyg X-3 treatments
+  (bubble UL, excluded, flare LL), 7 spatial sub-sample associations (including baseline
+  N=24 and broad N=66 1LHAASO filters), 5,000-trial source-level empirical null calibration,
+  3-bandwidth KDE audit, jet-cone & Gaia BH checks, and strict JSON/NPZ serialization; all
+  reusable censored-statistics and spherical catalog-association algorithms live in
+  astrolab.censored_stats and astrolab.catalog_association.
+summary: >-
+  Clean-room reproduction and statistical audit of censored small-sample Kendall $\tau_K$
+  rank correlations and Galactic-plane Poisson WStat / empirical-null spatial associations
+  linking radio-bright black-hole X-ray binary jets to unassociated $>100\,\mathrm{TeV}$
+  and VHE $\gamma$-ray sources.
+setup: |-
+  - **Multi-wavelength BHXRB sample & gamma-ray catalogs**: Combines the MIT-licensed 100-source black-hole (candidate) X-ray binary catalog (68 radio-detected, 32 radio-undetected; 76 in the Galactic-plane cuts including 6 detected systems) with unassociated Gaussian components from the H.E.S.S. Galactic Plane Survey (`1HGPS`, 60 components whose parent is unassociated or `Unid`, excluding 4 newly firm identifications) and `1LHAASO` unassociated Galactic-plane sources (24 baseline sources with empty `ASSO_Name` and $|b| < 20^\circ$, plus a 66-source non-$\gamma$-ray-counterpart sensitivity check).
+  - **Doubly-censored Kendall rank correlation (`astrolab.censored_stats`)**: Evaluates the censored Kendall estimator between $L_{>100\,\mathrm{TeV}}$ (detections plus measured upper limits, excluding sensitivity curves) and 9 binary/power properties across $N_{\mathrm{MC}} = 500$ split-normal asymmetric uncertainty realizations and $N_{\mathrm{perm}} = 4000$ conditional permutations (excluding zero-informative-pair draws), reporting both comparable-pair normalization (paper convention) and Akritas & Siebert (1996) §2.2 all-pair $\binom{n}{2}$ normalization:
+
+      $$
+      \tau_K = \frac{N_{\mathrm{conc}} - N_{\mathrm{disc}}}{N_{\mathrm{conc}} + N_{\mathrm{disc}}}, \qquad
+      \tau_{\mathrm{AS}} = \frac{N_{\mathrm{conc}} - N_{\mathrm{disc}}}{\binom{n}{2}}, \qquad
+      p = \frac{\#\{|\tau_{\mathrm{perm}}| \ge |\bar{\tau}_K|\}}{N_{\mathrm{perm,valid}}}
+      $$
+
+  - **Galactic-plane spatial association, WStat & source-level empirical null (`astrolab.catalog_association`)**: Restricts non-detected BHXRBs to $|b| < 20^\circ$ and Galactic-Centre separation $r_{\mathrm{GC}} > 4^\circ$ ($N = 70$: $49$ radio-detected, $21$ radio-undetected), generates a deterministic 2D Gaussian KDE null population ($N_{\mathrm{sim}} = 90\,774$) obeying identical spatial cuts, normalizes expected pair counts in the OFF annulus $[4^\circ, 20^\circ)$, and tests the ON region $[0^\circ, 1^\circ)$ using both analytical Poisson on/off profile-likelihood WStat and a 5,000-trial source-level empirical null that accounts for correlated multi-pair overdispersion:
+
+      $$
+      TS = 2\left[n_{\mathrm{on}}\ln\!\left(\frac{1+\alpha}{\alpha}\frac{n_{\mathrm{on}}}{n_{\mathrm{on}}+n_{\mathrm{off}}}\right) + n_{\mathrm{off}}\ln\!\left((1+\alpha)\frac{n_{\mathrm{off}}}{n_{\mathrm{on}}+n_{\mathrm{off}}}\right)\right]
+      $$
+
+  - **Variable legend**: $M_{\mathrm{BH}}$ black-hole mass ($M_\odot$), $P_{\mathrm{orb}}$ orbital period ($\mathrm{h}$), $i$ inclination ($\mathrm{deg}$), $L\Delta t_{\mathrm{mean/max}}$ mean and maximum bolometric outburst energy ($\mathrm{erg}$), $L_{\mathrm{peak,SDS/HCS}}$ peak soft/hard-state bolometric X-ray luminosity ($\mathrm{erg\,s}^{-1}$), $L_{\mathrm{5\,GHz}}$ peak radio luminosity ($\mathrm{erg\,s}^{-1}$), and $\alpha = N_{\mathrm{obs,off}} / N_{\mathrm{sim,off}}$ OFF exposure ratio.
+description: |-
+  ### Key Quantitative Comparison vs. Olivera-Nieto et al. (2026)
+
+  | Observable / Test | Paper Target | This Work (`default`) | Status / Audit Note |
+  |---|---:|---:|---|
+  | BHXRB sample (total / radio-det / plane non-det) | `100` / `68` / `70` (`49`+`21`; `75` in-plane) | `100` / `68` / `70` (`49`+`21`; `76` in-plane) | Exact match on all analysis sub-samples (`76` total in-plane incl. 6 detected) |
+  | Peak hard-state $L_{\mathrm{peak,HCS}}$ vs. $L_{>100\,\mathrm{TeV}}$ | $\tau_K = +0.81$ ($1.62\sigma$) | $+0.803$ (`all_pairs` $+0.428$; $2.23\sigma$, $N=7$) | Strong positive correlation (`excl +0.814`, `flare +0.730`) |
+  | Peak 5 GHz radio $L_{\mathrm{5\,GHz}}$ vs. $L_{>100\,\mathrm{TeV}}$ | $\tau_K = +0.64$ ($1.53\sigma$) | $+0.639$ (`all_pairs` $+0.290$; $2.02\sigma$, $N=13$) | Matches to $0.001$ in $\tau_K$ (`excl +0.648`, `flare +0.728`) |
+  | Orbital period $P_{\mathrm{orb}}$ (baseline $\to$ Cyg X-3 flare LL) | $+0.65 \to +0.49$ ($1.14\sigma$) | $+0.662 \to +0.326$ ($2.08\sigma \to 1.06\sigma$) | Matches baseline; larger drop under flare LL (`all_pairs` $+0.301 \to +0.190$) |
+  | Weak/null controls ($M_{\mathrm{BH}}$, $i$, DutyCycle, $L\Delta t_{\mathrm{max}}$, $L_{\mathrm{peak,SDS}}$) | $+0.34$, $+0.33$, $+0.03$, $+0.05$, $-0.10$ | $+0.269$, $+0.392$, $+0.269$, $+0.072$, $+0.072$ | All weak/null ($\lvert\tau_K\rvert < 0.4$); small-$N$ scatter on DutyCycle & SDS |
+  | 1HGPS spatial excess (ON $[0^\circ, 1^\circ)$) | $TS = 13.61$ ($3.69\sigma$) | `ON = 13` (`exp = 7.67`); $TS_{\mathrm{sum}} = 17.67$ ($4.20\sigma$, $\chi^2_k = 2.47\sigma$, pool $+1.75\sigma$); **emp. $1.37\sigma$** | Exact 13 ON pairs `[1,2,1,3,3,1,2]`; empirical null $\mathrm{Var}/\mathrm{Mean} = 1.70$ |
+  | 1LHAASO spatial excess ($N=24$ baseline / $N=66$ broad) | $TS = 3.30$ ($1.82\sigma$) | `ON = 3` (`exp = 0.43`, $TS_{\mathrm{sum}} = 13.41$, pool $+2.56\sigma$, **emp. $2.45\sigma$**); broad $N=66$: `ON = 5`, $TS_{\mathrm{sum}} = 7.03$ ($2.65\sigma$, pool $+1.16\sigma$) | Baseline reproduces exact *"only 4U 1957+115 $< 0.5^\circ$"* (`0.221°`); excess sensitive to unassociated catalog filter |
+  | Radio-detected (all / Class A+B, combined) | $3.93\sigma$ / $\sim 4.1\sigma$ | $TS_{\mathrm{sum}} = 4.54\sigma$ / $4.83\sigma$; pool $+2.72\sigma$ / $+3.17\sigma$; **emp. $2.18\sigma$ / $2.51\sigma$** | Super-Poisson pair overdispersion ($\mathrm{Var}/\mathrm{Mean} = 1.58\text{–}1.64$) pulls calibrated significance below $3\sigma$ |
+  | Radio-undetected (all / Class A+B, combined) | $0.51\sigma$ / `0` pairs $<1^\circ$ | `ON = 3` / `0`; pool $+0.26\sigma$ / $-1.27\sigma$; **emp. $0.32\sigma$** / `0` pairs $<1^\circ$ | Null confirmed; zero Class A+B ON pairs |
+  | Jet-cone alignment (1HGPS, $N=14$ PA of $22$ total) | `2` / `11` within $2^\circ$ (`1.8` exp; `23` total PA) | `2` / `11` within $2^\circ$ (`1.85` exp from `5925/35175` synthetic) | Exact match on in-cone pairs (`GRO J1655-40`, `EXO 1846-031`) |
+  | Illustrative significance vs. $N$ ($N = 5, 9, 15$, 10% error) | $\sim 2\sigma$, $\sim 3\sigma$, $\sim 5\sigma$ | Normal $2.36\sigma$, $3.48\sigma$, $4.64\sigma$ (`4000`-perm ceiling $3.66\sigma$ for $N \ge 7$) | Reproduces Sec. 6 detectability thresholds along a noiseless linear baseline |
+
+  - **Reproduced targets**: Fig. 1 (ordered 68-source peak 5 GHz radio luminosity), Figs. 2–3 (9-panel $>100\,\mathrm{TeV}$ correlation grid with explicit paper annotations and MAXI J1820+070 upper-limit duty cycle), Figs. 4–6 (Galactic-plane null with latitude inset, 1HGPS/1LHAASO and radio-detected/undetected separation histograms with WStat residual strips), plus a 4-panel statistical & empirical-null diagnostic figure.
+  - **Not reproduced**: Spectral power-law-cutoff fits to raw multi-instrument $\gamma$-ray SED points in Fig. B.1 (`gamma_spectra.pdf`, which use published fluxes already summarized in Table 1) and the 1 TeV appendix scatter panels (Fig. C.1, explicitly noted by the authors as too model-dependent for inference).
+caveats:
+  - "Sec. 3 footnote typo: the manuscript prints $L_{\\mathrm{rad}} = \\nu F_{\\nu} / (4\\pi D^2)$ with $4\\pi D^2$ in the denominator, whereas direct cross-check of the published catalog confirms $L_{\\mathrm{rad}} = 4\\pi D^2 \\nu F_{\\nu}$ to machine precision ($4.4\\times 10^{-16}$)."
+  - "Multi-bin WStat summation & pair-count overdispersion: Figs. 5–6 sum per-bin WStat over non-empty fine log bins in $[0^\\circ, 1^\\circ)$ (including negative-residual bins where $n_{\\mathrm{on}} < \\alpha n_{\\mathrm{off}}$) and convert via $\\sigma = \\sqrt{TS}$ as if $\\mathrm{dof} = 1$. Moreover, because individual binaries in the crowded inner Galactic plane can pair with multiple nearby $\\gamma$-ray components simultaneously, ON pair counts are super-Poissonian ($\\mathrm{Var}/\\mathrm{Mean} = 1.58\\text{–}1.70$). Calibrating directly against 5,000 synthetic catalogs of size $N_{\\mathrm{obs}}$ via `source_level_empirical_null` lowers one-sided significances to $1.37\\sigma$ (1HGPS, $p = 0.086$), $2.18\\sigma$ (radio-detected, $p = 0.015$), and $2.51\\sigma$ (Class A+B radio-detected, $p = 0.0058$)—consistent with the radio-detected vs. radio-undetected contrast, while showing that calibrated spatial significance lies below $3\\sigma$."
+  - "Akritas & Siebert (1996) normalization convention: the paper normalizes censored Kendall $\\tau_K$ by comparable pairs $N_{\\mathrm{conc}} + N_{\\mathrm{disc}}$ (`normalization='comparable'`), matching our baseline $\\tau_K$ values to $\\sim 0.001\\text{–}0.01$ on the headline correlations, whereas Akritas & Siebert (1996) §2.2 normalize by all $\\binom{n}{2}$ pairs (`normalization='all_pairs'`, yielding $+0.428$ for $L_{\\mathrm{peak,HCS}}$ and $+0.290$ for $L_{\\mathrm{5\\,GHz}}$). Our toolkit exposes both normalizations explicitly."
+  - "Cyg X-3 treatment & permutation order: in Monte Carlo uncertainty realizations, V4641 Sgr exceeds the Cyg X-3 bubble upper limit in $22.4\\%$ of draws, so keeping Cyg X-3 as an upper limit (`bubble_ul`) differs slightly from excluding it (`excluded`); under the flare lower limit (`flare_ll`), $P_{\\mathrm{orb}}$ drops from $+0.662$ to $+0.326$ while $L_{\\mathrm{5\\,GHz}}$ rises to $+0.728$. Permuting the MC-averaged $\\bar{\\tau}_K$ also gives slightly narrower null variance than per-draw permutation averaging ($2.0\\text{–}2.2\\sigma$ vs. paper's $1.5\\text{–}1.6\\sigma$), leaving the core conclusion—large effect size yet $< 3\\sigma$ due to small $N$—unchanged."
+  - "1LHAASO unassociated catalog filter & KDE vs. CTGAN null: restricting 1LHAASO to empty `ASSO_Name` with $|b| < 20^\\circ$ ($N = 24$) reproduces the paper's exact close-pair list (`4U 1957+115` at $0.221^\\circ$, `AT 2019wey` at $0.930^\\circ$, `V404 Cyg` at $0.992^\\circ$) but yields a stronger WStat excess ($2.45\\sigma$ empirical) than the paper's $1.82\\sigma$, whereas including all $N = 66$ sources lacking a non-$\\gamma$-ray counterpart lowers pooled WStat to $+1.16\\sigma$. Replacing the paper's neural CTGAN with a deterministic 2D Gaussian KDE on $(l, b)$ avoids neural variance and CTGAN longitude under-dispersion ($41.8^\\circ$ vs. observed $49.8^\\circ$), with qualitative robustness verified across `0.7x–1.4x` Scott bandwidth scaling."
+  - "Illustrative Sec. 6 significance curve: the synthetic $N$-scaling check evaluates significance along a noiseless linear relation perturbed by 10% measurement scatter rather than a noisy-alternative detection-rate power curve; for $N \\ge 7$, 4,000 permutations hit the finite-resolution ceiling $p_{\\mathrm{+1}} = 1/4001$ ($3.66\\sigma$), so higher-$N$ points rely on the asymptotic normal variance benchmark."
+paper_scale: >-
+  The paper uses $N_{\mathrm{MC}} = 500$ uncertainty draws, $N_{\mathrm{perm}} = 4000$
+  permutations, and $N_{\mathrm{sim}} = 90\,774$ synthetic Galactic-plane binaries—all of
+  which run directly at our `default` scale (alongside 5,000 source-level empirical null
+  trials) in about 7.4 s on a single laptop CPU. The heavier `paper` scale doubles
+  MC/synthetic sampling ($N_{\mathrm{sim}} = 200\,000$, $N_{\mathrm{perm}} = 10\,000$)
+  purely as a Monte Carlo convergence check.
+references:
+  - path: reference/BHXRB_candidate_table_OliveraNieto2026.ecsv
+    source: "Olivera-Nieto et al. (2026) MIT-licensed BHXRB catalog from https://github.com/LauraOlivera/x-ray-binary-catalog (arXiv:2607.06360)"
+  - path: reference/hgps_catalog_v1.fits.gz
+    source: "H.E.S.S. Collaboration (2018), A&A 612, A1 — official 1HGPS DR1 public FITS release (https://www.mpi-hd.mpg.de/hfm/HESS/hgps/)"
+  - path: reference/1LHAASO_catalog.fits
+    source: "Cao et al. (2024), ApJS 271, 25 — First LHAASO Catalog of Gamma-Ray Sources (1LHAASO public FITS catalog via gammapy-data)"
+outputs:
+  - target: "Figure 1 (Peak 5 GHz radio luminosity of 68 BHXRBs)"
+    path: outputs/fig1_radio_luminosity.png
+  - target: "Figures 2 & 3 (>100 TeV luminosity vs. 9 binary and power properties)"
+    path: outputs/fig2_3_correlations_100tev.png
+  - target: "Figures 5 & 6 (1HGPS, 1LHAASO, radio-detected vs. radio-undetected WStat associations)"
+    path: outputs/fig5_6_catalog_associations.png
+  - target: "Diagnostics (Galactic KDE null, tau_K benchmark, Sec. 6 significance scaling, WStat vs. empirical null)"
+    path: outputs/fig_diagnostics_power_and_null.png
+  - target: "Numerical arrays"
+    path: outputs/results.npz
+  - target: "Summary metrics and correlation/WStat ledgers"
+    path: outputs/summary.json
+  - target: "Independent verification report"
+    path: outputs/verification.json

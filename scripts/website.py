@@ -36,6 +36,7 @@ METHOD_DOMAIN_ORDER = [
     "Relativistic Jets & Radiation",
     "Compact Objects & Timing",
     "Relativistic MHD & Numerics",
+    "Statistical & Catalog Inference",
 ]
 OTHER_METHODS = "Other Methods"
 
@@ -46,6 +47,7 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
     "Compact Objects & GR": ["schwarzschild_rays", "pulse_profile", "scintillation"],
     "Relativistic MHD & Numerics": ["fv_schemes", "rmhd_constitutive", "rmhd_waves"],
     "Timing & Spectral Inference": ["time_series_ccf", "spectral_acf"],
+    "Catalog & Statistical Inference": ["censored_stats", "catalog_association"],
 }
 OTHER_MODULES = "Other Modules"
 

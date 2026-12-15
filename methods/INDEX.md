@@ -29,3 +29,9 @@ Problem-first, cross-paper methodological playbooks distilled from reproduced pa
 | Playbook | Problem Solved | Validated By | Toolkit Modules | Key Failure Boundary |
 |---|---|---|---|---|
 | [Higher-Form Resistive RMHD](resistive_rmhd_higher_form.md) | Causal BDNK resistive relativistic MHD without stiff Ampère solves, Tóth FCT divergence control, and scale-invariant primitive recovery | Lier, Jain, Armas & Porth (2025) | `astrolab.fv_schemes`, `astrolab.rmhd_constitutive`, `astrolab.rmhd_waves` | Explicit $\dot{\mathbf{b}}$ still incurs $\Delta t \propto \tau$ at tiny $\eta$; high-frequency magnetosonic fronts can exceed $c$; breaks in electrovacuum |
+
+### Statistical & Catalog Inference
+
+| Playbook | Problem Solved | Validated By | Toolkit Modules | Key Failure Boundary |
+|---|---|---|---|---|
+| [High-Energy Catalog Association & Censored Stats](catalog_association_censored_stats.md) | Doubly-censored small-sample Kendall $\tau_K$ correlations, spherical Galactic-plane KDE nulls, Poisson WStat, and source-level empirical null calibration | Olivera-Nieto et al. (2026) | `astrolab.censored_stats`, `astrolab.catalog_association` | Multi-bin $\sum TS_i$ as 1-d.o.f. and super-Poisson pair clustering ($\mathrm{Var}/\mathrm{Mean} \approx 1.6\text{–}1.7$) overstate WStat; comparable vs. $\binom{n}{2}$ normalization differs by $\sim 2\times$ under heavy censoring |

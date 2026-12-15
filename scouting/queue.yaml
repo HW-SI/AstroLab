@@ -151,12 +151,16 @@ candidates:
     year: 2026
     journal: "A&A"
     doi: "10.1051/0004-6361/202661862"
-    url: "https://www.aanda.org/10.1051/0004-6361/202661862"
+    arxiv_id: "2607.06360"
+    url: "https://arxiv.org/abs/2607.06360"
     tags: [relativistic-jets, compact-objects, particle-acceleration, statistical-inference]
     focus: "Censored/small-sample Kendall tau_K rank correlation and Galactic-plane Monte Carlo spatial association against unassociated 1LHAASO/1HGPS gamma-ray sources."
     method_action: new
     target_method: "High-Energy Catalog Association & Censored Stats"
-    status: proposed
+    status: completed
+    survey: scouting/surveys/2026_xrb_jets_extreme_acceleration.md
+    reproduction: reproductions/2026_xrb_jets_extreme_acceleration
+    methods: [methods/catalog_association_censored_stats.md]
 
   - slug: 2009_pwn_dynamical_radiative_evolution
     title: "A Dynamical Model for the Evolution of a Pulsar Wind Nebula inside a Non-Radiative Supernova Remnant"
