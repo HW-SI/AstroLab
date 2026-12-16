@@ -1,0 +1,78 @@
+{
+  "ok": true,
+  "elapsed_s": 0.04,
+  "passed": 10,
+  "total": 10,
+  "checks": [
+    {
+      "id": "V01",
+      "name": "Fig. 1 & A1 vector PDF specific enthalpy match",
+      "ok": true,
+      "metric": "max_rel_err=1.77e-06 (18x50=900 vertices)",
+      "detail": "Cold h(eta_e) across 6 panels of Fig. 1 (p=2.2) & Fig. A1 (p=1.7) vs. lossless vector PDFs."
+    },
+    {
+      "id": "V02",
+      "name": "Fig. 1c caption vs. vector PDF proton-mean discriminator",
+      "ok": true,
+      "metric": "err_1e7=5.40e-08, err_cap100(hard/exp)=44.8%/50.5%",
+      "detail": "Vector PDF matches hard eps_p,max=1e7 (<eps_p>=5.7611) vs caption eps_p,max=100 (hard=3.6258, exp=3.3579)."
+    },
+    {
+      "id": "V03",
+      "name": "Fig. B4 steady-state vector benchmark & Bernoulli conservation",
+      "ok": true,
+      "metric": "cons=1.2e-16, mu=0.028, g=0.008, s(pre/post)=0.067/0.017, h(pre/post)=0.015/0.037",
+      "detail": "Exact multiplicative Bernoulli conservation; 2.8% mu & 3.7% h_post offsets match filename int(32.9)->32 truncation & dge=1.001 drift."
+    },
+    {
+      "id": "V04",
+      "name": "Full-domain Bernoulli parameterization audit (B4 hot vs. B10 cold sigma)",
+      "ok": true,
+      "metric": "B4_mult=6.6e-06/add=0.80; B10_RMS(add/mult)=0.049/0.160 (max 0.121/0.279)",
+      "detail": "Across full domains, B4's sigma curve uses hot sigma (multiplicative mu), whereas B10's polynomials use cold sigma_c (additive mu)."
+    },
+    {
+      "id": "V05",
+      "name": "Fig. 4 density boost f_rho=10 & full-grid neutral wind dilution",
+      "ok": true,
+      "metric": "pre=0.0e+00, post=1.8e-15, eta_law_err=0.0e+00, eta_end=170.5",
+      "detail": "Density boost transitions monotonically 1->10 across [1e2, 1e4] r_g and neutral e-p wind dilution matches analytic law across all z."
+    },
+    {
+      "id": "V06",
+      "name": "Raw B10 x=2 discontinuity, mu consistency & post-loading re-acceleration",
+      "ok": true,
+      "metric": "x=2 jump: dsig=+1.16%, dh=-24.49%; mu_err=0.0e+00; post_const=1.4e-16",
+      "detail": "Verifies analytic B10 endpoints, raw x=2 jump, saved-vs-recomputed mu across all z, and post-loading d gamma/dz > 0."
+    },
+    {
+      "id": "V07",
+      "name": "Appendix C artificial mass-loss guard & cross-grid invariance",
+      "ok": true,
+      "metric": "raw=3.24x/1.51x; max_dmu=2.7e-15; grid_inv=0.0e+00",
+      "detail": "Continuous Eq. (C1) running-minimum envelope enforces non-increasing mu, h >= sigma/100, and exact cross-grid invariance."
+    },
+    {
+      "id": "V08",
+      "name": "Discussion Fig. 9 f_heat invariance & pointwise ramp shape",
+      "ok": true,
+      "metric": "sum_err=2.2e-16, mu_err=3.4e-16, ramp_err=1.1e-16",
+      "detail": "Conserves sigma + h, gamma, and mu identically while matching pointwise f_heat * sigma_0 * tanh^2((z-z_diss)/z_diss)."
+    },
+    {
+      "id": "V09",
+      "name": "Full-zone proton/electron budget, h_crit & independent scipy.quad audit",
+      "ok": true,
+      "metric": "zones=127, max(n_NT/n_p)=0.500, base_err=3.1e-07, down_err=0.0e+00, quad(Up/np)=2.8e-15/1.7e-11",
+      "detail": "Audits all base/downstream/inactive zones across 6 SEDs, closed-form h_crit, density closure, and independent scipy.quad."
+    },
+    {
+      "id": "V10",
+      "name": "Multi-zone SED scaling at 1 & 10 TeV across unguarded, conditional & symmetric guard",
+      "ok": true,
+      "metric": "syn=1382x; 1TeV steady=7.3x; ML ungrd=846x, cond=128x, sym=0.760x; Lsyn/Lbase=36.0x",
+      "detail": "Verifies unguarded & conditional-guard TeV reversal, symmetric-guard flip (<1x), and logs optically thin global L_syn/L_base."
+    }
+  ]
+}

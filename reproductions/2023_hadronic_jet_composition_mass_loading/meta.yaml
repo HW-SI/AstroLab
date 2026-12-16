@@ -1,0 +1,121 @@
+title: "Exploring the role of composition and mass-loading on the properties of hadronic jets"
+arxiv_id: "2301.06382"
+journal: "MNRAS 520(4), 6017–6039 (2023)"
+url: "https://arxiv.org/abs/2301.06382"
+year: 2023
+authors:
+  - "Dimitrios Kantzas"
+  - "Sera Markoff"
+  - "Matteo Lucchini"
+  - "Chiara Ceccobello"
+  - "Koushik Chatterjee"
+tags:
+  - "relativistic-jets"
+  - "radiative-processes"
+  - "particle-acceleration"
+  - "magnetohydrodynamics"
+  - "compact-objects"
+components:
+  - "astrolab.jet_thermodynamics"
+  - "astrolab.jet_mass_loading"
+  - "astrolab.cr_kinematics"
+  - "astrolab.jet_synchrotron"
+  - "astrolab.leptonic_radiation"
+  - "astrolab.hadronic_pp"
+  - "astrolab.hadronic_radiation"
+methods:
+  - "methods/relativistic_jet_mass_loading.md"
+status: "reproduced"
+evidence_level: "L4"
+scales:
+  test: {device: cpu, runtime: "2.3 s compute", memory: "80 MiB peak RSS"}
+  default: {device: cpu, runtime: "4.8 s compute", memory: "95 MiB peak RSS"}
+  paper: {device: cpu, runtime: "7.0 s compute", memory: "105 MiB peak RSS"}
+budget_note: >-
+  main.py runs completely cold without reading reference/, evaluating pair-proton specific
+  enthalpy across Fig. 1 and Fig. A1 parameter grids, steady-state Bernoulli jet profiles
+  with exact post-acceleration coupling (Fig. 2 and Fig. B4), GRMHD B10 mass-loaded jet
+  dynamics with grid-independent Appendix C artificial mass-loss guards and Discussion
+  f_heat heating sweeps (Figs. 4, 5, 6, 9, C1, C2), normalized proton enthalpy budgets and
+  critical enthalpy h_crit (Figs. 10 and E1), and a stationary-frame clean-room optically
+  thin multi-zone synchrotron + pp gamma-ray emissivity scaling check across 6 scenarios
+  (including symmetric and conditional Appendix C guard controls and global synchrotron
+  power accounting). Reusable primitives live in astrolab.jet_thermodynamics,
+  astrolab.jet_mass_loading, astrolab.cr_kinematics, astrolab.jet_synchrotron,
+  astrolab.leptonic_radiation, astrolab.hadronic_pp, and astrolab.hadronic_radiation.
+summary: >-
+  Cold reproduction of Kantzas et al. (2023) modeling relativistic pair-proton jet
+  thermodynamics, finite-enthalpy steady Bernoulli acceleration, GRMHD-calibrated baryonic
+  mass loading with grid-independent artificial mass-loss guards and magnetic heating sweeps,
+  proton enthalpy-budget thresholds h_crit, and a stationary-frame optically thin multi-zone
+  lepto-hadronic emissivity scaling study exposing guard sensitivity.
+setup: |-
+  - **Pair-proton specific enthalpy & particle moments (`astrolab.jet_thermodynamics`)**: Retaining both leptonic ($\Gamma_e = 4/3$) and hadronic ($\Gamma_p = 5/3$) internal energy densities in a jet with pair-to-proton ratio $\eta_e = n_e / n_p \ge 1$ yields the dimensionless gas specific enthalpy
+
+      $$
+      h(\eta_e, \langle\varepsilon_e\rangle, \langle\varepsilon_p\rangle)
+      = \frac{\Gamma_e(\langle\varepsilon_e\rangle - 1) + \Gamma_p(\langle\varepsilon_p\rangle - 1)(m_p/m_e)/\eta_e}{1 + (m_p/m_e)/\eta_e},
+      $$
+
+      with thermal base lepton moments from the exact overflow-safe Maxwell–Jüttner ratio $\langle\gamma\rangle(\Theta) = K_1(1/\Theta)/K_2(1/\Theta) + 3\Theta$ and non-thermal moments from both hard-cutoff and adaptive peak-tracking exponentially cut-off power laws $dn/d\varepsilon \propto \varepsilon^{-p}$.
+
+  - **Steady-state magnetized jet kinematics (`astrolab.jet_mass_loading`)**: Between $z_0 = 6\,r_g$ ($\gamma_0 = (1 - 0.43^2)^{-1/2} = 1.10763$) and $z_{\rm acc} = 10^3\,r_g$ ($\gamma_{\rm acc} = 3$, $\sigma_{\rm acc} = 0.1$), the parabolic jet accelerates as $\gamma \propto z^{1/2}$ with $\theta = 0.15/\gamma$, $r(z) = r_0 + (z - z_0)\tan\theta$, and exact multiplicative Bernoulli conservation $\mu = \gamma(1 + \sigma)(1 + h)$ using hot magnetization $\sigma = B^2 / [4\pi\rho c^2(1 + h)]$. Beyond $z_{\rm acc}$, $B \propto z^{-1}$ couples $\sigma(z)$, $\rho(z)$, and $\gamma(z)$ via a fixed-point solver converged to $10^{-12}$.
+
+  - **GRMHD-calibrated mass loading, conservation guard & magnetic heating (`astrolab.jet_mass_loading`)**: Across the entrainment region $z_{\rm diss} = 10^2\,r_g \to z_{\rm load,end} = 10^4\,r_g$ ($x = \log_{10}(z/z_{\rm diss}) \in [0, 2]$), the mass density rises by $f_\rho = 10$ via neutral electron-proton wind entrainment while $(\sigma, \gamma, h)$ follow the rescaled B10 polynomials in the additive cold-magnetization Bernoulli convention $\mu = \gamma(\sigma_c + h + 1)$, followed by $C^0$-continuous constant-$\mu$ re-acceleration for $z > 10^4\,r_g$. Extreme pair-dominated or high-$\gamma_{\rm acc}$ jets trigger the grid-independent Appendix C guard (`constrain_h`), constraining $\mu$ with the exact continuous running minimum of Eq. (C1), flooring $h \ge \sigma/100$, and reducing $\gamma$ where the floor binds. Additional magnetic dissipation is parameterized via $\Delta = f_{\rm heat}\,\sigma\tanh^2((z - z_{\rm diss})/z_{\rm diss})$, transferring energy from $\sigma$ to $h$ at strictly constant $\sigma + h$, $\gamma$, and $\mu$.
+
+  - **Proton enthalpy budget & stationary-frame optically thin multi-zone SED scaling**: Solving $U_p = (h\rho c^2 - \Gamma_e U_e)/\Gamma_p$ imposes a sharp critical threshold $h_{\rm crit} = \Gamma_e(\langle\varepsilon_e\rangle - 1)/[1 + (m_p/m_e)/\eta_e]$. In the clean-room optically thin multi-zone emissivity check on fixed physical edges $[6, 10^6]\,r_g$ (with exact interfaces at $10^2$ and $10^4\,r_g$), each zone applies an enthalpy-limited thermal electron temperature $\Theta_{\rm loc}$ whenever local enthalpy per lepton falls below the base thermal value, caps $f_{\rm pl,eff}$ so $\Gamma_e U_e \le h\rho c^2$, jointly solves for $(K_p, \varepsilon_{p,\min})$ conserving local proton number ($0 \le n_{p,\rm NT} \le 0.5\,n_p$) and kinetic energy $U_p$, uses remaining cold targets $n_{p,\rm cold} = n_p - n_{p,\rm NT}$ for Kafexhiu et al. (2014) Pythia 8 $pp \to \pi^0 \to 2\gamma$, and boosts optically thin emission with the stationary continuous-jet factor $\nu F_\nu = \delta^3 V_{\rm lab} \nu' q'_{\nu'} / (4\pi d^2)$.
+
+  - **Variable legend**: $\eta_e = n_e / n_p$ pair-to-proton number ratio, $h$ dimensionless gas specific enthalpy, $\sigma$ hot magnetization (steady jets), $\sigma_c = (1 + h)\sigma$ cold magnetization (mass-loaded jets), $\mu$ normalized Bernoulli energy-to-mass flux ratio, $f_\rho$ mass-loading density enhancement factor, $f_{\rm heat}$ magnetic-to-particle heating fraction, and $h_{\rm crit}$ critical enthalpy threshold for non-thermal proton acceleration.
+description: |-
+  ### Key Quantitative Comparison vs. Kantzas et al. (2023)
+
+  | Observable / Benchmark | Paper Target | This Work (`default`) | Status / Audit Note |
+  |---|---:|---:|---|
+  | Specific enthalpy $h(\eta_e)$ across Figs. 1 & A1 (`900` PDF vertices) | 6 native vector PDFs (`p=2.2, 1.7`) | Max rel. err `1.77e-6` (`1.77 ppm`) | Lossless agreement across all 18x50 verified vertices (4 of 6 panels shown in Fig. 1) |
+  | Fig. 1c proton-mean forensic check (`p=2.2, eps_p,min=1`) | Vector PDF $\langle\varepsilon_p\rangle = 5.761$ | `5.40e-8` vs. $\varepsilon_{p,\max}=10^7$ | Caption's $\varepsilon_{p,\max}=100$ differs by `44.8%` (hard `3.626`) / `50.5%` (exp `3.358`) |
+  | Fig. B4 steady-state jet (`80` vector PDF vertices, $\eta_e = 10^4$) | $\gamma, \sigma, h, \mu$ (`mu = 124.5`) | Cons. `1.2e-16`; $\mu$ `2.8%`, $\gamma$ `0.8%`, $\sigma_{\rm pre/post}$ `6.7%/1.7%`, $h_{\rm pre/post}$ `1.5%/3.7%` | Offsets trace to filename `int(32.9)->32` truncation & `dge=1.001` drift |
+  | Full-domain Bernoulli parameterization audit (B4 vs. B10) | Hot $\sigma$ (B4) / cold $\sigma_c$ (B10) | B4 mult `6.6e-6` vs add `80%`; B10 RMS add `4.9%` vs mult `16.0%` | Confirms hot-$\sigma$ formula in B4 and cold-$\sigma_c$ formula across B10 $x \in [0, 2]$ |
+  | Mass-loading density boost $f_\rho$ & wind dilution law (Fig. 4) | $1 \to 10$ across $[10^2, 10^4]\,r_g$ | Pre `0.0`, post `1.8e-15`; $\eta_e(z)$ law `0.0` (`10^4 -> 170.5`) | Exact monotone enhancement & full-grid neutral e-p wind dilution |
+  | Raw B10 $x=2$ jump & post-loading re-acceleration (Figs. 5–6) | Eqs. (20)–(25) | $\Delta\sigma/\sigma = +1.16\%$, $\Delta h/h = -24.49\%$; $\mu_{\rm post}$ `1.4e-16` | Raw jump quantified transparently; $C^0$-continuous continuation yields $d\gamma/dz > 0$ |
+  | Appendix C `constrain_h` guard & grid invariance (Figs. C1–C2) | Non-increasing $\mu$, $h \ge \sigma/100$ | Unguarded `3.24x`/`1.51x`; guarded $\max\Delta\mu = 2.7\times 10^{-15}$; grid inv `0.0` | Continuous running-min envelope matches sparse, dense & critical-root grids identically |
+  | Discussion $f_{\rm heat}$ invariance & ramp shape (Fig. 9) | Constant $\sigma+h, \gamma, \mu$; $\tanh^2$ ramp | $\sigma+h$ `2.2e-16`, $\mu$ `3.4e-16`, pointwise ramp `1.1e-16` | Exact energy-sum invariance & ramp check across $f_{\rm heat} \in \{0, 0.05, 0.25, 0.50\}$ |
+  | Full-zone proton/electron budget & independent `scipy.quad` (127 zones) | Local $n_{p,\rm NT} \le 0.5\,n_p$, $\Gamma_e U_e \le h\rho c^2$ | Base `3.1e-7`, down `4.4e-16`, `quad` `2.8e-15`/`1.7e-11` | Independent `scipy.integrate.quad` verifies kinetic $U_p$ and number $n_{p,\rm NT}$ across all 6 SEDs |
+  | Stationary-frame SED scaling & guard sensitivity at fixed 1 & 10 TeV | Steady vs. ML across 3 guard regimes | Base syn `1382x`; 1 TeV steady `7.3x`; ML ungrd `846x`, cond `128x`, **sym `0.760x`** | `default -> paper` 1 TeV convergence `0.05%–0.24%` (`10 TeV` max `0.61%`); no global cooling closure |
+
+  - **Reproduced targets**: Pair-proton plasma specific enthalpy and particle moments (Eqs. 8–10, 17; Figs. 1 & A1), steady-state magnetized jet Bernoulli evolution and post-acceleration coupling (Eqs. 1–16, 18; Figs. 2 & B4), GRMHD B10 mass-loaded jet dynamics, density boost, $C^0$ post-loading re-acceleration, grid-independent Appendix C artificial mass-loss guard, and Discussion $f_{\rm heat}$ magnetic heating sweep (Eqs. 19–25, C1; Figs. 4, 5, 6, 9, C1, C2), normalized proton specific enthalpy and critical threshold $h_{\rm crit}$ (Eqs. 26–29; Figs. 10 & E1), plus a stationary-frame optically thin clean-room multi-zone primary synchrotron and $pp \to \pi^0 \to 2\gamma$ emissivity scaling study across six dynamical controls.
+  - **Not reproduced**: Proprietary C++ `HadJet` multi-zone radiative transfer tables (multi-scattering thermal+non-thermal SSC with Klein–Nishina cutoffs, Kelner & Aharonian 2008 $p\gamma$ photopion & Bethe–Heitler secondary pair cascades, synchrotron self-absorption, and self-consistent longitudinal radiative cooling of electron populations along the jet) used to generate the published broadband SED figures (Figs. 3, 7, 8, D1).
+caveats:
+  - "Hot vs. cold magnetization parameterization across Parts I & II: while $\\gamma(1+\\sigma)(1+h) = \\gamma(1+\\sigma_c+h)$ is an algebraic identity under $\\sigma_c = (1+h)\\sigma$, Part I (Sec. 2–3, Eq. 12, Fig. B4 vector PDF `6.6e-6` vs. `80%` additive residual) plots and solves for hot $\\sigma$, whereas Part II (Sec. 4, Eq. 25, Appendix C, raw B10 vs. Eq. C1 $\\mu_{\\rm poly}$ RMS `4.9%` additive vs. `16.0%` multiplicative) parameterizes cold $\\sigma_c$ in the additive form. Both conventions are exposed explicitly in `astrolab.jet_thermodynamics.bernoulli_mu`."
+  - "Fig. 1 middle-row caption vs. vector PDF discrepancy & filename truncation: the caption of Fig. 1 states $\\varepsilon_{p,\\min}=1, \\varepsilon_{p,\\max}=100$ for the middle panels, giving $\\langle\\varepsilon_p\\rangle = 3.6258$ (hard cutoff) or `3.3579` (exponential cutoff). Lossless extraction of `figs/eta/p2.2_gemin_1_gpmin_1_gpav_5.pdf` yields left-end $h = 7.9352 \\Rightarrow \\langle\\varepsilon_p\\rangle = 5.761135$, matching hard-cutoff $\\varepsilon_{p,\\max}=10^7$ to `5.4e-8` (with `int(5.76) -> gpav_5` in the source filename). Similarly, Fig. B4's filename `geav_32` reflects `int(32.92)` truncation plus a slight post-$z_{\\rm acc}$ enthalpy drift (`dge_1.001`), explaining the per-component offsets (`2.8%` in $\\mu$, `3.7%` in $h_{\\rm post}$, `1.7%` in $\\sigma_{\\rm post}$, `6.7%` in $\\sigma_{\\rm pre}$, `0.8%` in $\\gamma$) against our cold model at $\\langle\\varepsilon_e\\rangle = 32$."
+  - "Printed domain typo, $x=2$ raw jump & open external-wind energy flux in Sec. 4: `Mass_loaded_jets.tex` prints $1 \\le x \\le \\log_{10}(z_{\\rm diss}/z_{\\rm load,end}) = -2$ instead of $0 \\le x \\le 2$. Joining raw B10 polynomials (Eqs. 20–22) directly to raw $x > 2$ linear log-fits (Eqs. 23–24) produces jumps of `+1.16%` in $\\sigma$ and `-24.49%` in $h$ at $x=2$; `continuous_post_loading=True` enforces $C^0$ value continuity matching Figs. 6 and 9. Because B10 prescribes $(\\sigma, \\gamma, h)$ and $f_\\rho = 10$ empirically without a closed external-wind energy equation, the implied total energy-flux ratio $L_{\\rm end}/L_0 = f_\\rho \\mu_{\\rm end}/\\mu_0$ reaches `1.41` ($\\eta_{e,0}=1$), `4.90` (unguarded $\\eta_{e,0}=10^4$), and `2.53` (Appendix C guarded $\\eta_{e,0}=10^4$); both mass- and energy-flux ratios are exposed on `MassLoadedJetProfile`."
+  - "Guard-policy sensitivity of the TeV composition reversal: at fixed 1 TeV (10 TeV), an initially pair-dominated mass-loaded jet outshines an e-p jet by `846x` (`838x`) when both runs use the unguarded B10 prescription and by `128x` under the paper's conditional guard policy (guard enabled only when $\\mu$ rises artificially, i.e., $\\eta_{e,0}=10^4$ guarded vs. $\\eta_{e,0}=1$ unguarded). However, applying `constrain_h=True` symmetrically to both runs raises the cold-base $\\eta_{e,0}=1$ enthalpy via $h = \\mu_{\\rm target}/\\gamma - \\sigma - 1$, boosting its 1 TeV $pp$ flux by `169x` and flipping the symmetric guarded ratio to `0.760x` (`0.751x` at 10 TeV). The TeV composition reversal therefore depends strongly on the enthalpy-guard prescription."
+  - "Optically thin SED emissivity scaling lacks global radiative cooling closure: although every zone in Fig. 4b satisfies local particle-number ($n_{p,\\rm NT} \\le 0.5\\,n_p$) and local enthalpy-budget ($\\Gamma_e U_e + \\Gamma_p U_p = h\\rho c^2$, residual `4.4e-16` downstream and `3.1e-7` at the thermal base) closure, re-instantiating local electron distributions from $h(z)$ without longitudinal cooling/advection or synchrotron self-absorption causes angle-integrated optically thin synchrotron power $L_{\\rm syn,lab}/L_{\\rm base,lab}$ to exceed unity in pair-dominated runs (`0.0021x` steady $\\eta_e=1$, `3.12x` steady $\\eta_e=10^4$, `0.094x` ML $\\eta_{e,0}=1$, `0.104x` ML guarded $\\eta_{e,0}=1$, `36.0x` ML $\\eta_{e,0}=10^4$, `37.9x` ML guarded $\\eta_{e,0}=10^4$). Fig. 4b is therefore an optically thin emissivity scaling diagnostic rather than a globally energy-closed radiative transfer solution."
+  - "Normalized proton enthalpy vs. lab-frame flux fraction & minor source discrepancies: Figs. 10 and E1 plot $\\Gamma_p U_p / (\\mu \\rho c^2) = (h - h_{\\rm crit})/\\mu$, which omits bulk $\\gamma$ relative to the lab-frame proton enthalpy flux fraction $\\gamma(h - h_{\\rm crit})/\\mu < 1$ (provided via `proton_enthalpy_flux_fraction`). Eq. (9) and Eq. ($K_p$) integrate total energy $\\varepsilon$ rather than kinetic energy $(\\varepsilon - 1)$ (~19% rest-mass difference at $p=2.2, \\varepsilon_{\\min}=1$). Additional minor source discrepancies noted: single-power comoving $\\gamma_0$ in Eq. (5), Fig. 9 prose $\\tanh^2(z/z_{\\rm diss})$ vs. plotted $\\tanh^2((z-z_{\\rm diss})/z_{\\rm diss})$, and Fig. 3 / Fig. 8 caption-vs-filename $k_B T_e$ and $L_{\\rm jet}$ mismatches."
+paper_scale: >-
+  At `default` scale (`4.8 s`, `95 MiB` RSS on a single CPU), `main.py` matches all 900
+  lossless vector PDF vertices of Figs. 1 & A1 to `1.77 ppm`, conserves steady-state
+  multiplicative Bernoulli `mu` to `1.2e-16`, enforces grid-independent Appendix C
+  non-increasing `mu` to `2.7e-15` and `f_heat` invariance to `3.4e-16`, closes all 127
+  active SED zones via independent `scipy.integrate.quad` to `2.8e-15` (energy) and
+  `1.7e-11` (number), and agrees with the `paper` scale (`7.0 s`) to `0.05%–0.24%` at 1 TeV
+  (max `0.61%` at 10 TeV) on the fixed `[6, 10^6] r_g` domain.
+references:
+  - path: reference/fig1_a1_specific_enthalpy_pdf.csv
+    source: "Kantzas et al. (2023), MNRAS 520(4), 6017–6039 (arXiv:2301.06382v1) — 900 lossless vector polyline vertices (6 panels x 3 curves x 50 eta_e points) extracted from native vector PDFs figs/eta/{p2.2,p1.7}_*.pdf (Figs. 1 & A1)"
+  - path: reference/figb4_steady_mu_evolution_pdf.csv
+    source: "Kantzas et al. (2023), MNRAS 520(4), 6017–6039 (arXiv:2301.06382v1) — 80 lossless vector polyline vertices (z_rg, mu, gamma, sigma, h) extracted from native vector PDF figs/mu/eta_10000__geav_32__gpav_4__pspec_2.2__gacc_3__dge_1.001.pdf (Fig. B4 bottom-right)"
+outputs:
+  - target: "Figures 1 & A1 (4 of 6 verified panels overlaid with subsampled lossless vector PDF markers & Fig. 1c caption audit)"
+    path: outputs/fig1_specific_enthalpy_and_composition.png
+  - target: "Figures 2 & B4 (Steady-state magnetized jet Bernoulli evolution, 80-point B4 vector benchmark & hot-vs-cold sigma audit)"
+    path: outputs/fig2_steady_jet_bernoulli_evolution.png
+  - target: "Figures 4, 6, 9 & Appendix C (Mass-loading density boost f_rho=10, eta_e=1 vs 10^4 dynamics, grid-independent constrain_h guard & f_heat sweep)"
+    path: outputs/fig3_mass_loading_dynamics_and_guards.png
+  - target: "Figures 10 & E1 + Clean-Room Emissivity Scaling (Normalized proton enthalpy h_crit cutoffs & stationary-frame synchrotron + pp TeV guard sensitivity)"
+    path: outputs/fig4_proton_energy_crisis_and_seds.png
+  - target: "Numerical arrays"
+    path: outputs/results.npz
+  - target: "Summary metrics, flux-ratio & synchrotron power ledger"
+    path: outputs/summary.json
+  - target: "Independent verification report"
+    path: outputs/verification.json

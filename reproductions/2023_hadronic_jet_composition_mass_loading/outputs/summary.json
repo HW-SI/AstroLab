@@ -1,0 +1,32 @@
+{
+  "paper": "Kantzas et al. (2023), MNRAS 520(4), 6017-6039",
+  "arxiv": "2301.06382v1",
+  "scale": "default",
+  "elapsed_s": 4.396,
+  "b4_mu_cold": 121.0998085680657,
+  "b10_x2_sigma_jump_rel": 0.011579454259889202,
+  "b10_x2_h_jump_rel": -0.24490777233456898,
+  "appc_gacc3_raw_mu_ratio": 3.2431462016256396,
+  "appc_gacc3_grd_mu_ratio": 1.0000000000000002,
+  "ml_eta1_energy_flux_end": 1.410862243002427,
+  "ml_eta1e4_energy_flux_end": 4.900186784522774,
+  "sed_ml_eta1e4_guarded_energy_flux_end": 2.527072017037306,
+  "sed_pp_1tev_ml_eta1e4": 4.431659948893906e-18,
+  "sed_pp_1tev_ml_eta1e4_guarded": 6.710699775538115e-19,
+  "sed_pp_1tev_ml_eta1": 5.2360529378872094e-21,
+  "sed_pp_1tev_ml_eta1_guarded": 8.832357578950487e-19,
+  "sed_pp_10tev_ml_eta1e4": 1.850921603900129e-18,
+  "sed_pp_10tev_ml_eta1": 2.208147415452403e-21,
+  "sed_pp_10tev_ml_eta1e4_guarded": 2.626802445963788e-19,
+  "sed_pp_10tev_ml_eta1_guarded": 3.499998623381161e-19,
+  "sed_pp_1tev_steady_eta1": 1.2646586018516496e-19,
+  "sed_pp_1tev_steady_eta1e4": 1.7210204464702657e-20,
+  "sed_l_syn_over_l_base": {
+    "sed_steady_eta1": 0.002109464682388729,
+    "sed_steady_eta1e4": 3.119722231549516,
+    "sed_ml_eta1": 0.09418667315520393,
+    "sed_ml_eta1_guarded": 0.10426281550345057,
+    "sed_ml_eta1e4": 35.99430447814693,
+    "sed_ml_eta1e4_guarded": 37.87178058062816
+  }
+}
