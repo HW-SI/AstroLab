@@ -1,0 +1,135 @@
+title: "Quiescent black hole X-ray binaries as multi-messenger sources"
+arxiv_id: "2406.11981"
+journal: "A&A 690, A87 (2024)"
+url: "https://arxiv.org/abs/2406.11981"
+year: 2024
+authors:
+  - "Dimitrios Kantzas"
+  - "Francesca Calore"
+tags:
+  - "compact-objects"
+  - "relativistic-jets"
+  - "galactic-astrophysics"
+  - "multi-messenger"
+  - "cosmic-rays"
+  - "radiative-processes"
+  - "monte-carlo"
+components:
+  - "astrolab.galactic_population"
+  - "astrolab.relativistic_spectra"
+  - "astrolab.survey_selection"
+  - "astrolab.jet_thermodynamics"
+  - "astrolab.jet_synchrotron"
+  - "astrolab.hadronic_pp"
+  - "astrolab.hadronic_radiation"
+  - "astrolab.cr_transport"
+methods:
+  - "methods/galactic_source_population_synthesis.md"
+status: "partial"
+evidence_level: "L4"
+scales:
+  test: {device: cpu, runtime: "1.4 s compute", memory: "105 MiB peak RSS"}
+  default: {device: cpu, runtime: "25.0 s compute", memory: "175 MiB peak RSS"}
+  paper: {device: cpu, runtime: "110.0 s compute", memory: "190 MiB peak RSS"}
+budget_note: >-
+  main.py runs strictly cold without reading outputs/ or reference/. It audits all four
+  Appendix B 3D Galactic spatial normalizations (Lorimer disc, GC Gaussian, spherical
+  bulge, triaxial boxy bulge K_0), builds an explicitly parameterized semi-analytic
+  A0620-00 BHJet/MLJet jet SED surrogate (with 0.5x/1x/2x radiative-efficiency sensitivity
+  checks and unified kinetic-energy T_p >= 1 GeV hadronic pp + approximate all-flavour
+  neutrino channels), synthesizes full Galactic disc + boxy bulge + GC spatial populations
+  with exact two-sided relativistic jet boosting across 13 Galactic sky masks, runs paired
+  uniform-vs-isotropic orientation-prior detectability trials for INTEGRAL/SPI and CTAO
+  (reporting both Gamma=1.8 and Gamma=3.0), and independently solves steady-state
+  axisymmetric thin-disc Galactic proton transport via astrolab.cr_transport.
+summary: >-
+  Independent cold reproduction and quantitative audit of Galactic quiescent black hole
+  X-ray binary (qBHXB) populations from Kantzas & Calore (2024), establishing exact 3D
+  boxy-bulge and disc normalizations, exact two-sided relativistic beaming transforms,
+  paired viewing-angle prior systematics, semi-analytic multi-messenger diffuse envelopes,
+  and an independent Galactic thin-disc cosmic-ray proton budget audit.
+setup: |-
+  - **Three-component 3D Galactic spatial populations (`astrolab.galactic_population`)**: Audits all four Appendix B spatial normalizations—Lorimer disc ($N_d = 1.2\times 10^4$ lower / $1.2\times 10^5$ upper, $R_0 = 8.3\,\mathrm{kpc}$, $B = 1.9$, $C = 5$, $h = 0.18\,\mathrm{kpc}$), Galactic Centre cylindrical Gaussian ($N_c = 10^3$, $\mu_c = 2\,\mathrm{pc}$, $\sigma_c = 20\,\mathrm{pc}$), spherical Gaussian bulge ($r_b = 0.5\,\mathrm{kpc}$), and Cao-style triaxial boxy bulge ($N_b = 10^4$, $x_0 = 0.69\,\mathrm{kpc}$, $y_0 = 0.29\,\mathrm{kpc}$, $z_0 = 0.27\,\mathrm{kpc}$)—with exact infinite-domain volume
+
+      $$
+      V_{\mathrm{BB}} = \iiint K_0(r_s)\,dx\,dy\,dz = \frac{3\pi^2}{4}\,\mathrm{B}\!\left(\frac{1}{4}, \frac{3}{2}\right) x_0 y_0 z_0 = 1.3981469\,\mathrm{kpc}^3.
+      $$
+
+      Samples the disc via exact truncated Gamma/Laplace variates, the GC via bracketed Newton-bisection radial CDF inversion, and the boxy bulge in separable coordinates $(s, \zeta, \phi)$ (4096-point quadrature CDF table for $s \in [0, 40]$, exact $\zeta^4 \sim \mathrm{Beta}(\tfrac{1}{4}, \tfrac{1}{2})$, exact tail rejection for cylindrical cuts), projecting to heliocentric $(l, b, d)$. The GC spatial population is sampled separately and omitted from prompt diffuse sums as in Sec. 4.2.
+
+  - **A0620-00 energetics audit & semi-analytic jet SED surrogate (`astrolab.jet_thermodynamics`, `astrolab.hadronic_pp`, `astrolab.hadronic_radiation`)**: Evaluates Table 1 ($P_{\mathrm{jet}}/L_{\mathrm{Edd}}$, $r_0$, $z_{\mathrm{diss}}$, $k_B T_e$, $p$, $\eta_e$) and Table 2 ($P_p$, $P_e$, $E_{p,\max}$, $E_{e,\max}$) for A0620-00 ($M_{\mathrm{BH}} = 6.61\,M_\odot$, $d = 1.06\,\mathrm{kpc}$, $\theta = 51^\circ$). Because the authors' proprietary hadronic `BHJet`/`MLJet` solver is unpublished, single-source templates use an explicit semi-analytic surrogate (thermal Maxwell–Jüttner base, three-regime Blandford–Königl + unclamped cooling-break + synchrotron-burnoff jet with $0.5\times/1\times/2\times$ efficiency sensitivity checks, pair-scaled IC, optically thin $pp \to \pi^0 \to 2\gamma$ using unified kinetic-energy proton normalization $T_p \in [1\,\mathrm{GeV}, E_{p,\max}]$ and relativistic pair-enthalpy proton target density $n_p \propto [1 + 2\eta_e \langle\gamma_{\mathrm{th}}\rangle m_e/m_p]^{-1}$, plus approximate all-flavour neutrino scaling $E_\nu^2 \Phi_\nu(E_\nu) \approx \tfrac{3}{2}\,E_\gamma^2 \Phi_\gamma(2 E_\nu)$).
+
+  - **Exact two-sided relativistic beaming, paired orientation priors & survey selection (`astrolab.relativistic_spectra`, `astrolab.survey_selection`)**: Recovers the single approaching-jet template via numerical downward recursion of the exact two-sided functional equation $A(\nu) = S_{\mathrm{ref}}(\nu) - q^k A(\nu/q)$ ($q = \delta_{-,\mathrm{ref}}/\delta_{+,\mathrm{ref}} < 1$, with sub-grid implicit closure as $q \to 1$) before shifting approaching and receding continuous-jet ($\delta^3$) components independently across distance, BH mass ($L \propto M$, $\nu \propto M^{-1/2}$), and viewing angle in chunked batches across 13 Galactic sky masks (12 survey ROIs plus full sky). Paired Monte Carlo trials evaluate identical spatial and mass draws under both the paper's uniform viewing angle $\theta \sim U(1^\circ, 90^\circ)$ and the physically isotropic prior $\cos\theta \sim U(0, 1)$, using piecewise published SPI (Roques et al. 2003) and CTAO South (Eckner et al. 2023) sensitivities and analytically derived conservative distance bounds.
+
+  - **Independent Galactic cosmic-ray transport benchmark (`astrolab.cr_transport`)**: Defines single-source proton injection in kinetic energy $dN/dT \propto E_{\mathrm{tot}}^{-p}\exp(-T/E_{\max})$ for $T \ge 1\,\mathrm{GeV}$, converts to momentum via $q(p) = \beta\,(dN/dT)$ normalized to $\int T\,q(p)\,dp = f_{\mathrm{esc}} P_p$ across Table 2 `BHJet`, Table 2 `MLJet`, and Appendix B parameters, and solves steady-state axisymmetric thin-disc diffusion ($H = 4\,\mathrm{kpc}$, $D(p) = 4\times 10^{28}\beta(p/3\,\mathrm{GV})^{0.33}\,\mathrm{cm}^2\,\mathrm{s}^{-1}$) alongside the exact local 1D slab limit and an explicit independent $f_{\mathrm{esc}} = 10^{-4}$ linearity run.
+
+  - **Variable legend**: $r_s$ dimensionless triaxial boxy-bulge radius, $N_0$ spatial normalization density, $\eta_e = n_e/n_p$ pair-to-proton ratio, $\delta_\pm$ approaching/receding Doppler factor, $\mathcal{D}_i = \max_\nu [S_i(\nu)/S_{\mathrm{sens}}(\nu)]$ peak sensitivity-crossing ratio, and $f_{\mathrm{esc}}$ cosmic-ray escape fraction.
+description: |-
+  ### Key Quantitative Comparison vs. Kantzas & Calore (2024)
+
+  | Observable / Audit Benchmark | Paper Target / Published Value | This Work (`default`, 50 paired runs) | Status / Audit Note |
+  |---|---:|---:|---|
+  | Lorimer disc normalization Eq. (B.4) | Printed $N_{0,d} = 1041.99\,\mathrm{kpc}^{-3}$ | Exact $520.99\,\mathrm{kpc}^{-3}$ (`rel_err 1.9e-12`) | Exact factor-of-2 difference from two-sided $\int_{-\infty}^\infty e^{-\lvert z\rvert/h}\,dz = 2h$ |
+  | GC Gaussian normalization Eq. (B.5) | Quoted $98040$; printed $50781.4$ | Recovered $98040.015$ (`rel_err 1.5e-7`) | Matches normalized 1D Gaussian + one-sided $z \ge 0$ integral to 7 digits |
+  | Spherical bulge normalization Eq. (B.7) | Printed $1125.40\,\mathrm{kpc}^{-3}$ | Exact $5079.49\,\mathrm{kpc}^{-3}$ (`rel_err 0.0`) | Printed Eq. (B.7) integrates $x^2 e^{-x}$ instead of $x^2 e^{-x^2}$ (`4.5135x`) |
+  | Boxy bulge $K_0(r_s)$ Eq. (B.8) | Quoted $7420\,\mathrm{kpc}^{-3}$ | Exact $7152.32$ ($\infty$) / $7173.89$ (cut) | Closed-form $\frac{3\pi^2}{4}\mathrm{B}(\frac{1}{4},\frac{3}{2})x_0y_0z_0$; `3.4%–3.7%` offset vs. quoted |
+  | A0620-00 jet energetics (Table 1 vs 2) | $P_{\mathrm{jet}} = 2.38\times 10^{34}$ / $5.83\times 10^{33}$ | $(P_p+P_e)/P_{\mathrm{jet}} = 13.76$ / $2.58$ | Table 2 non-thermal particle powers exceed Table 1 $P_{\mathrm{jet}}$ in both models |
+  | Semi-analytic A0620-00 SED vs Fig. 2 | BHJet & MLJet vector curves | BH `(1.14x, 1.08x, 7.89x)`; ML `(0.43x, 0.24x)` | Evaluated at `(10 keV, 10 GeV, 1 TeV)` for BHJet & `(10 keV, 10 GeV)` for MLJet; `0.5x/2x` scan scales `4.00x` |
+  | Population ROI median ratios vs Figs. 5–8 | Vector published `total_upper` | NuSTAR `1.20`, SPI `0.60`, Fermi `0.12`, TeV `0.13–0.20` | Exact HAWC 7 TeV pivot (`8.3e-16`); GeV–TeV surrogate sits `5–9x` below paper (LHAASO all-node median `0.128`) |
+  | Orientation-prior beaming & detectability | Uniform $\theta \in [1^\circ, 90^\circ]$ | $P(<17^\circ)$ `4.1143x`; SPI `2.46±0.21` vs `0.84±0.14` | CTAO ($\Gamma=3$): `0.98±0.13` vs `0.16±0.05` (baseline $\Gamma=1.8$: `0.02` vs `0.00`) |
+  | Independent Galactic CR proton budget | Published claim $< 10^{-10}$ | `1.57` (BHJet) / `0.015` (MLJet) at $f_{\mathrm{esc}}=1$ | `thin/slab = 1.052`, `solver_lin = 2.3e-15`; requires $f_{\mathrm{esc}} \lesssim 10^{-10}$ (BHJet) |
+
+  - **Reproduced to L4 (exact / independent physics)**: Analytic and finite-boundary 3D normalizations for all four Appendix B spatial profiles (Eqs. B.3–B.8) plus exact samplers for the three active population components (Lorimer disc, GC Gaussian, and triaxial boxy bulge; Fig. 3), A0620-00 Table 1/Table 2 energetics closure, two-sided relativistic jet spectral transformations, exact HAWC diffuse power-law pivot and survey ROI solid angles, exact analytic uniform-vs-isotropic viewing-angle beaming bias, and independent steady-state axisymmetric Galactic thin-disc CR proton transport (`astrolab.cr_transport`).
+  - **Modeled via semi-analytic surrogate (partial)**: Single-source A0620-00 BHJet/MLJet broadband photon + approximate neutrino SEDs, cumulative multi-band diffuse envelopes (NuSTAR, INTEGRAL/SPI, Fermi-LAT, H.E.S.S., HAWC, LHAASO, IceCube), radio 1.28 GHz $\log N$–$\log S$, and paired INTEGRAL/CTAO point-source counts—each compared quantitatively against vector-extracted published curves with full-band discrepancies reported above.
+  - **Not reproduced**: `ISIS` detector-space forward-folding X-ray fits and `EMCEE` posterior chains for A0620-00, proprietary hadronic `BHJet`/`MLJet` C++ radiative-transfer tables and unpublished author-specific per-source SED rescaling operators, raw `Olejak et al. (2019/2020)` binary population-synthesis tables, full 3D `DRAGON2` secondary-electron propagation with gas/ISRF maps, and instrument response function (IRF) detection likelihoods for CTAO and INTEGRAL/SPI.
+caveats:
+  - "Partial scope — semi-analytic SED surrogate vs. proprietary jet solver: because the authors' hadronic `BHJet`/`MLJet` multi-zone code and per-source $(M_{\\mathrm{BH}}, \\theta, d)$ rescaling operator are unpublished, our single-source templates use an explicit semi-analytic surrogate (marked `status: partial`). While X-ray and 10 GeV BHJet levels track Fig. 2 within `14%` and pair-enthalpy loading brings MLJet $pp \\to \\pi^0$ to `0.24x` of Fig. 2, the surrogate BHJet $pp \\to \\pi^0$ sits `7.89x` above Fig. 2 at `1 TeV` (harder single-zone cutoff), population GeV–TeV diffuse totals sit `5–9x` below Figs. 7–8 (all-node median work/paper `0.115` Fermi, `0.200` H.E.S.S., `0.192` HAWC, `0.128` LHAASO), and radio $N(>10\\,\\mu\\mathrm{Jy})$ is larger than Fig. 9."
+  - "Appendix B spatial normalization discrepancies: Eq. (B.4) omits the factor of 2 from the two-sided vertical integral $\\int_{-\\infty}^{\\infty} e^{-\\lvert z\\rvert/h}\\,dz = 2h$; the printed Eq. (B.5) evaluates to `50781.4` instead of the quoted `98040`, which is recovered to `1.48e-7` by integrating a unit-normalized 1D Gaussian over one-sided $z \\ge 0$ (giving units $\\mathrm{kpc}^{-2}$ incompatible with dimensionless shape densities in Eq. B.11); Eq. (B.7) replaces $\\int_0^\\infty x^2 e^{-x^2}\\,dx = \\sqrt{\\pi}/4$ with $\\int_0^\\infty x^2 e^{-x}\\,dx = 2$ (a `4.5135x` error); and the exact triaxial boxy-bulge integral yields $N_{0,\\mathrm{BB}} = 7152.32\\,\\mathrm{kpc}^{-3}$ (`7173.89` on $R \\le 12,\\,\\lvert z\\rvert \\le 2\\,\\mathrm{kpc}$), differing by `3.4%–3.7%` from the quoted `7420`."
+  - "Viewing-angle prior bias & Lorentz-factor dependence in point-source detectability: sampling $\\theta \\sim U(1^\\circ, 90^\\circ)$ instead of isotropic $\\cos\\theta \\sim U(0, 1)$ over-weights jets within $17^\\circ$ by `4.1143x` and inflates approaching-jet Doppler moments at $\\Gamma = 3$ by `4.020x` ($\\langle\\delta^3\\rangle$) and `4.907x` ($\\langle\\delta^4\\rangle$). In 50 paired runs, isotropic orientation reduces INTEGRAL/SPI ($\\Gamma=1.8$) detections from `2.46 ± 0.21` to `0.84 ± 0.14` (`2.9x`) and CTAO ($\\Gamma=3.0$) detections from `0.98 ± 0.13` to `0.16 ± 0.05` (`6.1x`; baseline $\\Gamma=1.8$ yields `0.02` vs `0.00`). Detected CTAO ($\\Gamma=3$) sources concentrate at $d \\approx 0.42\\,\\mathrm{kpc}$ and $\\theta \\approx 6.7^\\circ$."
+  - "Jet energetics and Appendix B parameter inconsistencies: summing Table 2 non-thermal particle powers gives $(P_p + P_e)/P_{\\mathrm{jet}} = 13.76$ (`BHJet`) and `2.58` (`MLJet`) relative to Table 1 $P_{\\mathrm{jet}}$. In addition, Appendix B quotes $P_p = 8.9\\times 10^{34}\\,\\mathrm{erg\\,s^{-1}}$ and $E_{p,\\max} = 36\\,\\mathrm{TeV}$, differing from Table 2's $3.1\\times 10^{35}\\,\\mathrm{erg\\,s^{-1}}$ / $17\\,\\mathrm{TeV}$ (`BHJet`) and $4.0\\times 10^{33}\\,\\mathrm{erg\\,s^{-1}}$ / $30\\,\\mathrm{TeV}$ (`MLJet`), and omits the energy weight $E$ in the denominator of Eq. (B.12) (`10.49 GeV` factor for $E^{-2}$ on $[1\\,\\mathrm{GeV}, 36\\,\\mathrm{TeV}]$)."
+  - "Independent Galactic cosmic-ray proton budget vs. published $< 10^{-10}$ claim: solving steady-state axisymmetric thin-disc diffusion (`astrolab.cr_transport`) for $N_d = 1.2\\times 10^5$ Lorimer disc sources with standard Kolmogorov diffusion ($H = 4\\,\\mathrm{kpc}$, $D_0 = 4\\times 10^{28}\\,\\mathrm{cm}^2\\,\\mathrm{s}^{-1}$) yields local 1 TeV proton flux fractions at $f_{\\mathrm{esc}} = 1$ of `1.57` (`BHJet`), `0.48` (Appendix B), and `0.015` (`MLJet`) against a reference power-law proton flux, agreeing with the exact local 1D slab limit to `5.2%`. Reaching the paper's claimed $< 10^{-10}$ proton contribution therefore requires either $\\langle f_{\\mathrm{esc}}\\rangle \\lesssim 10^{-10}$ (`BHJet`) / $\\lesssim 10^{-8}$ (`MLJet`) or different propagation/normalization conventions in `DRAGON2`."
+  - "Approximate neutrino scaling & minor source discrepancies: all-flavour neutrinos use the approximate $pp$ scaling $E_\\nu^2 \\Phi_\\nu(E_\\nu) \\approx \\tfrac{3}{2} E_\\gamma^2 \\Phi_\\gamma(2 E_\\nu)$ compared against the IceCube (2023, Table 1) $\\pi^0$ all-flavour template obtained by multiplying the published sky-integrated per-flavour ($\\nu_\\mu+\\bar{\\nu}_\\mu$) 100 TeV normalization ($21.8\\times 10^{-12}\\,\\mathrm{TeV\\,cm^{-2}\\,s^{-1}}$) by `3` (`1.048e-10 erg s^-1 cm^-2` all-flavour at 100 TeV); $\\mathrm{KRA}_\\gamma^{5,50}$ are displayed in Fig. 3(e) as approximate 100 TeV-anchored power-law envelopes (`3x` per-flavour), while Fig. 3(f) ratios use the exact Table 1 $\\pi^0$ denominator. Minor source-file discrepancies also noted: Fig. 2 plots `INTEGRAL/SPI` sensitivity roughly six orders of magnitude higher than Fig. 6; Fig. 3's caption prints $1.2\\times 10^4$ for `N120000`; Fig. 5's caption prints $10^3$ instead of $10^4$ boxy-bulge sources; and $\\varepsilon$ denotes both scale height ($0.18\\,\\mathrm{kpc}$) and GC fraction ($N_c/N_{\\mathrm{total}}$) in Appendix B."
+paper_scale: >-
+  At `default` scale (`25.0 s`, 50 full-population paired realizations, compact `1.7 MiB`
+  `results.npz`), all 10 verification checks pass with analytic-vs-quadrature normalization
+  residuals `<= 1.9e-12`, boxy-bulge finite-cylinder refinement `7.4e-11`, exact coordinate
+  recomputation `0.0`, HAWC pivot closure `8.3e-16`, isotropic neutrino closure `0.0`,
+  piecewise SPI/CTAO sensitivity median errors `5%–7%` vs extracted Fig. 6/8 bars, CR
+  injection quadrature `1.2e-16`, and independent `f_esc = 1e-4` solver linearity `2.3e-15`.
+  At `paper` scale (`250` paired realizations matching Sec. 5.3, `~110 s` on CPU), Monte Carlo
+  standard errors drop by `sqrt(5)` while deterministic normalizations and CR benchmarks
+  converge within `< 0.6%` (`0.40%` BHJet, `0.59%` MLJet).
+references:
+  - path: reference/fig2_a0620_bhjet_sed.csv
+    source: "Kantzas & Calore (2024), A&A 690, A87 (arXiv:2406.11981) — vector-extracted published curves from figs/hadronic__BLJet__SED.pdf (A0620-00 BHJet SED components & sensitivity curves)"
+  - path: reference/fig2_a0620_mljet_sed.csv
+    source: "Kantzas & Calore (2024), A&A 690, A87 (arXiv:2406.11981) — vector-extracted published curves from figs/hadronic__MLJet__SED.pdf (A0620-00 MLJet SED components & sensitivity curves)"
+  - path: reference/fig5_nustar_curves.csv
+    source: "Kantzas & Calore (2024), A&A 690, A87 — vector-extracted population curves from figs/Prompt_Emission/{BHJet,MLJet}/NUSTAR.pdf (verified all-vertex total = Lorimer + BoxyBulge to 4.5e-7)"
+  - path: reference/fig6_integral_curves.csv
+    source: "Kantzas & Calore (2024), A&A 690, A87 — vector-extracted population curves from figs/Prompt_Emission/{BHJet,MLJet}/INTEGRAL_0.pdf (verified all-vertex closure to 7.2e-7)"
+  - path: reference/fig7_fermi_centre_curves.csv
+    source: "Kantzas & Calore (2024), A&A 690, A87 — vector-extracted population curves from figs/Prompt_Emission/{BHJet,MLJet}/FERMI_centre.pdf (verified all-vertex closure to 9.6e-7)"
+  - path: reference/fig8_tev_curves.csv
+    source: "Kantzas & Calore (2024), A&A 690, A87 — vector-extracted curves from figs/Prompt_Emission/BHJet/{HESS,HAWC,LHAASO,CTA}.pdf"
+  - path: reference/fig6_fig8_sensitivities.csv
+    source: "Kantzas & Calore (2024), A&A 690, A87 — vector-extracted point-source sensitivity bars from INTEGRAL_0.pdf (21 bins) and CTA.pdf (15 bins)"
+  - path: reference/observed_diffuse_data.csv
+    source: "Kantzas & Calore (2024), A&A 690, A87 — vector-extracted observed diffuse emission data points from NUSTAR.pdf, INTEGRAL_0.pdf, FERMI_centre.pdf, and HESS.pdf"
+  - path: reference/published_benchmarks.csv
+    source: "Kantzas & Calore (2024), A&A 690, A87 & IceCube (2023) — published Table 1 (full asymmetric errors), Table 2, Appendix B, HAWC stat+sys power laws, IceCube 100 TeV templates, and Sec. 5 detectability metrics"
+outputs:
+  - target: "Figure 3 & Appendix B (3D Galactic spatial populations, heliocentric distances, sky map & normalization audit)"
+    path: outputs/fig1_galactic_population_normalizations.png
+  - target: "Figure 2 & Tables 1–2 (A0620-00 semi-analytic BHJet & MLJet surrogates vs published Fig. 2 & energetics audit)"
+    path: outputs/fig2_a0620_jet_energetics_sed.png
+  - target: "Figures 5–8 & 10 (Multi-messenger Galactic diffuse contribution across NuSTAR, INTEGRAL, Fermi-LAT, H.E.S.S., HAWC, LHAASO & IceCube)"
+    path: outputs/fig3_multimessenger_diffuse_emission.png
+  - target: "Figure 9, Sec. 5.3 & Appendix C (Radio 1.28 GHz logN-logS, paired uniform vs isotropic orientation bias with SE, pooled CTAO detections & CR audit)"
+    path: outputs/fig4_detectability_orientation_cr_budget.png
+  - target: "Compact numerical arrays (303 finite arrays, 1.7 MiB)"
+    path: outputs/results.npz
+  - target: "Summary metrics & paired detectability ledger"
+    path: outputs/summary.json
+  - target: "Independent verification report (V01–V10)"
+    path: outputs/verification.json

@@ -1,0 +1,42 @@
+category,quantity,value,err_minus,err_plus,sys_minus,sys_plus,unit,source
+source_a0620,distance_kpc,1.06,0.12,0.12,,,kpc,Sec. 3 (Cantrell et al. 2010)
+source_a0620,bh_mass_msun,6.61,0.25,0.25,,,Msun,Sec. 3 (Cantrell et al. 2010)
+source_a0620,inclination_deg,51.0,1.0,1.0,,,deg,Sec. 3 (Cantrell et al. 2010)
+table1_bhjet,p_jet_ledd,2.86e-5,0.03e-5,0.03e-5,,,L_Edd,Table 1 (Kantzas & Calore 2024)
+table1_bhjet,r0_rg,6.3,0.5,0.1,,,r_g,Table 1 (Kantzas & Calore 2024)
+table1_bhjet,z_diss_rg,73.0,1.0,1.0,,,r_g,Table 1 (Kantzas & Calore 2024)
+table1_bhjet,kT_e_kev,1800.0,10.0,40.0,,,keV,Table 1 (Kantzas & Calore 2024)
+table1_bhjet,p_index,2.070,0.001,0.003,,,1,Table 1 (Kantzas & Calore 2024)
+table1_bhjet,eta_e,1.0,0.0,0.0,,,1,Table 1 fixed (Kantzas & Calore 2024)
+table1_mljet,p_jet_ledd,7.0e-6,4.0e-6,30.0e-6,,,L_Edd,Table 1 (Kantzas & Calore 2024)
+table1_mljet,r0_rg,11.0,4.0,9.0,,,r_g,Table 1 (Kantzas & Calore 2024)
+table1_mljet,z_diss_rg,4.0,1.0,1.0,,,r_g,Table 1 (Kantzas & Calore 2024)
+table1_mljet,kT_e_kev,2600.0,100.0,1700.0,,,keV,Table 1 (Kantzas & Calore 2024)
+table1_mljet,p_index,2.2,0.1,0.2,,,1,Table 1 (Kantzas & Calore 2024)
+table1_mljet,eta_e,190.0,180.0,240.0,,,1,Table 1 (Kantzas & Calore 2024)
+table2_bhjet,P_p_erg_s,3.10e35,,,,,erg/s,Table 2 (Kantzas & Calore 2024)
+table2_bhjet,P_e_erg_s,1.70e34,,,,,erg/s,Table 2 (Kantzas & Calore 2024)
+table2_bhjet,E_p_max_tev,17.0,,,,,TeV,Table 2 (Kantzas & Calore 2024)
+table2_bhjet,E_e_max_tev,20.0,,,,,TeV,Table 2 (Kantzas & Calore 2024)
+table2_mljet,P_p_erg_s,4.0e33,,,,,erg/s,Table 2 (Kantzas & Calore 2024)
+table2_mljet,P_e_erg_s,1.10e34,,,,,erg/s,Table 2 (Kantzas & Calore 2024)
+table2_mljet,E_p_max_tev,30.0,,,,,TeV,Table 2 (Kantzas & Calore 2024)
+table2_mljet,E_e_max_tev,13.0,,,,,TeV,Table 2 (Kantzas & Calore 2024)
+appendix_b,N0_c_quoted,98040.0,,,,,kpc^-2 (quoted),Appendix B Eq. (B.5) text
+appendix_b,N0_bb_quoted,7420.0,,,,,kpc^-3,Appendix B Eq. (B.8) text
+appendix_b,P_p_appb_erg_s,8.9e34,,,,,erg/s,Appendix B line 632
+appendix_b,E_p_max_appb_tev,36.0,,,,,TeV,Appendix B line 644
+hawc_diffuse,inner_A_7tev,8.89e-12,0.37e-12,0.37e-12,0.70e-12,0.48e-12,TeV^-1 s^-1 cm^-2 sr^-1,Sec. 4.2 (Nayerhoda et al. 2021 / Alfaro et al. 2024)
+hawc_diffuse,inner_gamma,2.612,0.030,0.030,0.036,0.015,1,Sec. 4.2 (Nayerhoda et al. 2021 / Alfaro et al. 2024)
+hawc_diffuse,outer_A_7tev,5.45e-12,0.25e-12,0.25e-12,0.44e-12,0.38e-12,TeV^-1 s^-1 cm^-2 sr^-1,Sec. 4.2 (Nayerhoda et al. 2021 / Alfaro et al. 2024)
+hawc_diffuse,outer_gamma,2.604,0.034,0.034,0.037,0.012,1,Sec. 4.2 (Nayerhoda et al. 2021 / Alfaro et al. 2024)
+icecube_diffuse,pi0_per_flavour_100tev,21.8e-12,4.9e-12,5.3e-12,,,TeV cm^-2 s^-1 (per-flavour),IceCube Collaboration (2023 Science 380 1338 Table 1; sky-integrated per-flavour gamma=2.7)
+icecube_diffuse,pi0_all_flavour_100tev_cgs,1.0478e-10,2.355e-11,2.547e-11,,,erg s^-1 cm^-2 (all-flavour),IceCube (2023 Table 1; 3x equipartition all-flavour conversion of 21.8e-12 TeV cm^-2 s^-1)
+icecube_diffuse,kra5_model_factor,0.55,0.15,0.18,,,MF,IceCube Collaboration (2023 Science 380 1338 Table 1; KRA_gamma^5 best-fit model factor)
+icecube_diffuse,kra50_model_factor,0.37,0.11,0.13,,,MF,IceCube Collaboration (2023 Science 380 1338 Table 1; KRA_gamma^50 best-fit model factor)
+detectability,integral_n_det,0.4,0.5,0.5,,,sources,Sec. 5.3 (250 realizations)
+detectability,ctao_n_det,1.0,0.5,0.5,,,sources,Sec. 5.3 (250 realizations)
+detectability,ctao_mean_dist_kpc,0.9,0.4,0.4,,,kpc,Sec. 5.3
+detectability,ctao_mean_angle_deg,11.0,2.0,2.0,,,deg,Sec. 5.3
+cr_claim,proton_fraction_upper,1.0e-10,,,,,1,Sec. 4.3 / Appendix C
+cr_claim,electron_fraction_approx,1.0e-12,,,,,1,Sec. 4.3 / Appendix C

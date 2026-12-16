@@ -215,6 +215,23 @@ candidates:
     reproduction: reproductions/2023_hadronic_jet_composition_mass_loading
     methods: [methods/relativistic_jet_mass_loading.md]
 
+  - slug: 2024_quiescent_bhxb_multimessenger
+    title: "Quiescent black hole X-ray binaries as multi-messenger sources"
+    authors: ["Dimitrios Kantzas", "Francesca Calore"]
+    year: 2024
+    journal: "A&A 690, A87"
+    doi: "10.1051/0004-6361/202450122"
+    arxiv_id: "2406.11981"
+    url: "https://arxiv.org/abs/2406.11981"
+    tags: [relativistic-jets, compact-objects, galactic-astrophysics, multi-messenger, cosmic-rays, radiative-processes]
+    focus: "Population synthesis of quiescent BHXBs across Galactic disc and boxy bulge, cumulative diffuse radio-to-TeV gamma-ray and IceCube neutrino emission, Galactic CR power budget, and SKA/INTEGRAL/CTAO individual detectability."
+    method_action: new
+    target_method: "Galactic Multi-Messenger Population Synthesis & Survey Selection"
+    status: completed
+    survey: scouting/surveys/2024_quiescent_bhxb_multimessenger.md
+    reproduction: reproductions/2024_quiescent_bhxb_multimessenger
+    methods: [methods/galactic_source_population_synthesis.md]
+
   - slug: 2016_spider_pulsar_intrabinary_shock
     title: "Intra-Binary Shock Heating of Black Widow Companions (with Roberts et al. 2014 IBS framework)"
     authors: ["Roger W. Romani", "Nicolas Sanchez", "Mallory S. E. Roberts (framework)"]

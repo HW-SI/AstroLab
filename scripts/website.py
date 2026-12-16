@@ -37,6 +37,7 @@ METHOD_DOMAIN_ORDER = [
     "Compact Objects & Timing",
     "Relativistic MHD & Numerics",
     "Statistical & Catalog Inference",
+    "Population Inference & Survey Selection",
 ]
 OTHER_METHODS = "Other Methods"
 
@@ -56,6 +57,7 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
         "jet_synchrotron",
         "jet_thermodynamics",
         "jet_mass_loading",
+        "relativistic_spectra",
     ],
     "Compact Objects & GR": ["schwarzschild_rays", "pulse_profile", "scintillation"],
     "Relativistic MHD & Numerics": ["fv_schemes", "rmhd_constitutive", "rmhd_waves"],
@@ -65,6 +67,10 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
         "catalog_association",
         "error_region_association",
         "multiplicity_likelihood",
+    ],
+    "Galactic Populations & Survey Selection": [
+        "galactic_population",
+        "survey_selection",
     ],
 }
 OTHER_MODULES = "Other Modules"
