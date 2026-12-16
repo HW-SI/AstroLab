@@ -40,6 +40,7 @@ References
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -51,12 +52,26 @@ __all__ = [
     "EmpiricalNullResult",
     "angular_separation_deg",
     "position_angle_deg",
+    "icrs_to_galactic_deg",
+    "galactic_to_icrs_deg",
+    "scramble_galactic_longitude",
+    "empirical_tail_probability",
     "galactic_plane_kde_sample",
     "wstat_profile_ts",
     "on_off_separation_analysis",
     "source_level_empirical_null",
     "jet_cone_coincidence_counts",
 ]
+
+# Exact double-precision ICRS -> Galactic orthogonal rotation matrix (IAU/Hipparcos J2000).
+_ICRS_TO_GAL = np.array(
+    [
+        [-0.054875657712591681, -0.87343705195561627, -0.48383507361671552],
+        [0.49410943719272749, -0.44482972122329517, 0.7469821839866676],
+        [-0.86766613755965871, -0.19807633727300081, 0.45598381368730173],
+    ],
+    dtype=float,
+)
 
 
 def angular_separation_deg(
@@ -108,8 +123,160 @@ def position_angle_deg(
 
 
 def _wrap180(lon_deg: np.ndarray) -> np.ndarray:
-    """Wrap longitudes to ``[-180, 180)``."""
+    """Wrap longitudes to `[-180, 180)`."""
     return (np.asarray(lon_deg, dtype=float) + 180.0) % 360.0 - 180.0
+
+
+def _sph_to_cart(lon_deg: np.ndarray, lat_deg: np.ndarray) -> np.ndarray:
+    """Convert spherical coordinates `(lon_deg, lat_deg)` to unit 3-vectors `(..., 3)`."""
+    lon = np.radians(lon_deg)
+    lat = np.radians(lat_deg)
+    cos_lat = np.cos(lat)
+    return np.stack([cos_lat * np.cos(lon), cos_lat * np.sin(lon), np.sin(lat)], axis=-1)
+
+
+def _cart_to_sph(xyz: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Convert unit 3-vectors `(..., 3)` to `(lon_deg in [0, 360), lat_deg in [-90, 90])`."""
+    lon = np.degrees(np.arctan2(xyz[..., 1], xyz[..., 0])) % 360.0
+    lon = np.where(lon >= 360.0, 0.0, lon)
+    lat = np.degrees(np.arcsin(np.clip(xyz[..., 2], -1.0, 1.0)))
+    return lon, lat
+
+
+def icrs_to_galactic_deg(ra_deg: ArrayLike, dec_deg: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
+    """Convert ICRS J2000 `(ra_deg, dec_deg)` to Galactic `(l_deg, b_deg)` in degrees.
+
+    Uses the exact orthogonal ICRS-to-Galactic J2000 rotation matrix (agreement with
+    Astropy's `ICRS` -> `Galactic` frame is better than `1e-11 deg`).
+
+    Args:
+        ra_deg: Right ascension [deg].
+        dec_deg: Declination [deg].
+
+    Returns:
+        `(l_deg, b_deg)` arrays with `l_deg` in `[0, 360)` and `b_deg` in `[-90, 90]`.
+    """
+    ra, dec = np.broadcast_arrays(np.asarray(ra_deg, dtype=float), np.asarray(dec_deg, dtype=float))
+    if not (np.all(np.isfinite(ra)) and np.all(np.isfinite(dec))):
+        raise ValueError("ICRS coordinates must be finite")
+    xyz_gal = _sph_to_cart(ra, dec) @ _ICRS_TO_GAL.T
+    return _cart_to_sph(xyz_gal)
+
+
+def galactic_to_icrs_deg(l_deg: ArrayLike, b_deg: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
+    """Convert Galactic `(l_deg, b_deg)` to ICRS J2000 `(ra_deg, dec_deg)` in degrees.
+
+    Args:
+        l_deg: Galactic longitude [deg].
+        b_deg: Galactic latitude [deg].
+
+    Returns:
+        `(ra_deg, dec_deg)` arrays with `ra_deg` in `[0, 360)` and `dec_deg` in `[-90, 90]`.
+    """
+    l_arr, b_arr = np.broadcast_arrays(
+        np.asarray(l_deg, dtype=float), np.asarray(b_deg, dtype=float)
+    )
+    if not (np.all(np.isfinite(l_arr)) and np.all(np.isfinite(b_arr))):
+        raise ValueError("Galactic coordinates must be finite")
+    xyz_icrs = _sph_to_cart(l_arr, b_arr) @ _ICRS_TO_GAL
+    return _cart_to_sph(xyz_icrs)
+
+
+def scramble_galactic_longitude(
+    ra_deg: ArrayLike,
+    dec_deg: ArrayLike,
+    *,
+    n_trials: int = 1,
+    rng: np.random.Generator | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Randomize Galactic longitude `l ~ U(0, 360)` while preserving exact latitude `b`.
+
+    Preserves the extragalactic latitude selection function (such as Galactic-plane
+    avoidance) while breaking longitudinal associations with fixed sky regions.
+
+    Args:
+        ra_deg: Source ICRS right ascensions [deg], 1D array of shape `(n_sources,)`.
+        dec_deg: Source ICRS declinations [deg], 1D array of shape `(n_sources,)`.
+        n_trials: Number of independent randomized sky realizations (`>= 1`).
+        rng: Optional NumPy random generator.
+
+    Returns:
+        `(ra_scrambled, dec_scrambled)` arrays of shape `(n_trials, n_sources)` [deg].
+    """
+    ra = np.asarray(ra_deg, dtype=float).ravel()
+    dec = np.asarray(dec_deg, dtype=float).ravel()
+    if ra.size != dec.size or ra.size == 0:
+        raise ValueError("ra_deg and dec_deg must be non-empty 1D arrays of equal length")
+    if n_trials < 1:
+        raise ValueError("n_trials must be >= 1")
+    _, b_deg = icrs_to_galactic_deg(ra, dec)
+    gen = np.random.default_rng() if rng is None else rng
+    l_rand = gen.uniform(0.0, 360.0, size=(n_trials, ra.size))
+    b_rep = np.broadcast_to(b_deg[None, :], (n_trials, ra.size))
+    return galactic_to_icrs_deg(l_rand, b_rep)
+
+
+def empirical_tail_probability(
+    observed: float,
+    null_samples: ArrayLike,
+    *,
+    tail: Literal["greater", "less", "two-sided"] = "greater",
+    tol: float = 1e-12,
+) -> dict[str, float]:
+    """Compute raw and `+1`-smoothed empirical tail probabilities and Gaussian sigmas.
+
+    Args:
+        observed: Observed test statistic value (must be finite).
+        null_samples: 1D array of finite null-distribution realizations.
+        tail: Tail convention (`"greater"`, `"less"`, or `"two-sided"`).
+        tol: Numerical tie tolerance applied to tail inequalities.
+
+    Returns:
+        Dictionary containing `p_value`, `p_value_plus1`, `sigma`, `sigma_plus1`,
+        `null_mean`, `null_var`, and `n_trials`.
+    """
+    obs = float(observed)
+    samples = np.asarray(null_samples, dtype=float).ravel()
+    if not np.isfinite(obs):
+        raise ValueError("observed statistic must be finite")
+    if samples.size == 0 or not np.all(np.isfinite(samples)):
+        raise ValueError("null_samples must be non-empty and finite")
+    if tail not in {"greater", "less", "two-sided"}:
+        raise ValueError("tail must be 'greater', 'less', or 'two-sided'")
+
+    n = int(samples.size)
+    if tail == "greater":
+        k = int(np.count_nonzero(samples >= obs - tol))
+    elif tail == "less":
+        k = int(np.count_nonzero(samples <= obs + tol))
+    else:
+        k = int(np.count_nonzero(np.abs(samples) >= abs(obs) - tol))
+
+    p_raw = k / n
+    p_plus1 = (k + 1) / (n + 1)
+
+    def _p_to_sigma(p: float) -> float:
+        if tail == "two-sided":
+            if p <= 0.0:
+                return float("inf")
+            if p >= 1.0:
+                return 0.0
+            return float(-ndtri(0.5 * p))
+        if p <= 0.0:
+            return float("inf")
+        if p >= 1.0:
+            return float("-inf")
+        return float(-ndtri(p))
+
+    return {
+        "p_value": float(p_raw),
+        "p_value_plus1": float(p_plus1),
+        "sigma": _p_to_sigma(p_raw),
+        "sigma_plus1": _p_to_sigma(p_plus1),
+        "null_mean": float(np.mean(samples)),
+        "null_var": float(np.var(samples)),
+        "n_trials": float(n),
+    }
 
 
 def galactic_plane_kde_sample(
@@ -201,8 +368,8 @@ def wstat_profile_ts(
             ``alpha * n_off``.
 
     Returns:
-        ``(ts, signed_sigma)`` arrays with ``signed_sigma = sign(n_on - alpha n_off)
-        * sqrt(ts)``. Rounding-level negative ``ts`` (exact zero excess) is set to 0.
+        `(ts, signed_sigma)` arrays with `signed_sigma = sign(n_on - alpha n_off) * sqrt(ts)`.
+        Rounding-level negative `ts` (exact zero excess) is set to 0.
     """
     n1 = np.asarray(n_on, dtype=float)
     n2 = np.asarray(n_off, dtype=float)

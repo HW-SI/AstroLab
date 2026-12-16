@@ -47,7 +47,12 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
     "Compact Objects & GR": ["schwarzschild_rays", "pulse_profile", "scintillation"],
     "Relativistic MHD & Numerics": ["fv_schemes", "rmhd_constitutive", "rmhd_waves"],
     "Timing & Spectral Inference": ["time_series_ccf", "spectral_acf"],
-    "Catalog & Statistical Inference": ["censored_stats", "catalog_association"],
+    "Catalog & Statistical Inference": [
+        "censored_stats",
+        "catalog_association",
+        "error_region_association",
+        "multiplicity_likelihood",
+    ],
 }
 OTHER_MODULES = "Other Modules"
 

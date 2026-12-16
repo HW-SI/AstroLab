@@ -1,0 +1,57 @@
+{
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 0.1,
+  "checks": [
+    {
+      "name": "1 sample counts, 15/4/5 exclusions & Table 6 areas",
+      "ok": true,
+      "detail": "70 incl / 24 excl (15 low-b, 4 area>9pi, 5 other; 190619A=21.71), coord=297.52 / tang=277.64 deg^2, exp=[11.91, 14.41, 20.13, 26.80]"
+    },
+    {
+      "name": "2 ICRS-Galactic vs Astropy & RA-seam invariants",
+      "ok": true,
+      "detail": "max_astropy_err=1.42e-13 deg, max_b_drift=5.68e-14 deg, seam_in=True"
+    },
+    {
+      "name": "3 exact DP Poisson-multinomial normalization",
+      "ok": true,
+      "detail": "max |sum P_N(theta) - 1| across N=0..3 (M=5) = 4.44e-16"
+    },
+    {
+      "name": "4 Path A cross-match, geometric exp & sync min-p",
+      "ok": true,
+      "detail": "3HSP=29 (12+17, T4=17/17, exp=17.33 vs geom=17.32, 0.4SE, sync_p=0.008199), 4LAC=26, 3FHL=13"
+    },
+    {
+      "name": "5 Path B Table 5 ring counts & class totals",
+      "ok": true,
+      "detail": "72 total (47 IBL/HBL, 24 LBL, 1 M87); IBL/HBL=[19, 23, 33, 47], LBL=[9, 15, 17, 24]"
+    },
+    {
+      "name": "6 exact DP profile likelihood & LBL upper limit",
+      "ok": true,
+      "detail": "Fig4 HBL N=15 TS=12.87 (paper 12.51), tang TS=14.80, T5_1.3 N=13 TS=9.11, T5_1.5 N=16, LBL UL90(1s)=3.40 (paper 3.48) vs 2s=4.62"
+    },
+    {
+      "name": "7 multiplicity moments & Fig. 4 pulls",
+      "ok": true,
+      "detail": "E_H0[n1]=11.90 (paper 11.8), max|exact-MC|=0.014, n1_pull HBL=+2.70s / LBL=-0.30s"
+    },
+    {
+      "name": "8 nested-scale correlated trial calibration",
+      "ok": true,
+      "detail": "exc=6/10000, f_eff(TS=6)=2.36 (paper 1.64), p_post(+1)=0.0006999, CI95=[2.20e-04, 1.31e-03]"
+    },
+    {
+      "name": "9 redshift KS & Sec. 5 exposure scaling",
+      "ok": true,
+      "detail": "z: 39/47 med=0.32 (paper 0.32), KS p=0.89; exposure alpha=0.52 (paper 0.55), T_5sig=1.89x"
+    },
+    {
+      "name": "10 strict JSON, NPZ finiteness & output sizes",
+      "ok": true,
+      "detail": "strict_json=True, bad_arrays=[], max_file=0.239 MiB"
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+title: "Dissecting the regions around IceCube high-energy neutrinos: growing evidence for the blazar connection"
+arxiv_id: "2001.09355"
+journal: "MNRAS 497, 865 (2020)"
+url: "https://arxiv.org/abs/2001.09355"
+year: 2020
+authors:
+  - "Paolo Giommi"
+  - "T. Glauch"
+  - "P. Padovani"
+  - "E. Resconi"
+  - "A. Turcati"
+  - "Y. L. Chang"
+tags:
+  - "multi-messenger"
+  - "relativistic-jets"
+  - "statistical-inference"
+  - "monte-carlo"
+components:
+  - "astrolab.catalog_association"
+  - "astrolab.error_region_association"
+  - "astrolab.multiplicity_likelihood"
+methods:
+  - "methods/catalog_association_censored_stats.md"
+status: "partial"
+evidence_level: "L4"
+cold_run_reference: >-
+  Observational neutrino-blazar association analyses require the published IceCube track
+  tables, VOU-Blazars counterpart table, and version-locked VizieR 3HSP, 3FHL, and 4LAC
+  catalogs staged in reference/.
+scales:
+  test: {device: cpu, runtime: "13.7 s compute", memory: "478 MiB peak RSS"}
+  default: {device: cpu, runtime: "68.0 s compute", memory: "697 MiB peak RSS"}
+  paper: {device: cpu, runtime: "300 s compute (est.)", memory: "1.1 GiB peak RSS"}
+budget_note: >-
+  641 counted lines in main.py cover paper-specific CSV ingestion (70 included and 24
+  excluded IceCube tracks, 72 VOU-Blazars counterparts, 3HSP/3FHL/4LAC catalogs),
+  synchronized Path A Galactic-longitude scrambling and geometric expectation benchmarks
+  across 9 catalog subsamples, Path B exact DP multiplicity likelihoods across Fig. 4 and
+  literal Table 5 vectors, correlated nested-scale trial calibration, redshift KS tests,
+  and permutation-invariant exposure scaling; all reusable coordinate transforms,
+  shifted-ellipse containment, and exact DP Poisson-multinomial inference live in
+  astrolab.catalog_association, astrolab.error_region_association, and
+  astrolab.multiplicity_likelihood.
+summary: >-
+  Clean-room reproduction and statistical audit of IceCube high-energy track cross-matching
+  against 3HSP/3FHL/4LAC catalogs and exact Poisson-multinomial multiplicity profile
+  likelihoods for IBL/HBL versus LBL blazar counterparts.
+setup: |-
+  - **Neutrino sample & shifted error ellipses (`astrolab.error_region_association`)**: Uses all $M = 70$ high-latitude IceCube tracks ($|b| > 10^\circ$; plus 24 excluded tracks partitioned into 15 with $|b| \le 10^\circ$, 4 with ellipse area $> 9\pi\,\mathrm{deg}^2$, and 5 other published exclusions). Asymmetric 90% bounds $(\alpha^{+e_{\alpha+}}_{-e_{\alpha-}}, \delta^{+e_{\delta+}}_{-e_{\delta-}})$ define shifted ellipses centered at $(\alpha + (e_{\alpha+}-e_{\alpha-})/2, \delta + (e_{\delta+}-e_{\delta-})/2)$ with semi-axes $a = (e_{\alpha+}+e_{\alpha-})/2$, $b = (e_{\delta+}+e_{\delta-})/2$ (5 HES tracks without explicit 90% bounds use radius $1.3^\circ$). Both coordinate-plane ($\pi a b$, total $297.52\,\mathrm{deg}^2$) and spherical tangent-plane ($\pi a b \cos\delta_c$, total $277.64\,\mathrm{deg}^2$) projections are audited explicitly.
+  - **Path A — Synchronized Galactic-longitude scrambling (`astrolab.catalog_association`)**: Cross-matches the 70 $\Omega_{90}$ ellipses against version-locked public VizieR catalogs (`3HSP`, `3FHL`, `4LAC` high-latitude), holding the ellipses fixed while scrambling each parent catalog's Galactic longitudes $l' \sim U(0^\circ, 360^\circ)$ at fixed Galactic latitude $b$ across $N_{\mathrm{scr}} = 10^4$ synchronized realizations, benchmarked against deterministic constant-latitude geometric integration.
+  - **Path B — Exact multiplicity profile likelihood (`astrolab.multiplicity_likelihood`)**: For each scaled error area $\Omega_{90\times s}$ ($s \in \{1.0, 1.1, 1.3, 1.5\}$), heterogeneous background expectations $\mu_i(s) = \rho s^2 A_i$ ($\rho = 103/2573\,\mathrm{deg}^{-2}$) are combined with $N_{\mathrm{srcs}}$ signal counterparts injected uniquely without replacement ($K_i = B_i + S_i$, $S_i \in \{0, 1\}$, $\sum_i S_i = N_{\mathrm{srcs}}$). Setting $x_0 = 1$ and $n_4 \equiv n_{\ge 4}$, the exact joint PMF of $\boldsymbol{\theta} = (n_1, n_2, n_3, n_4)$ is evaluated by dynamic programming over its Poisson-multinomial generating function:
+
+      $$
+      P_N(\boldsymbol{\theta}) = \frac{[z^N \prod_{k=1}^4 x_k^{n_k}]}{\binom{M}{N}} \prod_{i=1}^{M} \left[\sum_{k=0}^4 \left(q_{ik}^{(0)} + z\,q_{ik}^{(1)}\right) x_k\right], \qquad
+      TS = 2\left[\ln P_{\hat{N}}(\boldsymbol{\theta}) - \ln P_0(\boldsymbol{\theta})\right]
+      $$
+
+  - **Variable legend**: $A_i$ area of track $i$ ($\mathrm{deg}^2$), $\rho = 103/2573\,\mathrm{deg}^{-2}$ control-region density, $q_{ik}^{(h)} = \Pr[\min(B_i + h, 4) = k]$ per-track Poisson multiplicity probabilities ($h \in \{0, 1\}$), $N_{\mathrm{srcs}}$ injected signal count, $f_{\mathrm{eff}}$ threshold-dependent mean-local-normalized trial factor, and $T$ exposure multiplier relative to the 70-track baseline.
+description: |-
+  ### Key Quantitative Comparison vs. Giommi et al. (2020)
+
+  | Observable / Test | Paper Target | This Work (`default`) | Status / Audit Note |
+  |---|---:|---:|---|
+  | IceCube track sample (included / excluded) | `70` / `24` | `70` / `24` (`15` low-$\lvert b\rvert$, `4` area $>9\pi$, `5` other) | Exact counts; flags `IceCube-190819A` copied $b = 70.51^\circ$ vs. true $40.57^\circ$ |
+  | $\Omega_{90\times s}$ background ($s \in \{1.0, 1.1, 1.3, 1.5\}$) | `11.9`, `14.4`, `20.1`, `26.8` | `11.91`, `14.41`, `20.13`, `26.80` (coord.); `11.11–25.01` (tangent) | Agreement at published precision via $\sum\pi a b = 297.52\,\mathrm{deg}^2$ and $\rho = 103/2573$ |
+  | Path A: 3HSP All / $\gamma$-detected in $\Omega_{90}$ | `29` (`15.8` exp, $p=10^{-3}$; post `0.003`) / `12` (`7.7` exp) | `29` (`17.33` MC / `17.32` geom., $p_{+1}=5.3\times 10^{-3}$; sync post `0.0082`, $2.40\sigma$) / `12` (`8.29` exp) | Exact `29 = 12 + 17` and `17/17` Table 4 name overlap; unresolved $+1.5$ expectation gap vs. paper |
+  | Path A: 4LAC All / 3FHL Blazars in $\Omega_{90}$ | `26` (`21.6` exp, $p=0.20$) / `14` (`9.3` exp, $p=0.09$) | `26` (`23.37` exp, $p_{+1}=0.32$, sync post `0.59`) / `13` (`9.71` exp, $p_{+1}=0.18$, sync post `0.24`) | Exact 4LAC count; null results confirmed across all 4LAC & 3FHL subsamples |
+  | Path B: IBL/HBL in $\Omega_{90\times 1.3}$ (Fig. 4 vector, 35 src) | $\hat{N} = 15 \pm 3.6$, $TS = 12.51$ ($3.56\sigma$) | $\hat{N} = 15$ (`[11.37, 18.56]`), $TS = 12.87$ ($3.59\sigma$; tangent $14.80$) | Exact $\hat{N}$ and $1\sigma$ half-width ($3.60$); $+0.36$ residual vs. paper MC TS |
+  | Path B: IBL/HBL literal Table 5 ($\Omega_{90\times 1.3}$ / $\Omega_{90\times 1.5}$) | `35` / `47` ($\hat{N} = 16 \pm 4$ at $1.5\times$) | `33` ($\hat{N} = 13$, $TS = 9.11$) / `47` ($\hat{N} = 16$, `[11.91, 19.89]`, $TS = 12.13$) | Exact `16 ± 4` match at $1.5\times$; preserves 2-source Table 5 vs. Table 6 ring gap |
+  | Path B: LBL in $\Omega_{90\times 1.3}$ (17 src) | $\hat{N} = 0$, 90% UL `3.48` | $\hat{N} = 0$, $TS = 0$, 1-sided 90% UL `3.40` (2-sided `4.62`) | Confirms one-sided threshold ($q_{90} = 1.6424$) matches paper within `0.08` |
+  | Multiplicity $H_0$ expectation & $n_1$ pull ($s = 1.3$) | $E[n_1] = 11.8$, obs `20` | $E[n_1] = 11.90$, obs `20` ($+2.70\sigma$ pull; LBL $-0.30\sigma$) | Exact analytical expectation matches MC to `0.014` |
+  | Correlated 4-scale trial factor & 2-class post-trial | $f_{\mathrm{eff}} = 1.64$ (2-class `3.28`), $3.23\sigma$ | `6/10,000` exceedances ($p_{\mathrm{post}} = 6.0\times 10^{-4}$, 95% CI `[2.2e-4, 1.3e-3]`), 2-class Bonferroni $2.99\sigma$ (`[2.79, 3.33]σ`), $f_{\mathrm{eff}}(TS=6) = 2.36$ | Consistent within finite-MC binomial CI; high-precision tail requires $\gtrsim 2.5\times 10^5$ trials |
+  | Redshift distribution (47 IBL/HBL vs. 3HSP, Fig. 6) | med $z = 0.32$, `8/47` missing, consistent | med $z = 0.32$ (`39` with values: `37` strict + `2` limit/uncertain; `8` missing, `17.0%` vs `12.0%`), KS $p = 0.89$ | Exact median and missing count; range `0.03–0.90` (excluding M87) |
+  | Local Wilks $\sqrt{TS}$ exposure scaling (Sec. 5) | $\Sigma \propto T^{0.55}$, $>2\times$ exposure | $\Sigma \propto T^{0.52}$, $T_{5\sigma} = 1.89\times$ (local asymptotic $\sqrt{TS}$ proxy over $T \in [1.0, 2.5]$) | Matches Poisson-regime scaling exponent within `0.03` (local proxy, not post-trial calibrated) |
+
+  - **Reproduced targets**: Fig. 1 (equatorial Hammer-Aitoff track map separating low-$\lvert b\rvert$, area $>9\pi\,\mathrm{deg}^2$, and other published exclusions, plus Table 6 area/density audit), Figs. 3 & 5 (exact DP profile likelihoods for IBL/HBL and LBL), Fig. 4 (multiplicity histograms with $H_0$/$H_1$ bands and Gaussian pulls), Fig. 6 (IBL/HBL vs. 3HSP redshift comparison), Table 3 (Path A synchronized Galactic-longitude scrambling + deterministic geometric expectations), nested-scale trial calibration, and Sec. 5 local Wilks exposure scaling.
+  - **Not reproduced**: Live Virtual Observatory queries across ~70 web archives (VOU-Blazars / SSDC SED Builder) and individual case-study sky maps/SEDs (Figs. 2, 7, and 8 for IceCube-141209A, the 2016 neutrino triplet, and MG3 J225517+2409).
+caveats:
+  - "Control-region density & coordinate-plane area convention: Table 6 background expectations (`11.9, 14.4, 20.1, 26.8`) agree at published precision exclusively when coordinate-plane ellipse areas $\\sum \\pi a_i b_i = 297.52\\,\\mathrm{deg}^2$ (without $\\cos\\delta_c$) are multiplied by $\\rho = 103/2573 = 0.04003\\,\\mathrm{deg}^{-2}$ ($24.98\\,\\mathrm{deg}^2/\\mathrm{source}$), whereas Sec. 3.2.2 prose quotes $27.4\\,\\mathrm{deg}^2/\\mathrm{source}$. Applying the spherical tangent-plane $\\cos\\delta_c$ projection reduces the total area by $6.7\\%$ to $277.64\\,\\mathrm{deg}^2$, increasing the Fig. 4 IBL/HBL discovery statistic from $TS = 12.87$ ($\\hat{N}=15$) to $TS = 14.80$ ($\\hat{N}=16$)—so the paper's area convention is slightly conservative."
+  - "Table 5 vs. Table 6 / Fig. 4 ring-label discrepancy: summing the printed `a/b/c/d` superscripts in Table 5 yields `19 / 23 / 33 / 47` IBL/HBL counterparts across $\\Omega_{90\\times s}$ ($s \\in \\{1.0, 1.1, 1.3, 1.5\\}$), whereas Table 6 and Fig. 4 use `20 / 24 / 35 / 47` (a 2-source shift at $1.3\\times$ that changes exact DP from $\\hat{N}=15, TS=12.87$ to $\\hat{N}=13, TS=9.11$). Both vectors are preserved and plotted explicitly without modifying published table entries."
+  - "Table 1 (`sample.tex`) copy-paste typo, excluded-sample split & unresolved control-circle count: `IceCube-190819A` repeats the MJD (`56070.57`) and Galactic latitude ($70.51^\\circ$) of `IceCube-120523A` directly above it (true coordinates give $b = 40.57^\\circ$, a $29.94^\\circ$ discrepancy, while all other 69 tracks agree to $< 0.006^\\circ$). Among the 24 excluded tracks in Table 2, 15 satisfy $|b| \\le 10^\\circ$, 4 satisfy $|b| > 10^\\circ$ with ellipse area $> 9\\pi\\,\\mathrm{deg}^2$, and 5 are other published exclusions (including `IceCube-140122A` at $\\delta = -86.16^\\circ$ and `IceCube-190619A` with area $21.71\\,\\mathrm{deg}^2$). Naive $\\pm 6^\\circ$ Dec shifts keeping $|b| > 10^\\circ$ yield 132 circles (130 fully outside $|b|\\le 10^\\circ$) versus 91 effective circles implied by $2573\\,\\mathrm{deg}^2$; the exact selection rule remains unresolved."
+  - "Path A 3HSP expectation discrepancy & synchronized min-p calibration: both $10^4$-trial Galactic-longitude scrambling (`17.33`) and deterministic constant-latitude geometric integration (`17.32`) yield a higher expected 3HSP background than Table 3's `15.8` (similarly `23.37` vs. `21.6` for 4LAC), an unresolved $+9\\%$ offset that cannot be attributed to Monte Carlo noise or unique-vs-pair counting. Using synchronized parent-catalog scrambling gives a 3HSP empirical post-trial $p_{+1} = 8.2\\times 10^{-3}$ ($2.40\\sigma$, vs. Table 3's `0.003` / $2.79\\sigma$), while confirming exact `29 = 12 + 17` and `17/17` Table 4 name closure."
+  - "Finite-MC tail uncertainty on Path B post-trial significance & exposure proxy: at $10^4$ shared-annulus trials, `6` trials exceed $TS = 12.87$ (`4`-scale $p_{\\mathrm{post}} = 6.0\\times 10^{-4}$, Clopper–Pearson 95% CI $[2.20\\times 10^{-4}, 1.31\\times 10^{-3}]$). Applying a 2-class Bonferroni factor gives $2.99\\sigma$ ($+1$-smoothed, 95% CI $2.79\\text{–}3.33\\sigma$), consistent with the paper's $3.23\\sigma$ within finite-MC tail uncertainty; reducing tail uncertainty to $\\sim 10\\%$ requires $\\gtrsim 2.5\\times 10^5$ trials. The Sec. 5 exposure scaling curve reports the median local asymptotic $\\sqrt{TS}$ Wilks proxy ($\\alpha = 0.52$, $T_{5\\sigma} = 1.89\\times$) rather than a post-trial MC-calibrated $5\\sigma$ forecast."
+  - "One-sided LBL upper limit & minor prose/table notes: Fig. 5 uses the one-sided profile-likelihood threshold ($q_{90} = 1.6424$), giving `UL = 3.40` (vs. paper `3.48`), whereas a two-sided $\\chi^2_1$ quantile (`2.7055`) yields `4.62`. Exact Poisson tail for `35` sources at $\\mu = 20.1$ is $1.61\\times 10^{-3}$ (prose prints `1.5e-3`); Table 5 prints M87 at $z = 0.004$ (prose quotes $0.0043$), while the 39 IBL/HBL sources with redshifts span $0.03\\text{–}0.90$ (37 strict + 2 limits/uncertain; 5 3HSP sources with $z > 1$ are included in the KS test)."
+paper_scale: >-
+  Path A already runs at the paper's exact $N_{\mathrm{scr}} = 10^4$ Galactic-longitude
+  randomizations and Path B uses exact dynamic programming (for the given statistical
+  model) plus $10^4$ correlated nested-scale trials and 50 unbiased exposure-scaling draws
+  per multiplier at our `default` scale (~68 s on a single laptop CPU). The `paper` scale
+  increases scrambling and nested-scan trials to $5\times 10^4$ (and exposure draws to 150
+  per point); high-precision $<10\%$ tail calibration at $p \sim 5\times 10^{-4}$ requires
+  $\gtrsim 2.5\times 10^5$ nested trials.
+references:
+  - path: reference/icecube_tracks_70.csv
+    source: "Giommi et al. (2020), MNRAS 497, 865, Table 1 (70 high-latitude IceCube tracks parsed from arXiv:2001.09355 sample.tex)"
+  - path: reference/icecube_tracks_excluded_24.csv
+    source: "Giommi et al. (2020), MNRAS 497, 865, Table 2 (24 excluded IceCube tracks parsed from arXiv:2001.09355 gp_table.tex)"
+  - path: reference/vou_counterparts_72.csv
+    source: "Giommi et al. (2020), MNRAS 497, 865, Table 5 (72 VOU-Blazars candidate counterparts parsed from arXiv:2001.09355 final_table.tex)"
+  - path: reference/3hsp_nogamma_matches_17.csv
+    source: "Giommi et al. (2020), MNRAS 497, 865, Table 4 (17 non-gamma-ray 3HSP matches in Omega_90 parsed from arXiv:2001.09355 corr_nogamma_table.tex)"
+  - path: reference/3hsp_catalog.csv
+    source: "Chang et al. (2019), A&A 632, A77 — 3HSP catalog (VizieR J/A+A/632/A77/3hsp-v9, 2,013 sources)"
+  - path: reference/3fhl_catalog.csv
+    source: "Ajello et al. (2017), ApJS 232, 18 — 3FHL catalog (VizieR J/ApJS/232/18/3fhl, 1,556 sources)"
+  - path: reference/4lac_highlat_catalog.csv
+    source: "Ajello et al. (2020), ApJ 892, 105 — 4LAC high-latitude AGN catalog (VizieR J/ApJ/892/105/4lac Group='h', 2,863 sources)"
+outputs:
+  - target: "Figure 1 (Equatorial Hammer-Aitoff IceCube track map & Table 6 area/density audit)"
+    path: outputs/fig1_sky_map_and_areas.png
+  - target: "Figures 3 & 5 (Exact DP IBL/HBL & LBL profile likelihoods and upper limits)"
+    path: outputs/fig2_profile_likelihoods.png
+  - target: "Figures 4 & 6 (Multiplicity histograms/pulls & IBL/HBL vs. 3HSP redshift comparison)"
+    path: outputs/fig3_multiplicity_and_redshift.png
+  - target: "Diagnostics (Path A 3HSP Galactic-longitude null, nested-scale trial calibration, Sec. 5 Wilks exposure scaling)"
+    path: outputs/fig4_catalog_and_trials_audit.png
+  - target: "Numerical arrays"
+    path: outputs/results.npz
+  - target: "Summary metrics and Path A/B statistical ledgers"
+    path: outputs/summary.json
+  - target: "Independent verification report"
+    path: outputs/verification.json

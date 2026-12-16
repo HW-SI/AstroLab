@@ -226,6 +226,10 @@ candidates:
     url: "https://arxiv.org/abs/2001.09355"
     tags: [multi-messenger, relativistic-jets, statistical-inference, monte-carlo]
     focus: "Multi-wavelength counterpart selection inside high-energy neutrino error circles and Monte Carlo spatial association significance testing."
-    method_action: new
+    method_action: merge
     target_method: "High-Energy Catalog Association & Censored Stats"
-    status: proposed
+    target_method_file: "methods/catalog_association_censored_stats.md"
+    status: completed
+    survey: scouting/surveys/2020_blazar_neutrino_counterpart_association.md
+    reproduction: reproductions/2020_blazar_neutrino_counterpart_association
+    methods: [methods/catalog_association_censored_stats.md]

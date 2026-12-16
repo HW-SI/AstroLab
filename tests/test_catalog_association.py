@@ -9,10 +9,14 @@ from astropy.coordinates import SkyCoord
 
 from astrolab.catalog_association import (
     angular_separation_deg,
+    empirical_tail_probability,
     galactic_plane_kde_sample,
+    galactic_to_icrs_deg,
+    icrs_to_galactic_deg,
     jet_cone_coincidence_counts,
     on_off_separation_analysis,
     position_angle_deg,
+    scramble_galactic_longitude,
     source_level_empirical_null,
     wstat_profile_ts,
 )
@@ -181,3 +185,51 @@ def test_source_level_empirical_null_and_input_guards() -> None:
         wstat_profile_ts(np.nan, 10.0, 0.1)
     with pytest.raises(ValueError):
         on_off_separation_analysis([np.nan, 5.0], [1.0, 5.0], [0.01, 1.0, 20.0])
+
+
+def test_icrs_galactic_roundtrip_and_scramble_preserves_b() -> None:
+    """Pure-NumPy ICRS <-> Galactic matches Astropy to < 1e-11 deg and preserves exact b."""
+    rng = np.random.default_rng(10)
+    ra, dec = _random_sky(rng, 1000)
+    l_ours, b_ours = icrs_to_galactic_deg(ra, dec)
+    sc_gal = SkyCoord(ra * u.deg, dec * u.deg, frame="icrs").galactic
+    dl = np.abs((l_ours - sc_gal.l.deg + 180.0) % 360.0 - 180.0)
+    db = np.abs(b_ours - sc_gal.b.deg)
+    assert np.max(dl) < 1e-11
+    assert np.max(db) < 1e-11
+
+    ra_rt, dec_rt = galactic_to_icrs_deg(l_ours, b_ours)
+    dra = np.abs((ra_rt - ra + 180.0) % 360.0 - 180.0)
+    ddec = np.abs(dec_rt - dec)
+    assert np.max(dra) < 1e-11
+    assert np.max(ddec) < 1e-11
+
+    ra_scr, dec_scr = scramble_galactic_longitude(ra[:50], dec[:50], n_trials=20, rng=rng)
+    assert ra_scr.shape == dec_scr.shape == (20, 50)
+    l_scr, b_scr = icrs_to_galactic_deg(ra_scr, dec_scr)
+    assert np.max(np.abs(b_scr - b_ours[:50][None, :])) < 1e-11
+    assert np.std(l_scr) > 90.0  # uniform on [0, 360) has std ~ 103.9
+
+
+def test_empirical_tail_probability_all_tails_and_guards() -> None:
+    """Empirical tail probabilities handle greater, less, two-sided, and extreme tails."""
+    null = np.linspace(-2.0, 2.0, 1001)
+    gt = empirical_tail_probability(1.0, null, tail="greater")
+    assert gt["p_value"] == pytest.approx(251 / 1001, rel=1e-12)
+    assert gt["p_value_plus1"] == pytest.approx(252 / 1002, rel=1e-12)
+    assert gt["sigma"] > 0.0 and np.isfinite(gt["sigma_plus1"])
+
+    lt = empirical_tail_probability(-1.0, null, tail="less")
+    assert lt["p_value"] == pytest.approx(251 / 1001, rel=1e-12)
+
+    two = empirical_tail_probability(1.0, null, tail="two-sided")
+    assert two["p_value"] == pytest.approx(502 / 1001, rel=1e-12)
+
+    extreme = empirical_tail_probability(10.0, null, tail="greater")
+    assert extreme["p_value"] == 0.0 and np.isinf(extreme["sigma"])
+    assert np.isfinite(extreme["sigma_plus1"]) and extreme["sigma_plus1"] > 3.0
+
+    with pytest.raises(ValueError):
+        empirical_tail_probability(np.nan, null)
+    with pytest.raises(ValueError):
+        empirical_tail_probability(0.0, [])
