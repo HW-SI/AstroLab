@@ -1,6 +1,6 @@
 # Hadronic Gamma-Ray Emission
 
-- **Domain**: `Relativistic Jets & Radiation`
+- **Domain**: Relativistic Jets & Radiation
 - **Tags**: `radiative-processes`, `cosmic-rays`, `numerical-methods`
 - **Source Reproduction(s)**: `reproductions/2014_hadronic_pp_gamma_parametrization/`
 - **Primary Reference(s)**: Kafexhiu, Aharonian, Taylor & Vila (2014), *Phys. Rev. D* 90(12), 123014 (`arXiv:1406.7369`)
