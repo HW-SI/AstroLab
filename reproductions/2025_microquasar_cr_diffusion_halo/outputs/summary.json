@@ -1,0 +1,22 @@
+{
+  "paper": "Ohira (2025), MNRAS 541(3), 2434-2439 (arXiv:2410.22976v2)",
+  "scale": "default",
+  "elapsed_s": 30.409,
+  "tp_max_baseline_gev": 1000000000.0,
+  "bohm_1pev_10uG_ur_cm2_s": 3.3333333333333325e+27,
+  "rg_rounded_factor": 0.9250628667507924,
+  "pb_r1_1e5_tev": 203.65772880130072,
+  "pb_r2_ages_tev": [
+    814.6309152052029,
+    81.4630915205203,
+    8.14630915205203
+  ],
+  "three_way_max_rel_diff": 1.8446571784491882e-15,
+  "max_flux_closure_rel_err": 4.315531191641299e-13,
+  "max_sed_morph_rel_err": 3.675198525472433e-15,
+  "r39_50tev_1e7yr_pc": 33.353134932260865,
+  "theta39_maxij1820_deg": 0.6456060355232778,
+  "theta39_cygx1_deg": 0.8686335750676829,
+  "frac_gt_1pev_100tev_v4641": 0.43689553769856676,
+  "frac_gt_1pev_500tev_v4641": 0.973532836845242
+}

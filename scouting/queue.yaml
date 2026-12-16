@@ -126,13 +126,17 @@ candidates:
     year: 2025
     journal: "MNRAS 541(3), 2434-2439"
     doi: "10.1093/mnras/staf1176"
-    url: "https://academic.oup.com/mnras/article/541/3/2434/8203290"
+    arxiv_id: "2410.22976"
+    url: "https://arxiv.org/abs/2410.22976"
     tags: [cosmic-rays, particle-transport, relativistic-jets, compact-objects, radiative-processes]
     focus: "Finite-size escape region 3D cosmic-ray diffusion with continuous injection producing single/double spectral breaks in extended microquasar UHE gamma-ray halos."
     method_action: merge
     target_method: "Galactic CR Transport"
     target_method_file: "methods/thin_disk_cr_transport.md"
-    status: proposed
+    status: completed
+    survey: scouting/surveys/2025_microquasar_cr_diffusion_halo.md
+    reproduction: reproductions/2025_microquasar_cr_diffusion_halo
+    methods: [methods/thin_disk_cr_transport.md]
 
   - slug: 2026_jet_spectropolarimetry_mass_loading
     title: "Spectropolarimetric detection of baryonic mass loading in a transient relativistic jet: application to the black hole X-ray binary Swift J1727.8-1613"

@@ -8,7 +8,7 @@ Problem-first, cross-paper methodological playbooks distilled from reproduced pa
 
 | Playbook | Problem Solved | Validated By | Toolkit Modules | Key Failure Boundary |
 |---|---|---|---|---|
-| [Galactic CR Transport](thin_disk_cr_transport.md) | Steady axisymmetric Galactic CR spectra & $\langle\ln A\rangle(E)$ from distributed disk sources with weak-shock re-acceleration | Bhadra et al. (2024) | `astrolab.cr_kinematics`, `astrolab.cr_transport`, `astrolab.cr_composition` | No radiative cooling (leptons), no secondary fragmentation network, breaks down in trans-ballistic regime |
+| [Galactic CR Transport](thin_disk_cr_transport.md) | Steady axisymmetric Galactic disk CR spectra & $\langle\ln A\rangle(E)$ with re-acceleration, plus finite-age 3D escape-shell diffusion breaks and optically thin spherical halo projection | Bhadra et al. (2024); Ohira (2025) | `astrolab.cr_kinematics`, `astrolab.cr_transport`, `astrolab.cr_composition`, `astrolab.cr_diffusion_3d`, `astrolab.spherical_projection` | Lossless hadronic diffusion (no lepton cooling or secondary fragmentation), homogeneous local medium, age–diffusion–radius degeneracy, trans-ballistic breakdown |
 | [1D Leptonic Transport](leptonic_1d_jet_transport.md) | Finite-age 1D electron advection–diffusion–cooling PDE, synchrotron + KN IC SEDs, and PSF-convolved $\gamma$-ray morphology | H.E.S.S. / Olivera-Nieto (2024) | `astrolab.leptonic_radiation`, `astrolab.transport_1d` | Non-relativistic bulk flow ($\Gamma_{\mathrm{bulk}}\approx 1$), isotropic seeds, no SSC or $\gamma\gamma$ absorption |
 
 ### Relativistic Jets & Radiation

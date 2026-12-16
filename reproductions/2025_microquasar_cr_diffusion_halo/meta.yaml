@@ -1,0 +1,110 @@
+title: "Very-high-energy gamma-rays from cosmic rays escaping from Galactic black hole binaries"
+arxiv_id: "2410.22976"
+journal: "MNRAS 541(3), 2434–2439 (2025)"
+url: "https://arxiv.org/abs/2410.22976"
+year: 2025
+authors:
+  - "Yutaka Ohira"
+tags:
+  - "cosmic-rays"
+  - "radiative-processes"
+  - "compact-objects"
+  - "galactic-astrophysics"
+  - "particle-transport"
+components:
+  - "astrolab.cr_diffusion_3d"
+  - "astrolab.spherical_projection"
+  - "astrolab.cr_kinematics"
+  - "astrolab.hadronic_pp"
+  - "astrolab.nuclear_enhancement"
+  - "astrolab.hadronic_radiation"
+methods:
+  - "methods/thin_disk_cr_transport.md"
+status: "reproduced"
+evidence_level: "L4"
+scales:
+  test: {device: cpu, runtime: "12.6 s compute", memory: "90 MiB peak RSS"}
+  default: {device: cpu, runtime: "30.4 s compute", memory: "96 MiB peak RSS"}
+  paper: {device: cpu, runtime: "55 s compute (est.)", memory: "120 MiB peak RSS"}
+budget_note: >-
+  main.py runs completely cold without reading reference/, evaluating the corrected 3D
+  finite-shell diffusion kernel, three-way M(t, p) equivalence, asymptotic slope and
+  solid-ball diagnostics, unified Pythia 8 pp -> gamma SEDs with T_p,max and nuclear
+  enhancement sensitivity sweeps (shared T_p,max = 10^9 GeV baseline across SED and
+  morphology), and 3D-to-2D optically thin spherical surface brightness projections across
+  all 5 microquasars. Reusable kernels live in astrolab.cr_diffusion_3d,
+  astrolab.spherical_projection, astrolab.cr_kinematics, astrolab.hadronic_pp,
+  astrolab.nuclear_enhancement, and astrolab.hadronic_radiation.
+summary: >-
+  Cold reproduction of Ohira (2025) modeling extended TeV-PeV gamma-ray halos around five
+  Galactic microquasars via continuous 3D Bohm diffusion from a finite spherical escape shell
+  coupled to Kafexhiu et al. (2014) Pythia 8 hadronic pp -> gamma emission, extended with
+  exact 3D-to-2D line-of-sight surface brightness projection and LHAASO angular size diagnostics.
+setup: |-
+  - **Corrected 3D Green kernel & continuous thin-shell solution (`astrolab.cr_diffusion_3d`)**: Fixing the printed extra square in the exponent of Ohira (2025) Eq. (2), the isotropic 3D Gaussian point-source heat kernel $G(\tau, r) = \exp(-r^2/R_d^2)/(\pi^{3/2} R_d^3)$ with $R_d(\tau, p) = \sqrt{4 D_{xx}(p)\tau}$ satisfies exact unit normalization and $\langle r^2 \rangle_{\mathrm{pt}} = 6 D_{xx}\tau$, while the angle-averaged thin-shell kernel $K_{\mathrm{sh}}(r, R_1; R_d)$ satisfies unit normalization and $\langle r^2 \rangle_{\mathrm{sh}} = R_1^2 + 6 D_{xx}\tau$. For continuous thin-shell escape $q_s(r) = Q_{\mathrm{esc}}(p)\,\delta(r - R_1)/(4\pi r^2)$, integrating analytically over $t' \in [0, t]$ eliminates the integrable $t' \to t$ singularity:
+
+      $$
+      f(t, r, p) = \frac{Q_{\mathrm{esc}}(p)\,t}{2\pi R_1 r R_d(t, p)}
+      \left[\mathcal{H}\!\left(\frac{\lvert r - R_1 \rvert}{R_d(t, p)}\right)
+      - \mathcal{H}\!\left(\frac{r + R_1}{R_d(t, p)}\right)\right], \qquad
+      \mathcal{H}(x) = \frac{e^{-x^2}}{\sqrt{\pi}} - x\,\mathrm{erfc}(x)
+      $$
+
+      evaluated via `erfcx` and a 12-term large-$x$ asymptotic expansion with exact 5th-order $r \to 0$ Taylor continuity around $f(t, 0, p) = Q_{\mathrm{esc}}\,\mathrm{erfc}(R_1/R_d)/(4\pi D_{xx} R_1)$.
+  - **Regional modification factor & Bohm diffusion baseline**: The spectrum inside the emission shell $R_1 \le r \le R_2$ is $F(t, p) = Q_{\mathrm{esc}}(p)\,t\,M(t, p)$, evaluated independently via singularity-free $u = \sqrt{\tau/t}$ Gauss–Legendre quadrature of Eq. (9), segmented radial quadrature of $4\pi r^2 f/t$, and exact closed-form antiderivatives $\mathcal{J}_0, \mathcal{J}_1$ (with cancellation-free radial fallback in thin/large-$R_d$ limits). Our canonical baseline adopts exact CGS Bohm diffusion $D_B(p) = \beta c r_g / 3$ in $B = 10\,\mu\mathrm{G}$ (whose ultra-relativistic $\beta = 1$ value at $1\,\mathrm{PeV}$ is $D_B^{\mathrm{UR}}(1\,\mathrm{PeV}) = \frac{1}{3}\times 10^{28}\,\mathrm{cm^2\,s^{-1}}$ identically), with explicit sensitivity branches for the paper's rounded gyroradius $r_g = 0.1\,\mathrm{pc}$ ($0.925\,D_B$) and $D_B(1\,\mathrm{PeV}) = 3.0\times 10^{27}\,\mathrm{cm^2\,s^{-1}}$ ($0.90\,D_B$).
+  - **Unified hadronic gamma-ray SEDs (`astrolab.hadronic_pp`, `astrolab.hadronic_radiation`, `astrolab.nuclear_enhancement`)**: All five microquasars share $Q_{\mathrm{esc}}(p) \propto p^{-2}$ (no cutoff; shared converged cutoff-free baseline $T_{p,\max} = 10^9\,\mathrm{GeV}$ across both SED and morphology calculations), $B = 10\,\mu\mathrm{G}$, $R_1 = 30\,\mathrm{pc}$, and $R_2 = 60\,\mathrm{pc}$, differing only in effective escape time $t = 10^5\,\mathrm{yr}$ (V4641 Sgr), $10^6\,\mathrm{yr}$ (SS 433), and $10^7\,\mathrm{yr}$ (GRS 1915+105, MAXI J1820+070, Cygnus X-1) plus per-source flux normalization. Differential $pp \to \pi^0 \to 2\gamma$ spectra use Kafexhiu et al. (2014) Pythia 8, with explicit $T_{p,\max} \in \{10^7, 10^8, 10^9, 10^{10}\}\,\mathrm{GeV}$, $T_p > 1\,\mathrm{PeV}$ extrapolation fraction, exact vs. ultra-relativistic kinematics, and Sihver ISM nuclear-enhancement diagnostics.
+  - **Optically thin 3D-to-2D projection (`astrolab.spherical_projection`)**: Line-of-sight integration $I_\gamma(E_\gamma, b) = (2\pi)^{-1} \int_{z_{\min}}^{z_{\max}} q_\gamma(E_\gamma, \sqrt{b^2+z^2})\,dz$ removes the Abel $1/\sqrt{r^2-b^2}$ singularity, enforces both 2D-to-3D and 3D-to-regional-SED luminosity closure, and computes energy-dependent containment radii $R_{39}(E_\gamma)$ and $R_{68}(E_\gamma)$ via exact piecewise-cubic flux inversion for comparison with LHAASO angular bounds.
+  - **Variable legend**: $R_1$ escape shell radius ($\mathrm{pc}$), $R_2$ outer emission shell radius ($\mathrm{pc}$), $R_d = \sqrt{4 D_{xx} t}$ diffusion length ($\mathrm{pc}$), $M(t, p)$ regional modification factor, $p_b(R, t)$ diffusion break momentum ($R_d(t, p_b) = R$), $b$ projected impact parameter ($\mathrm{pc}$), and $R_{39}$ intrinsic 2D 39% flux containment radius ($\mathrm{pc}$).
+description: |-
+  ### Key Quantitative Comparison vs. Ohira (2025)
+
+  | Observable / Benchmark | Paper Target | This Work (`default`) | Status / Audit Note |
+  |---|---:|---:|---|
+  | Corrected 3D Green kernels & $\langle r^2\rangle$ (from radial samples) | Pt: $1, 6 D\tau$; Sh: $1, R_1^2 + 6 D\tau$ | Pt `4.44e-16` / `0.00`; Sh `6.66e-16` / `7.77e-16` | Fixes Eq. (2) extra exponent square; continuous norm err `6.66e-16` |
+  | Three-way $M(t,p)$ equivalence (`time_u` / `radial` / `analytic`) | Identical | Max rel. diff `1.84e-15` (`r -> 0` diff `0.00`) | Singularity-free across $1\,\mathrm{TeV}$–$10\,\mathrm{PeV}$ |
+  | Break scales: $c p_b(R_1=30\,\mathrm{pc}, 10^5\,\mathrm{yr})$ & $E_{\gamma,b}(R_2=60\,\mathrm{pc})$ | $\approx 0.2\,\mathrm{PeV}$; $80, 8, 0.8\,\mathrm{TeV}$ | `0.20366 PeV`; $0.1 c p_b(R_2) = 81.5, 8.15, 0.815\,\mathrm{TeV}$ | Exact Bohm $D_B^{\mathrm{UR}}(1\,\mathrm{PeV}, 10\,\mu\mathrm{G}) = \frac{1}{3}\times 10^{28}\,\mathrm{cm^2\,s^{-1}}$ |
+  | Asymptotic slopes $d\ln M / d\ln D = -\Delta s / \delta$ & solid ball | $0, -0.5, -1.0$ (cont.); $-1.5$ (imp.) | `-0.447` (1D), `-0.994` (3D), `-1.500` (imp.) | Small-$R_d$ shell `0.5009` vs. solid ball `0.0028` (large-$R_d$ err `2.38e-7`) |
+  | Fig. 1 all 6 curves vs. 384 EPS vertices (`381` interior) | 6 curves (`f1.eps`) | Exact Bohm RMS `0.0268 dex` (int `0.0268`); $r_g=0.1\,\mathrm{pc}$ `0.0045` | Rounded $r_g = 0.1\,\mathrm{pc}$ ($0.925 D_B$) & $3\times 10^{27}$ (`0.0051`) cut offset $6\times$ |
+  | Hadronic $pp$ convergence & kinematics (`48 -> 96`, $10^9 \to 10^{10}\,\mathrm{GeV}$) | Converged cutoff-free | Quad `2.98e-13`, $T_{p,\max}$ `4.42e-4`, $\beta$-cancel `0.00` | $10^8 \to 10^9\,\mathrm{GeV}$ shifted `1.57%`; exact vs. UR kinematics `3.15e-4` |
+  | Figs. 2–6 unified SEDs vs. 192 unclipped EPS vertices | 5 microquasars (`f2`–`f6`) | RMS `0.011, 0.013, 0.030, 0.025, 0.020 dex` | Single scalar flux normalization per source; exact Bohm Pythia 8 |
+  | LHAASO & HAWC observations (`37` detections, `12` upper limits) | Broad agreement | `26/37` inside error bars (med `0.124 dex`); `10/12` strict ULs | Exceeds MAXI `331.9 TeV` (`1.11x`, EPS `1.06x`) & Cyg X-1 `79.4 TeV` (`1.25x`, EPS `1.27x`) |
+  | Analytic limb-brightening & full-$pp$ 2D-3D-SED luminosity closure | $\sqrt{3}$, $\mathrm{arcosh}(2)/\ln 2$, $L_{2\mathrm{D}}=L_{3\mathrm{D}}=S$ | Analytic `5.77e-16` / `4.15e-15`; 2D–3D `4.32e-13`; 3D–SED `3.68e-15` | All 15 `(age, E)` halos closed; $R_{39}/R_{68}$ conv. `0.114%` / `0.027%` |
+  | Uniform-shell intrinsic $R_{39}$ vs. LHAASO (`50 TeV`, $10^7\,\mathrm{yr}$) | MAXI `<0.28°`, Cyg X-1 `<0.22°` (95% UL) | $R_{39} = 33.35\,\mathrm{pc}$ $\to$ `0.65°` (MAXI), `0.87°` (Cyg X-1) | Intrinsic non-Gaussian shell size diagnostic (no PSF/template convolution) |
+
+  - **Reproduced targets**: The 3D cosmic-ray diffusion formalism and regional modification factor (Eqs. 2–16, fixing Eq. 2), all 6 curves of Fig. 1 (`384` vector EPS vertices including `3` bottom-axis boundary vertices at `y = 704`), all 5 unified microquasar hadronic gamma-ray SEDs of Figs. 2–6 (`192` unclipped model vertices, `37` LHAASO/HAWC detections with asymmetric vertical error bars, and `12` deduplicated upper limits), asymptotic diffusion-slope and solid-ball source-geometry diagnostics, high-energy $pp$ extrapolation sensitivity, and an L4 optically thin 3D-to-2D surface brightness projection extension.
+  - **Not reproduced**: Bubble hydrodynamical scaling (Eq. 1), Sec. 4 inversion estimate (Eq. 17, verified analytically only), raw LHAASO/HAWC instrument response functions, statistical likelihood fits or posterior parameter estimation (the paper fixes a single unified parameter set and adjusts only per-source flux normalization), absolute CR luminosity / gas mass budgets, and spatially inhomogeneous target gas or radiative electron cooling models.
+caveats:
+  - "Critical Eq. (2) printed typo: Ohira (2025) Eq. (2) prints $\\exp(-(\\lvert\\mathbf{r}-\\mathbf{r}'\\rvert^2 / R_d)^2)$, which has an extra square in the numerator and is dimensionally inconsistent. Replacing it with the exact 3D Gaussian heat kernel $\\exp(-\\lvert\\mathbf{r}-\\mathbf{r}'\\rvert^2 / R_d^2)/(\\pi^{3/2} R_d^3)$ rigorously reproduces Eqs. (5) and (9) and global particle conservation to $6.7\\times 10^{-16}$."
+  - "Fig. 1 Bohm normalization offset (~8%): exact CGS Bohm diffusion gives $D_B^{\\mathrm{UR}}(1\\,\\mathrm{PeV}, 10\\,\\mu\\mathrm{G}) = \\frac{1}{3}\\times 10^{28} = 3.333\\times 10^{27}\\,\\mathrm{cm^2\\,s^{-1}}$ (matching Fig. 1 EPS to `0.0268 dex` RMS on both all `384` and `381` interior vertices, `0.0368 dex` max), whereas the paper's rounded gyroradius estimate $r_g = 0.1\\,\\mathrm{pc}$ (Sec. 4, vs. exact `0.1081 pc`) yields $0.925\\,D_B$ and reduces Fig. 1 RMS residuals by $6\\times$ to `0.0045 dex` (`D_B = 3.0e27` yields `0.0051 dex`). We keep exact CGS Bohm diffusion as our untuned baseline and expose both rounded sensitivities explicitly."
+  - "High-energy $pp$ cross-section extrapolation ($T_p > 1\\,\\mathrm{PeV}$) & $T_{p,\\max}$ sensitivity: Kafexhiu et al. (2014) Pythia 8 is primarily calibrated up to $T_p = 1\\,\\mathrm{PeV}$, yet for V4641 Sgr ($t = 10^5\\,\\mathrm{yr}$) protons with $T_p > 1\\,\\mathrm{PeV}$ contribute `43.7%` of the flux at $100\\,\\mathrm{TeV}$, `97.4%` at $500\\,\\mathrm{TeV}$, and `100.0%` at $1\\,\\mathrm{PeV}$. Because $10^8 \\to 10^9\\,\\mathrm{GeV}$ still shifted $1\\,\\mathrm{PeV}$ flux by `1.57%` (`1.18%–1.57%` across ages), we raised our shared cutoff-free baseline to $T_{p,\\max} = 10^9\\,\\mathrm{GeV}$ (`10^9 -> 10^{10}` convergence `4.42e-4`). Truncating at $T_{p,\\max} = 10^7\\,\\mathrm{GeV}$ drops V4641 Sgr $1\\,\\mathrm{PeV}$ flux by `34.1%` while bringing the three $t = 10^7\\,\\mathrm{yr}$ EPS curves down to `0.004–0.006 dex` (though the exact original `Naima` settings are unpublished, so this remains a diagnostic hypothesis). Sihver ISM nuclear enhancement lifts absolute flux by `1.78–1.84x` with only a `~2%` spectral tilt across `1–1000 TeV`."
+  - "Age–diffusion–radius degeneracy, missing normalization & strict upper limits: as noted in Sec. 3, $M(t, p)$ depends solely on $R_1/R_d(t, p)$ and $R_2/R_1$, so age $t$, diffusion coefficient $D_{xx}$, and bubble radius $R_1$ are degenerate in spectral shape alone, while absolute flux normalization absorbs unknown CR luminosity, source distance, and gas mass. Strictly `10/12` digitized upper limits are satisfied (`26/37` detections lie inside digitized vertical error bars); both exceedances—MAXI J1820+070 at `331.9 TeV` (`1.11x`, paper EPS `1.06x`) and Cygnus X-1 at `79.4 TeV` (`1.25x`, paper EPS `1.27x`)—are already present in the published EPS curves, and no formal statistical likelihood fit is performed."
+  - "Uniform-shell intrinsic morphology vs. LHAASO angular bounds: under uniform target gas on $R_1 = 30\\,\\mathrm{pc} \\le r \\le R_2 = 60\\,\\mathrm{pc}$, exact 3D-to-2D projection yields strongly limb-brightened non-Gaussian halos whose intrinsic single-energy containment radius at $50\\,\\mathrm{TeV}$ ($t = 10^7\\,\\mathrm{yr}$) is $R_{39} = 33.35\\,\\mathrm{pc}$, corresponding to $\\theta_{39} = 0.65^\\circ$ for MAXI J1820+070 ($d = 2.96 \\pm 0.33\\,\\mathrm{kpc}$, LHAASO 95% Gaussian-template upper limit $< 0.28^\\circ$) and $0.87^\\circ$ for Cygnus X-1 ($d = 2.2 \\pm 0.2\\,\\mathrm{kpc}$, LHAASO 95% upper limit $< 0.22^\\circ$). Because this comparison uses intrinsic single-energy $R_{39}$ without LHAASO PSF/exposure convolution or Gaussian template refitting, it serves as a physical geometric diagnostic rather than a statistical exclusion; possible physical resolutions include smaller $(R_1, R_2)$ (rescaled via the $R^2/(D t)$ degeneracy), localized molecular-cloud gas targets, anisotropic diffusion, or leptonic inverse-Compton contributions."
+paper_scale: >-
+  At `default` scale (`30.4 s`, `96 MiB` RSS on a single CPU), `main.py` achieves
+  `1.84e-15` three-way $M(t, p)$ solver agreement, `2.98e-13` hadronic quadrature
+  convergence (`48 -> 96` nodes/segment), `4.42e-4` high-energy cutoff convergence
+  ($10^9 \to 10^{10}\,\mathrm{GeV}$), `4.32e-13` 2D-to-3D projected luminosity closure,
+  and `3.68e-15` 3D-to-regional-SED closure across all 15 `(age, energy)` halos. The
+  `paper` scale doubles spectral and impact-parameter grids in ~55 s.
+references:
+  - path: reference/fig1_modification_eps.csv
+    source: "Ohira (2025), MNRAS 541(3), 2434–2439 (arXiv:2410.22976v2) — 384 vector polyline vertices across all 6 curves of Fig. 1 extracted from f1.eps (gnuplot plot box [1210, 6803] x [704, 4819]; includes 3 bottom-axis y=704 vertices at M=0.01, separately audited via 381 interior vertices)"
+  - path: reference/fig2_6_model_sed_eps.csv
+    source: "Ohira (2025), MNRAS 541(3), 2434–2439 (arXiv:2410.22976v2) — 194 model SED vertices across Figs. 2–6 extracted from f2.eps–f6.eps (2 clipped bottom-axis endpoints flagged in Figs. 5 and 6; 192 unclipped vertices enter shape comparison)"
+  - path: reference/fig2_6_observed_sed_eps.csv
+    source: "Ohira (2025), MNRAS 541(3), 2434–2439 (arXiv:2410.22976v2) — 37 LHAASO/HAWC detections with vertical error bars and 12 deduplicated upper limits extracted from f2.eps–f6.eps (legend symbols at x=6243 excluded; Fig. 3 502 TeV circle+arrow deduplicated to 1 upper limit)"
+outputs:
+  - target: "Figure 1 & Asymptotic Regimes (6-curve M(t,p) vs. EPS, log residuals, r_g=0.1 pc sensitivity & delta/2, delta, 3delta/2 slopes)"
+    path: outputs/fig1_diffusion_modification_and_regimes.png
+  - target: "Figures 2–6 (Unified Pythia 8 pp SEDs for V4641 Sgr, SS 433, GRS 1915+105, MAXI J1820+070, Cygnus X-1 vs. EPS, LHAASO & HAWC)"
+    path: outputs/fig2_microquasar_unified_seds.png
+  - target: "Hadronic Extrapolation & Geometry Diagnostics (T_p > 1 PeV flux fraction, T_p,max & ISM nuclear enhancement, shell vs. solid ball)"
+    path: outputs/fig3_pp_sensitivity_and_geometry.png
+  - target: "L4 Morphological Extension (Analytic limb-brightening checks, energy-dependent full-pp surface brightness & LHAASO R_39 tension)"
+    path: outputs/fig4_halo_morphology_and_tension.png
+  - target: "Numerical arrays"
+    path: outputs/results.npz
+  - target: "Summary metrics and break-energy ledger"
+    path: outputs/summary.json
+  - target: "Independent verification report"
+    path: outputs/verification.json

@@ -1,0 +1,57 @@
+{
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 0.01,
+  "checks": [
+    {
+      "name": "V01 Green kernel conservation & 2nd moments (from radial samples)",
+      "ok": true,
+      "detail": "pt_norm=4.44e-16, pt_r2=0.00e+00, sh_norm=6.66e-16, sh_r2=7.77e-16, cont_norm=6.66e-16"
+    },
+    {
+      "name": "V02 three-way M(t,p) equivalence & origin continuity",
+      "ok": true,
+      "detail": "max_rel(time_u,ana)=1.47e-15, max_rel(radial,ana)=1.84e-15, origin_rel=0.00e+00"
+    },
+    {
+      "name": "V03 asymptotic slopes, break scales & full solid-ball profile",
+      "ok": true,
+      "detail": "low_rel=0.00e+00, s1D=-0.447, s3D=-0.994, sImp=-1.500, ball0=0.0028, ball_hi_err=2.38e-07, pb_err=0.00e+00"
+    },
+    {
+      "name": "V04 Fig. 1 vs 384 EPS vertices (exact Bohm & both rounded sensitivities)",
+      "ok": true,
+      "detail": "pts=384 (int=381), exact_RMS=0.0268 (int=0.0268, max=0.0368), rg0.1pc=0.0045, D3e27=0.0051 dex"
+    },
+    {
+      "name": "V05 hadronic pp quadrature, Tp_max, beta-Jacobian & UR kinematics",
+      "ok": true,
+      "detail": "quad=2.98e-13, tp(1e9->1e10)=4.42e-04 (1e8->1e9=1.57%), beta_cancel=0.00e+00, exact_vs_UR=3.15e-04"
+    },
+    {
+      "name": "V06 unified 5-source SED shape vs 192 unclipped EPS vertices",
+      "ok": true,
+      "detail": "unclipped=192, exact_RMS[dex](V4641 Sgr=0.011, SS 433=0.013, GRS 1915+105=0.030, MAXI J1820+070=0.025, Cygnus X-1=0.020), rg0.1pc_max=0.0332, D3e27_max=0.0344"
+    },
+    {
+      "name": "V07 LHAASO/HAWC 37 detections & 12 upper limits (strict + error bars)",
+      "ok": true,
+      "detail": "det=37 (in_1sig=26/37, med|dlog10|=0.124 dex), strict_UL=10/12 (exceeds: MAXI J1820+070@331.9TeV=1.11x, Cygnus X-1@79.4TeV=1.25x)"
+    },
+    {
+      "name": "V08 full-grid PeV extrapolation, nuclear enhancement & cutoff ordering",
+      "ok": true,
+      "detail": "V4641 f(Tp>1PeV)@100/500/1000TeV=43.7%/97.4%/100.0%, nuc_enh=[1.78,1.84]x, Tpmax_1e7_drop=34.1%"
+    },
+    {
+      "name": "V09 projection benchmarks, all-15 R39/R68 & 2D-3D-SED closure",
+      "ok": true,
+      "detail": "unif=5.77e-16, invr=4.15e-15, 2D-3D=4.32e-13 (grid=0.177%), 3D-SED=3.68e-15, R39/R68_conv=0.114%/0.027%"
+    },
+    {
+      "name": "V10 halo bounds, monotonic filling, LHAASO angles & hygiene",
+      "ok": true,
+      "detail": "ext_zero=True, mono_R39=True, angle_match=True, R39=33.35pc -> MAXI=0.65deg, CygX1=0.87deg, max_file=0.404 MiB"
+    }
+  ]
+}
