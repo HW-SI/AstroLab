@@ -16,6 +16,7 @@ Problem-first, cross-paper methodological playbooks distilled from reproduced pa
 | Playbook | Problem Solved | Validated By | Toolkit Modules | Key Failure Boundary |
 |---|---|---|---|---|
 | [Compact-Jet Synchrotron & Lags](self_absorbed_jet_lag_inversion.md) | Self-absorbed conical-jet speed inversion from multi-band flare lags, equipartition break-scale calibration, and irregular ZDCF timing | Russell, Degenaar et al. (2024) | `astrolab.jet_synchrotron`, `astrolab.time_series_ccf` | Lags constrain only slope $s \propto Z(1/\beta - \cos\theta)$; absolute $\beta$ depends on $C_1$, $\kappa_{\rm geom}$, $k$, $q$, and $\Gamma_{\max}$ |
+| [Hadronic Gamma-Ray Emission](hadronic_pp_gamma_emission.md) | Threshold-to-PeV $pp \to \pi^0 \to 2\gamma$ differential cross-sections across 4 interaction models, Glauber nuclear enhancement, and singularity-free proton-spectrum emissivity convolution | Kafexhiu et al. (2014) | `astrolab.two_body_decay`, `astrolab.hadronic_pp`, `astrolab.nuclear_enhancement`, `astrolab.hadronic_radiation`, `astrolab.cr_kinematics` | $\sigma_{1\pi}>\sigma_{\mathrm{inel}}$ below $0.2833\,\mathrm{GeV}$; Glauber $\epsilon(T_p)$ diverges below $1\,\mathrm{GeV/n}$; QGSJET-I $+70.3\%$ jump at $100\,\mathrm{GeV}$; no secondary neutrinos/leptons |
 
 ### Compact Objects & Timing
 

@@ -100,8 +100,11 @@ candidates:
     tags: [radiative-processes, cosmic-rays, numerical-methods]
     focus: "Universal hadronic pp -> gamma differential cross-section and emissivity engine (kinematic threshold to PeV across Geant4/Pythia/SIBYLL/QGSJET)."
     method_action: new
-    target_method: "Hadronic pp Gamma & Neutrino Emission"
-    status: proposed
+    target_method: "Hadronic Gamma-Ray Emission"
+    status: completed
+    survey: scouting/surveys/2014_hadronic_pp_gamma_parametrization.md
+    reproduction: reproductions/2014_hadronic_pp_gamma_parametrization
+    methods: [methods/hadronic_pp_gamma_emission.md]
 
   - slug: 2021_snr_cr_proton_electron_escape
     title: "Cosmic ray protons and electrons from supernova remnants"

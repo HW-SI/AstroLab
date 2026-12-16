@@ -43,6 +43,12 @@ OTHER_METHODS = "Other Methods"
 # Toolkit module grouping (short module name -> domain); unmapped modules fall into OTHER_MODULES.
 TOOLKIT_DOMAINS: dict[str, list[str]] = {
     "Cosmic Rays": ["cr_kinematics", "cr_transport", "cr_composition"],
+    "Hadronic & Radiative Processes": [
+        "two_body_decay",
+        "hadronic_pp",
+        "nuclear_enhancement",
+        "hadronic_radiation",
+    ],
     "Leptonic & Jet Radiation": ["leptonic_radiation", "transport_1d", "jet_synchrotron"],
     "Compact Objects & GR": ["schwarzschild_rays", "pulse_profile", "scintillation"],
     "Relativistic MHD & Numerics": ["fv_schemes", "rmhd_constitutive", "rmhd_waves"],

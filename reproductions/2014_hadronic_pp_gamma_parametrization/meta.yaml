@@ -1,0 +1,112 @@
+title: "Parametrization of gamma-ray production cross-sections for pp interactions in a broad proton energy range from the kinematic threshold to PeV energies"
+arxiv_id: "1406.7369"
+journal: "Phys. Rev. D 90(12), 123014 (2014)"
+url: "https://arxiv.org/abs/1406.7369"
+year: 2014
+authors:
+  - "Ervin Kafexhiu"
+  - "Felix Aharonian"
+  - "Andrew M. Taylor"
+  - "Gabriela S. Vila"
+tags:
+  - "radiative-processes"
+  - "cosmic-rays"
+  - "numerical-methods"
+components:
+  - "astrolab.cr_kinematics"
+  - "astrolab.two_body_decay"
+  - "astrolab.hadronic_pp"
+  - "astrolab.nuclear_enhancement"
+  - "astrolab.hadronic_radiation"
+methods:
+  - "methods/hadronic_pp_gamma_emission.md"
+status: "partial"
+evidence_level: "L4"
+cold_run_reference: >-
+  Main calculations in main.py are independent evaluations of the published analytical
+  parametrization and never read reference/. The three compact CSV files in reference/
+  hold vector curves and MC open-circle points extracted from the paper's published MATLAB
+  EPS figures solely for direct overlay and quantitative L2 comparison in figures.py and
+  verify.py.
+scales:
+  test: {device: cpu, runtime: "2.0 s compute", memory: "84 MiB peak RSS"}
+  default: {device: cpu, runtime: "7.8 s compute", memory: "85 MiB peak RSS"}
+  paper: {device: cpu, runtime: "25 s compute (est.)", memory: "110 MiB peak RSS"}
+budget_note: >-
+  main.py (793 counted lines) orchestrates cross-section and multiplicity sweeps,
+  boundary discontinuity audits, nuclear enhancement closure, Fig. 15 proton convolution
+  (including singularity-free delta-approximation convergence), 4-model Eq. (27) threshold
+  scaling, and dynamic-window Table VIII cutoff scaling; all reusable physics kernels live
+  in astrolab.two_body_decay, astrolab.hadronic_pp, astrolab.nuclear_enhancement,
+  astrolab.hadronic_radiation, and astrolab.cr_kinematics.
+summary: >-
+  Clean-room implementation and numerical audit of the threshold-to-PeV hadronic
+  pp -> gamma differential cross-section parametrization across Geant4, Pythia 8, SIBYLL 2.1,
+  and QGSJET-I, Glauber nuclear enhancement, and non-thermal proton spectrum convolution.
+setup: |-
+  - **Kinematics & total inelastic cross-section (`astrolab.hadronic_pp`, `astrolab.cr_kinematics`)**: Fixed-target $pp \to pp\pi^0$ kinematics use $m_p = 0.93827208816\,\mathrm{GeV}$ and $m_{\pi^0} = 0.1349768\,\mathrm{GeV}$, yielding exact threshold kinetic energy $T_p^{\mathrm{th}} = 2m_{\pi^0} + m_{\pi^0}^2 / (2m_p) = 0.27966226\,\mathrm{GeV}$ and $s = 2m_p(T_p + 2m_p)$. Total inelastic cross-section $\sigma_{\mathrm{inel}}(T_p)$ (Eq. 1) is evaluated with cancellation-free $-\mathrm{expm1}(-1.9\,\ln(T_p/T_p^{\mathrm{th}}))$, while inclusive $\pi^0$ production combines experimental single- and two-pion fits ($\sigma_{1\pi}+\sigma_{2\pi}$, Eqs. 2–5) for $T_p < 2\,\mathrm{GeV}$ with $\sigma_{\mathrm{inel}}\langle n_{\pi^0}\rangle$ across Geant 4.10.0, Pythia 8.18, SIBYLL 2.1, and QGSJET-I (Eqs. 6–7, Table IV).
+  - **Factorized differential spectrum & exact two-body decay (`astrolab.two_body_decay`, `astrolab.hadronic_pp`)**: Using $Y_\gamma = E_\gamma + m_{\pi^0}^2/(4E_\gamma)$ and cancellation-free $X_\gamma = (E_\gamma - m_{\pi^0}/2)^2 / [E_\gamma (E_\pi^{\max,\mathrm{LAB}} - m_{\pi^0})]$, the differential cross-section is strictly log-symmetric about $E_\gamma = m_{\pi^0}/2 = 67.49\,\mathrm{MeV}$ and vanishes identically outside $[E_\gamma^{\min}, E_\gamma^{\max}]$:
+
+      $$
+      \frac{d\sigma_\gamma}{dE_\gamma}(T_p, E_\gamma) = A_{\max}(T_p)\,F(T_p, E_\gamma), \qquad
+      F(T_p, E_\gamma) = \frac{\left(1 - X_\gamma^{\alpha(T_p)}\right)^{\beta(T_p)}}{\left(1 + X_\gamma / C\right)^{\gamma(T_p)}}, \qquad
+      C = \frac{\lambda m_{\pi^0}}{E_\pi^{\max,\mathrm{LAB}}}
+      $$
+
+      Default `boundary_convention="prd"` assigns $T_p = 1\,\mathrm{GeV}$ to Geant4 ($1 \le T_p \le 4\,\mathrm{GeV}$), matching Eq. (12) and `Geant4Tp1GeV.eps`, while `boundary_convention="arxiv"` preserves arXiv v2 Table V ($T_p^{\mathrm{th}} \le T_p \le 1\,\mathrm{GeV}$).
+  - **Nuclear enhancement & proton convolution (`astrolab.nuclear_enhancement`, `astrolab.hadronic_radiation`)**: Glauber wounded-nucleon enhancement decomposes into energy-independent coefficients $(\epsilon_c, \epsilon_1, \epsilon_2)$ using Sihver (1993) reaction cross-sections and high-energy logarithmic growth $\mathcal{G}(T_p) = 1 + \ln\max[1, \sigma_{\mathrm{inel}}(T_p)/\sigma_{\mathrm{inel}}(10^3\,\mathrm{GeV})]$ (Eqs. 16–24), enforcing an explicit low-energy guard below $1\,\mathrm{GeV/n}$ by default. Volumetric emissivity $\Phi_\gamma(E_\gamma) = 4\pi n_{\mathrm{H}} \int (d\sigma_\gamma/dE_\gamma)\,J_p(p_p)(dp_p/dT_p)\,dT_p$ (Eqs. 25–26) uses piecewise Gauss–Legendre quadrature split at all breakpoints $T_b \in \{0.56, 1, 2, 4, 5, 20, 50, 100\}\,\mathrm{GeV}$, while the $\delta$-approximation (Eq. 29) uses the singularity-free hyperbolic substitution $K_\pi T_p = m_{\pi^0}\cosh u$.
+  - **Variable legend**: $T_p$ proton laboratory kinetic energy ($\mathrm{GeV}$), $E_\gamma$ photon energy ($\mathrm{GeV}$), $E_\pi^{\max,\mathrm{LAB}}$ kinematic maximum lab $\pi^0$ energy ($\mathrm{GeV}$), $A_{\max}$ spectral peak ($\mathrm{mb\,GeV}^{-1}$), $\epsilon(T_p)$ nuclear enhancement factor, $R_N = M_0/(2\sigma_\pi)$ photon-number ratio, and $K_\gamma = M_1/(T_p\sigma_{\mathrm{inel}})$ effective photon inelasticity.
+description: |-
+  ### Key Quantitative Comparison vs. Kafexhiu et al. (2014)
+
+  | Observable / Benchmark | Paper Target | This Work (`default`) | Status / Audit Note |
+  |---|---:|---:|---|
+  | Kinematic threshold $T_p^{\mathrm{th}}$ | `0.2797 GeV` (approx.) | `0.27966226 GeV` (exact mass formula) | Exact kinematic endpoints $4 E_{\min} E_{\max}/m_{\pi^0}^2 - 1 = 0$ |
+  | Log-symmetry about $m_{\pi^0}/2 = 67.49\,\mathrm{MeV}$ | Exact | $\max\lvert D(E_+)-D(E_-)\rvert/A_{\max} = 2.05\times 10^{-16}$ | Machine-precision symmetry across all 4 models |
+  | Exact $\pi^0 \to 2\gamma$ decay conservation (`two_body_decay`) | $M_0 = 2N_\pi$, $M_1 = E_\pi$ | Rel. errors `1.44e-15` (number), `8.88e-16` (energy) | Singularity-free $E_\pi = m_{\pi^0}\cosh u$ integration |
+  | $T_p = 1.0\,\mathrm{GeV}$ spectral branch (`Fig. 10` EPS at $0.2\,\mathrm{GeV}$) | `21.25 mb/GeV` (`Geant4Tp1GeV.eps`) | PRD `21.49 mb/GeV` (`1.10%` vs EPS); arXiv `27.37` (`+28.8%`) | Confirms Fig. 10 matches $1 \le T_p \le 4\,\mathrm{GeV}$ branch |
+  | 1 TeV 4-model shapes vs. `Figs. 10–13` EPS fits | $\le 20\%$ vs MC; $\le 3\%$ $A_{\max}$ | Shape med. `0.15%` (G4), `0.15%` (P8), `0.31%` (SIB), `0.21%` (QGS) | Peak $A_{\max}$ vs EPS: `1.50%`, `1.63%`, `0.52%`, `3.23%` (QGSJET slightly $>3\%$) |
+  | Nuclear enhancement Sihver $(\epsilon_c, \epsilon_1, \epsilon_2; \epsilon_{10})$ | `1.37, 0.29, 0.1; 1.79` ($\mathcal{G}_{\mathrm{PeV}} \approx 1.5$) | `1.3685, 0.2904, 0.1049; 1.7900` ($\mathcal{G}_{\mathrm{PeV}} = 1.4942$) | Eq. 20 vs Eq. 24 err `6.66e-16`; Fig. 14 EPS err `0.0006` |
+  | Fig. 15 Geant4 SED ($\alpha=2, \beta=1, p_{\max}=10^4\,\mathrm{GeV}$) | Black curve (`Fig. 15` EPS) | Max rel. diff `0.24%` across 11 pts (`0.01–10^4 GeV`) | Conv. `2.64e-11` (`64->128`), $p$-vs-$T$ `3.96e-12`; no-Jac `-5.72%` |
+  | Fig. 15 $\delta$-approx peak overshoot ($K_\pi = 0.17$) | Factor $\sim 3$ at $m_{\pi^0}/2$ | `2.84805x` full Geant4 at $m_{\pi^0}/2$ (conv. `7.89e-14`) | Singularity-free $K_\pi T_p = m_{\pi^0}\cosh u$ quadrature |
+  | Threshold bump scaling Eq. (27) (4 models, $\alpha_p \in [1.5, 2.5]$) | $< 5\%$; $\eta \approx 0.1 + 0.9\alpha_p$, $\delta \approx 2\eta$ | Max err `4.29%` ($\alpha_p \le 2.0$), `7.36%` ($\alpha_p = 2.5$); $\delta/\eta \approx 2.00\text{–}2.01$ | Convolved spectrum is exact; unconstrained Eq. (27) exceeds `5%` at $\alpha_p \ge 2.25$ |
+  | Dynamic-window cutoff scaling Eq. (28) vs. Table VIII | $< 20\%$; $\beta' = a\beta/(\beta+b)$ | `60/60` complete windows; max fit err `22.6%` (SIBYLL `1.5, 2.0`), med $\lvert\Delta\beta'\rvert = 0.036$ | Dense-grid dynamic window surfaces genuine `>20%` edge residual |
+
+  - **Reproduced targets**: All 29 analytical equations and Tables IV, V, VII, VIII across Geant 4.10.0, Pythia 8.18, SIBYLL 2.1, and QGSJET-I; cross-sections and multiplicities (Figs. 1–5, 9); 1 GeV and 1 TeV differential spectra overlaid on digitized EPS MC points & fits (Figs. 10–13); Sihver nuclear enhancement factor vs. Fig. 14 EPS; full astrophysical SED convolution, Jacobian audit, and singularity-free $\delta$-approximation (Fig. 15); 4-model threshold bump and dynamic-window Table VIII cutoff scaling sweeps.
+  - **Not reproduced**: Raw Monte Carlo event generation (`Geant4 FTFP_BERT`, `Pythia 8 SoftQCD`, `CORSIKA`), full un-tabulated accelerator datasets, independent Letaw (1983) / Tripathi (1999) $pA$ reaction cross-section formulas (overlaid from Fig. 14 EPS for reference), and Fig. 6 partial-wave fits whose $(A_1, A_2, A_3)$ parameters are omitted from the paper.
+caveats:
+  - "Table V `T_p = 1.0 GeV` boundary discrepancy (`arXiv:1406.7369v2` vs. Fig. 10 EPS): `arXiv:1406.7369v2` Table V assigns $T_p = 1.0\\,\\mathrm{GeV}$ to the low-energy experimental shape ($T_p^{\\mathrm{th}} \\le T_p \\le 1\\,\\mathrm{GeV}$), whereas Eq. (12) and the digitized `Geant4Tp1GeV.eps` red fit curve (`21.25 mb/GeV` at $E_\\gamma = 0.2\\,\\mathrm{GeV}$) match the Geant4 $1 \\le T_p \\le 4\\,\\mathrm{GeV}$ branch (`21.49 mb/GeV`, `1.10%` vs EPS), while the arXiv branch is `+28.8%` higher (`27.37 mb/GeV`). Both branches are exposed explicitly via `boundary_convention`."
+  - "Near-threshold empirical cross-section crossing ($T_p < 0.28326\\,\\mathrm{GeV}$): near threshold, $\\sigma_{\\mathrm{inel}} \\propto (T_p - T_p^{\\mathrm{th}})^3$ falls faster than $\\sigma_{1\\pi} \\propto (T_p - T_p^{\\mathrm{th}})^{0.975}$, so $\\sigma_{1\\pi} > \\sigma_{\\mathrm{inel}}$ for $T_p^{\\mathrm{th}} < T_p < 0.283255\\,\\mathrm{GeV}$, driving unphysical effective inelasticity $K_\\gamma = 31.05 > 1$ at $T_p = 0.28\\,\\mathrm{GeV}$. The published parametrization is preserved faithfully without silent clipping, and this near-threshold breakdown zone is flagged explicitly."
+  - "Piecewise discontinuities, peak offsets & empirical moment non-unitarity: the published piecewise formulas exhibit finite step jumps at model boundaries, notably $\\Delta A_{\\max} = +30.89\\%$ at $1\\,\\mathrm{GeV}$, $+11.51\\%$ at $5\\,\\mathrm{GeV}$, and $+70.33\\%$ ($\\Delta\\sigma_\\pi = +63.85\\%$) when QGSJET-I takes over above $100\\,\\mathrm{GeV}$. At $1\\,\\mathrm{TeV}$, Table VII $A_{\\max}$ agrees with digitized EPS red curves within `0.52%–1.63%` for Geant4/Pythia 8/SIBYLL and `3.23%` for QGSJET-I (slightly above the paper's `3%` headline), while individual MC open-circle points in the `0.02–300 GeV` window still show a few `>20%` excursions (up to `27.3%` in Pythia 8). Because $A_{\\max}$ and $F$ are fitted independently, the photon-number ratio $R_N = M_0/(2\\sigma_\\pi)$ spans `0.93–1.21` across the 11 discrete anchor energies (`0.3 GeV–1 PeV`; dipping to `~0.87` on fine intermediate grids)."
+  - "Low-energy nuclear enhancement divergence & Fig. 15 normalization: Eq. (24) scales as $1/\\sigma_{\\mathrm{inel}} \\propto (T_p - T_p^{\\mathrm{th}})^{-3}$ below $1\\,\\mathrm{GeV/n}$ (`3.37e7` at `0.28 GeV/n`), making $\\epsilon(T_p) A_{\\max}(T_p)$ non-integrable down to threshold where subthreshold nucleus–nucleus pion production invalidates the Glauber factor; `nuclear_enhancement_factor` raises below `1 GeV/n` by default (`low_energy_policy='raise'`). In Fig. 15, the paper omits absolute $(n_{\\mathrm{H}}, A)$ values and the low-energy $\\epsilon(T_p)$ regularization rule; we fix the effective normalization $4\\pi n_{\\mathrm{H}} A \\times 10^{-27} = 1$ (matching the black EPS curve to `0.24%` with the exact $dp_p/dT_p$ Jacobian) and show an explicit clamped-at-`1 GeV/n` sensitivity curve (`~2%` higher than EPS at $m_{\\pi^0}/2$)."
+  - "Table I 397 MeV data typo & Geant4 native upper bound: Table I prints `0.9 mb` for $pp \\to pp\\pi^0$ at $T_p = 0.397\\,\\mathrm{GeV}$ (`ElSamad2006`), whereas COSY-TOF reports `0.100 +/- 0.007 mb` (Eq. 2 gives `0.0704 mb`). Geant4 4.10.0 is natively valid up to $10^5\\,\\mathrm{GeV}$; evaluating `geant4` above $10^5\\,\\mathrm{GeV}$ requires explicit `allow_extrapolation=True` (used in Fig. 1 to match Fig. 5's `1 PeV` comparison and only for slow $\\beta = 0.5$ cutoffs in the Table VIII sweep)."
+  - "Dense-grid Eq. (27) & Eq. (28) fit residuals and secondary scope: across all 4 models on dense 160-point threshold grids, unconstrained Eq. (27) achieves `<= 4.29%` max error for $\\alpha_p \\le 2.0$ but reaches `7.36%` at $\\alpha_p = 2.5$ (while the underlying convolved $\\Phi_\\gamma$ preserves exact log-symmetry). Across all 60 dynamic-window Table VIII cutoff combinations (`0` incomplete windows), `beta'` matches Table VIII with median $\\lvert\\Delta\\beta'\\rvert = 0.036$, while SIBYLL $(\\alpha_p=1.5, \\beta=2.0)$ reaches `22.6%` max fit residual (slightly above the paper's `20%` claim). Secondary neutrinos, electrons, and muons are not parametrized here."
+paper_scale: >-
+  On the 11-point Fig. 15 Geant4 SED benchmark ($T_{p,\max} = 10^5\,\mathrm{GeV}$),
+  our `default` scale (`7.8 s`, `85 MiB` RSS) achieves `2.64e-11` quadrature convergence
+  (`64 -> 128` nodes/segment) for the full kernel and `7.89e-14` convergence across the
+  full 161-point grid for the singularity-free $\delta$-approximation. The `paper` scale
+  increases grid resolution and sweeps 5 cutoff sharpnesses `beta in {0.5, 0.75, 1.0, 1.5, 2.0}`
+  in ~25 s on a single CPU.
+references:
+  - path: reference/fig10_13_model_spectra_eps.csv
+    source: "Kafexhiu et al. (2014), Phys. Rev. D 90, 123014 (arXiv:1406.7369v2) — 1,095 MC open-circle points and red fit curve vertices extracted from Geant4Tp1GeV.eps, Geant4Tp1000GeV.eps, Pythia8Tp1000GeV.eps, SIBYLLTp1000GeV.eps, and QGSJETTp1000GeV.eps (max tick calibration residual 1.19e-3 dex)"
+  - path: reference/fig14_nuclear_enhancement_eps.csv
+    source: "Kafexhiu et al. (2014), Phys. Rev. D 90, 123014 (arXiv:1406.7369v2) — 600 vertices for Sihver (1993), Letaw (1983), and Tripathi (1999) nuclear enhancement curves (with and without G(T_p)) extracted from NucEnhancTp10GeV.eps (max tick calibration residual 4.40e-4 dex / 6.22e-5 linear)"
+  - path: reference/fig15_astrophysical_sed_eps.csv
+    source: "Kafexhiu et al. (2014), Phys. Rev. D 90, 123014 (arXiv:1406.7369v2) — 1,311 vertices for Geant4 full, nuclear-enhanced, delta-approximation, and threshold-fit SED curves extracted from data_delta_fitGEANT4_100a200_10b10_Pcut1e+04.eps (max tick calibration residual 3.50e-4 dex)"
+outputs:
+  - target: "Figures 1–5 & 9 (Total inelastic, low-energy 1pi/2pi channels, 4-model pi0 multiplicity & composite/native A_max/sigma_inel)"
+    path: outputs/fig1_cross_sections_and_multiplicity.png
+  - target: "Figures 10–13 (1 GeV PRD vs. arXiv Table V audit, 1 TeV 4-model overlays vs. EPS MC points, shape residuals, R_N & K_gamma moments)"
+    path: outputs/fig2_differential_spectra_and_symmetry.png
+  - target: "Figure 14 & Boundary Audit (Sihver nuclear enhancement vs. EPS, low-energy divergence breakdown, piecewise boundary discontinuity fingerprint)"
+    path: outputs/fig3_nuclear_enhancement_and_boundaries.png
+  - target: "Figure 15 & Table VIII (Astrophysical SED vs. EPS, singularity-free delta-approx, relativistic Jacobian check, Eq. 27 & Table VIII scaling)"
+    path: outputs/fig4_astrophysical_sed_and_scaling.png
+  - target: "Numerical arrays"
+    path: outputs/results.npz
+  - target: "Summary metrics, anchors, discontinuities & scaling ledger"
+    path: outputs/summary.json
+  - target: "Independent verification report"
+    path: outputs/verification.json

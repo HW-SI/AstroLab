@@ -1,0 +1,57 @@
+{
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 0.03,
+  "checks": [
+    {
+      "name": "1 threshold kinematics, endpoints & support invariants",
+      "ok": true,
+      "detail": "T_th=0.27966226 GeV, crossing=0.283255 GeV, prod_err=0.00e+00, sum_err=0.00e+00, npz_crossing=True"
+    },
+    {
+      "name": "2 exact logarithmic symmetry & m_pi0/2 peak",
+      "ok": true,
+      "detail": "max|D(E+)-D(E-)|/A_max=2.05e-16, max|F(m_pi/2)-1|=0.00e+00, npz_1tev_peak=True"
+    },
+    {
+      "name": "3 exact pi0 -> 2gamma number & energy conservation",
+      "ok": true,
+      "detail": "number rel_err=1.44e-15, energy rel_err=8.88e-16"
+    },
+    {
+      "name": "4 cross-section anchors & NPZ moment arrays",
+      "ok": true,
+      "detail": "sig_1pi(0.3)=0.003132, sig_pi(2)=9.6413, sig_inel(PeV)=57.200 mb, K_gam=31.05/0.131"
+    },
+    {
+      "name": "5 boundary discontinuity fingerprint & PRD 1 GeV check",
+      "ok": true,
+      "detail": "dA_max(1/5/100_QGS)=+30.89/+11.51/+70.33%; NPZ 1 GeV@0.2 PRD vs EPS=1.10% (arXiv=28.8%)"
+    },
+    {
+      "name": "6 four-model 1 TeV NPZ spectra vs Fig. 10-13 EPS",
+      "ok": true,
+      "detail": "1TeV NPZ shape/amp vs EPS: geant4:0.15%/1.50%, pythia8:0.15%/1.63%, sibyll:0.31%/0.52%, qgsjet:0.21%/3.23%"
+    },
+    {
+      "name": "7 nuclear enhancement closure & Fig. 14 EPS match",
+      "ok": true,
+      "detail": "eps(10)=1.78996, Eq20/24 err=6.66e-16, NPZ max|calc-EPS| with/no G = 0.0006/0.0006"
+    },
+    {
+      "name": "8 Fig. 15 NPZ SEDs, singularity-free delta & EPS match",
+      "ok": true,
+      "detail": "NPZ max|calc/EPS-1|=0.24%, conv=2.6e-11/7.9e-14, delta@peak=2.84805, no-Jac=-5.72%"
+    },
+    {
+      "name": "9 4-model scaling, dynamic Table VIII & hardening",
+      "ok": true,
+      "detail": "thresh(a<=2/all)=4.29%/7.36%, cut=60 (incomp=0) max=22.6% med|dbeta'|=0.036, P8(a=2)=1.906/1.942"
+    },
+    {
+      "name": "10 strict JSON, NPZ finiteness & output sizes",
+      "ok": true,
+      "detail": "strict_json=True, bad_arrays=[], max_file=0.415 MiB"
+    }
+  ]
+}
