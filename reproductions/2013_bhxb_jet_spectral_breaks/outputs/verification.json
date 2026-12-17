@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 0.6647,
+  "checks": [
+    {
+      "id": "V01",
+      "name": "HS03 scaling algebra & Eq. (6) audit",
+      "ok": true,
+      "detail": "err(env/exact)=(2.22e-16/8.88e-16), Eq10=0.5346+/-0.0808 (HS03-gen 0.5456+/-0.0751), Eq6/HS03=2.000000, beta=11.917"
+    },
+    {
+      "id": "V02",
+      "name": "First-principles equipartition B_eq, R_FAZ & closure",
+      "ok": true,
+      "detail": "max_rel(B/R/Rg/g)=(0.0e+00/0.0e+00/0.0e+00/0.0e+00), closure(tau/S)=(1.4e-14/1.6e-14), mc_pos=True, BH B_eq=[2190, 128582] G"
+    },
+    {
+      "id": "V03",
+      "name": "Broken power-law intersection & smooth limit",
+      "ok": true,
+      "detail": "nu_b_err=7.44e-16, F_b_err=2.84e-16, smooth(s=400, incl nu_b)=0.001731 (exact 0.001731), s=1e308 diff=0.0e+00"
+    },
+    {
+      "id": "V04",
+      "name": "Individual BHXB Fig. 1 SED fits vs. Table 2 (all 9 entries)",
+      "ok": true,
+      "detail": "all-9 rebuild_err=2.85e-11, max|dlog_nub|=0.060 dex, GRO=12.943+/-0.630, V404 sigma_joint=0.0158"
+    },
+    {
+      "id": "V05",
+      "name": "4U 1543-47 soft-state exponential disc subtraction",
+      "ok": true,
+      "detail": "bands_ok=True, rebuild_err=2.96e-11, disc(B..K)=(69.2%, 63.8%, 52.2%, 38.4%, 18.7%) vs paper (76%,72%,58%,35%,17%), max_diff=8.2 pp"
+    },
+    {
+      "id": "V06",
+      "name": "Empirical power-law regressions (Eq. 13, Fig. 4a, Fig. 4b)",
+      "ok": true,
+      "detail": "rebuilt_err=4.51e-16, Eq13=0.055+/-0.114, Fig4a=0.557+/-0.054, Fig4b=0.532+/-0.007, cross=10^32.96"
+    },
+    {
+      "id": "V07",
+      "name": "Doubly-censored Kendall tau_K (15 epochs / 11 BHs)",
+      "ok": true,
+      "detail": "align=0.0e+00, mc_perm_err=0.0e+00, tau(nub,Lnu)=+0.307/+0.278 (p=0.161), tau(nub,Lx)=+0.432/+0.366 (p=0.061), tau(Lnu,Lx)=+0.731/+0.655 (p=0.0002)"
+    },
+    {
+      "id": "V08",
+      "name": "Fig. 4b Eddington constant & GRO J0422 audit",
+      "ok": true,
+      "detail": "1-to-1 12-pt max_dist=0.0054 dex, reb_err=7.1e-15, scalar_err=0.0e+00, GRO table/prose=1.682x"
+    },
+    {
+      "id": "V09",
+      "name": "Fig. 5 X-ray prediction & cooling-break inversion",
+      "ok": true,
+      "detail": "reb=0.0e+00, ratio_err=0.0e+00, quad=4.7e-16, 1-to-1 det11=0.0048/all13=0.0646 dex, box5/exact=5.533x, E_cool_rt=1.3e-14"
+    },
+    {
+      "id": "V10",
+      "name": "Scale identity, JSON finiteness & 43-key schema",
+      "ok": true,
+      "detail": "scale=default (cfg_ok=True), bad_json=0, det_diff=0.00e+00, boot_diff=0.0109, tau_p_diff=0.0151, keys=43/43"
+    }
+  ]
+}

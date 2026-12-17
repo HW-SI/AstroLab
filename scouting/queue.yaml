@@ -194,7 +194,8 @@ candidates:
     title: "Jet spectral breaks in black hole X-ray binaries"
     authors: ["David M. Russell", "S. Markoff", "P. Casella", "A. G. Cantrell", "et al."]
     year: 2013
-    journal: "MNRAS 429, 815 (paired with Russell 2023 arXiv:2301.07133)"
+    journal: "MNRAS 429, 815"
+    doi: "10.1093/mnras/sts377"
     arxiv_id: "1211.1655"
     url: "https://arxiv.org/abs/1211.1655"
     tags: [relativistic-jets, compact-objects, radiative-processes, accretion-physics]
@@ -202,7 +203,10 @@ candidates:
     method_action: merge
     target_method: "Compact-Jet Synchrotron & Lags"
     target_method_file: "methods/self_absorbed_jet_lag_inversion.md"
-    status: proposed
+    status: completed
+    survey: scouting/surveys/2013_bhxb_jet_spectral_breaks.md
+    reproduction: reproductions/2013_bhxb_jet_spectral_breaks
+    methods: [methods/self_absorbed_jet_lag_inversion.md]
 
   - slug: 2023_hadronic_jet_composition_mass_loading
     title: "Exploring the role of composition and mass-loading on the properties of hadronic jets"

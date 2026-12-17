@@ -1,0 +1,135 @@
+title: "Jet spectral breaks in black hole X-ray binaries"
+arxiv_id: "1211.1655"
+journal: "MNRAS 429, 815 (2013)"
+doi: "10.1093/mnras/sts377"
+url: "https://arxiv.org/abs/1211.1655"
+year: 2013
+authors:
+  - "David M. Russell"
+  - "Sera Markoff"
+  - "Piergiorgio Casella"
+  - "Andrew G. Cantrell"
+  - "Ritaban Chatterjee"
+  - "Rob P. Fender"
+  - "Elena Gallo"
+  - "Poshak Gandhi"
+  - "Jeroen Homan"
+  - "Dipankar Maitra"
+  - "James C. A. Miller-Jones"
+  - "Kieran O'Brien"
+  - "Tariq Shahbaz"
+tags:
+  - "relativistic-jets"
+  - "compact-objects"
+  - "radiative-processes"
+  - "accretion-physics"
+components:
+  - "astrolab.broken_powerlaw_sed"
+  - "astrolab.scale_invariant_jet"
+  - "astrolab.jet_synchrotron"
+  - "astrolab.censored_stats"
+methods:
+  - "methods/self_absorbed_jet_lag_inversion.md"
+status: "partial"
+evidence_level: "L4"
+cold_run_reference: >-
+  Observational multi-wavelength SED photometry (Fig. 1), 4U 1543-47 optical/NIR decay
+  light curves (Fig. 2), and the 13-source BHXB/NSXB jet-break catalog (Tables 1-2) are
+  observational inputs staged in reference/; external plot benchmarks
+  (fig3_to_5_vector_points.csv) are read only by verify.py and figures.py.
+scales:
+  test: {device: cpu, runtime: "0.08 s compute", memory: "147 MiB peak RSS"}
+  default: {device: cpu, runtime: "0.77 s compute", memory: "210 MiB peak RSS"}
+  paper: {device: cpu, runtime: "4.28 s compute", memory: "291 MiB peak RSS"}
+budget_note: >-
+  main.py orchestrates paper-specific ingestion of Tables 1-2, eight individual Fig. 1
+  multi-wavelength SEDs, 4U 1543-47 soft-state light-curve subtraction, three empirical
+  regressions, doubly-censored Kendall rank tests, one-zone equipartition inversions,
+  X-ray extrapolation audits, and JSON/NPZ serialization; all reusable spectral fitting,
+  compact-jet scaling, equipartition, and censored-statistics primitives live in
+  astrolab.broken_powerlaw_sed, astrolab.scale_invariant_jet, astrolab.jet_synchrotron,
+  and astrolab.censored_stats.
+summary: >-
+  Independent reproduction and physical audit of multi-wavelength synchrotron jet
+  spectral breaks across 12 black hole X-ray binaries (plus NSXB 4U 0614+09), covering
+  individual broken power-law SED fitting, soft-state disc subtraction, Heinz & Sunyaev
+  (2003) scale-invariant scaling laws, doubly-censored Kendall $\tau_K$ tests, one-zone
+  equipartition $(B_{\rm eq}, R_{\rm FAZ})$ inversion, and high-energy synchrotron
+  cooling-break constraints.
+setup: |-
+  - **Multi-wavelength BHXB sample & broken power-law SEDs (`astrolab.broken_powerlaw_sed`)**: Reconstructs radio-to-optical SEDs of the eight Fig. 1 BHXBs (`GRO J0422+32`, `A0620-00`, `XTE J1118+480`, `GS 1354-64`, `4U 1543-47`, `XTE J1550-564`, `V4641 Sgr`, `V404 Cyg`) using orthogonal-pivot log–log power-law fitting, dual Gaussian-covariance (including shared H-band joint covariance on V404 Cyg) and extreme-envelope branch intersections, GRO J0422+32 quiescence break-envelope bounds ($\alpha_{\rm thin} \in [-1.0, -0.4]$), direct broken power-law fitting, and 4U 1543–47 soft-state exponential disc decay subtraction ($m_{\rm disc}(t) = m_0 + k t$, $f_{\rm disc} = 10^{-0.4(m_{\rm extrap} - m_{\rm obs})}$ across $B, V, I, J, K$ on MJD 52490). For A0620–00 quiescence we fit the radio–mid-IR single power law ($\alpha_{\rm thick} = +0.195 \pm 0.011$) while retaining the Table 2 / Maitra et al. (2011) break constraint ($14.09 \pm 0.17$).
+  - **Scale-invariant compact-jet theory (`astrolab.scale_invariant_jet`)**: Evaluates Heinz & Sunyaev (2003) / Falcke & Biermann (1995) exponents across $p \in [2, 3]$ and $\alpha_{\rm thick} \in [0, 0.5]$ under both the fixed-$p=2$ luminosity scaling of Russell et al. (2013) Eq. (7) and the general arbitrary-$p$ Heinz & Sunyaev (2003) form ($L_\nu \propto \dot{m}^{[2p+13-(p+6)\alpha]/[2(p+4)]} M_{\rm BH}^{[2p+13+(p+2)\alpha]/[2(p+4)]}$), covering radiatively inefficient ($L_{\rm X} \propto \dot{m}^2$), radiatively efficient ($L_{\rm X} \propto \dot{m}$, indirect $1.28\text{–}1.29 \pm 0.19$ vs. direct $1.25 \pm 0.17$), truncated-disc ($R_{\rm FAZ} \propto L_{\rm X}^{-1/3}$), and variable radiative-efficiency ($\eta \propto \dot{m}^\beta$) jets:
+
+      $$
+      \nu_{\rm b} \propto \dot{m}^{\frac{p+6}{2(p+4)}}\,M_{\rm BH}^{-\frac{p+2}{2(p+4)}}, \qquad
+      L_{\nu,\rm jet} \propto \dot{m}^{\frac{17}{12} - \frac{2\alpha_{\rm thick}}{3}}\,M_{\rm BH}^{\frac{17}{12} + \frac{\alpha_{\rm thick}}{3}}
+      $$
+
+  - **Global regressions, censored rank tests & one-zone equipartition (`astrolab.censored_stats`, `astrolab.jet_synchrotron`)**: Replicates all three Table 2 OLS regressions (Eq. 13, Fig. 4a, Fig. 4b) with 2,000-trial bootstrap errors, extends the global $\nu_{\rm b}$ test across all 15 epochs (11 distinct BHXBs) with measured $L_{\nu,\rm jet}$ (`11` detections + `4` $\nu_{\rm b}$ upper/lower limits, excluding the two GX 339–4 rows with lower limits on $L_{\nu,\rm jet}$) via doubly-censored Kendall $\tau_K$ (400 MC draws $\times$ 4,000 permutations), and inverts first-principles one-zone equipartition $(B_{\rm eq}, R_{\rm FAZ})$ satisfying $B_{\rm eq} \propto \nu_{\rm b} L_{\nu,\rm b}^{-2/(2p+13)}$ ($= \nu_{\rm b} L_{\nu,\rm b}^{-1/9}$ at $p = 2.5$). Equipartition Monte Carlo quantiles propagate independent $(\log\nu_{\rm b}, L_{\nu,\rm jet})$ draws (with relative $L_{\nu,\rm jet}$ dispersion capped at `0.8`) at fixed Table 1 midpoint masses/distances (using range midpoints for `GS 1354-64`, `GX 339-4`, and `XTE J1752-223`) and fixed per-epoch $p$.
+  - **X-ray extrapolation & cooling-break inversion (`astrolab.broken_powerlaw_sed`)**: Compares exact analytical $2\text{–}10\,\mathrm{keV}$ synchrotron integrals ($\alpha_{\rm thin} = -0.8$) against a $5\times$ bolometric geometric-midpoint convention consistent with Fig. 5, and monotonically inverts the model-dependent maximum allowed cooling-break energy $E_{\rm cool}$ ($\Delta\alpha = -0.5$) above which the jet steepens so it does not overshoot observed $L_{\rm X}$.
+description: |-
+  ### Key Quantitative Comparison vs. Russell et al. (2013)
+
+  | Observable / Benchmark | Russell et al. (2013) | This Reproduction (`default`) | Agreement / Finding |
+  |---|---|---|---|
+  | Eq. (13) $\nu_{\rm b}$ vs. $L_{\nu,\rm jet}$ slope (11 det epochs / 8 BHs) | $0.05 \pm 0.11$ | $0.055 \pm 0.114$ (boot $\pm 0.138$) | Exact ($0.04\sigma$); 15-epoch $\tau_K$ point $+0.31$ (MC mean $+0.28$, $p = 0.161$) |
+  | Fig. 4a $L_{\nu,\rm jet}$ vs. $L_{\rm X}/L_{\rm Edd}$ slope (15 epochs / 11 BHs) | $0.56 \pm 0.05$ | $0.557 \pm 0.054$ (boot $\pm 0.051$) | Exact ($0.06\sigma$); $\tau_K$ point $+0.73$ (MC mean $+0.65$, $p = 2.5\times 10^{-4}$) |
+  | Fig. 4b $\nu_{\rm b} L_{\nu,\rm jet}$ vs. $L_{\rm X}$ slope (6 bright epochs / 4 BHs) | $0.53 \pm 0.01$ | $0.532 \pm 0.007$ (boot $\pm 0.021$) | Exact ($0.20\sigma$); $L_{\rm jet} = L_{\rm X}$ cross at $10^{32.96}\,\mathrm{erg\,s^{-1}}$ |
+  | Individual Fig. 1 SED breaks ($\log_{10}\nu_{\rm b}$) | J1118 `13.43`, 4U 1543 `13.98`, J1550 `13.68`, V404 `14.26`, GRO `12.94±0.63` | `13.40`, `14.02`, `13.62`, `14.28`, `12.94±0.63` | All within $0.003\text{–}0.060\,\mathrm{dex}$; V404 shared-H $\sigma=0.016\,\mathrm{dex}$, no-IR shift $0.60\,\mathrm{dex}$ |
+  | 4U 1543–47 soft-state disc fraction ($B,V,I,J,K$) | `76%, 72%, 58%, 35%, 17%` | `69.2%, 63.8%, 52.2%, 38.4%, 18.7%` | Strictly monotone wavelength trend; max $\Delta = 8.2$ percentage points |
+  | One-zone equipartition $B_{\rm eq}, R_{\rm FAZ}$ (11 epochs / 8 BHs) | $\sim 1\text{–}5\times 10^4\,\mathrm{G}$, $\sim 10^2\,r_g$ | $2.2\times 10^3\text{–}1.3\times 10^5\,\mathrm{G}$, $11\text{–}7135\,r_g$ | Exact $B_{\rm eq} \propto \nu_{\rm b}^{1.000} L_{\nu,\rm b}^{-1/9}$ at $p=2.5$; $\tau$/flux closure $<2\times 10^{-14}$ |
+  | $3\text{–}30\,M_\odot$ BH-mass scatter (Eq. 6 check) | Quoted `5.5×` (`0.7 dex`) | Exact HS03 `2.15–2.28×` (`0.33–0.36 dex`) | Printed Eq. (6) omits factor `2` in denominator (`5.18×`); general HS03 Eq. 10 is $0.546 \pm 0.075$ |
+  | Fig. 4b Eddington constant & GRO J0422 $L_{\rm X}$ | Undisclosed $L_{\rm Edd}$; §2.1 $2.3\times 10^{31}$ | $C_{\rm Edd} = 1.38\times 10^{38}$ ($+9.8\%$ vs. pure H) | 1-to-1 match on all 12 Fig. 4b points to $0.0054\,\mathrm{dex}$; GRO table/prose $1.68\times$ |
+  | Fig. 5 jet X-ray prediction & cooling break $E_{\rm cool}$ | Model-dependent UV (quies.) $\to$ X-ray ($10^{-3}\,L_{\rm Edd}$) | GRO $<8.8\,\mathrm{eV}$, A0620 no cooling soln at $E_{\rm cool}\ge E_{\rm b}$, J1118/4U 1543 $<2.3\text{–}3.2\,\mathrm{keV}$ | Consistent with $5\times$ bolometric midpoint ($5.53\times$ above direct $2\text{–}10\,\mathrm{keV}$; 11 det match to $0.0048\,\mathrm{dex}$) |
+
+  ### Independent Verification (`verify.py`, 10/10 passed)
+
+  | Check | Scope | Verified Result |
+  |---|---|---|
+  | `V01` | HS03 exponent algebra, Eq. (6) & general-$p$ check | Eq. 10 $0.5346 \pm 0.0808$ (HS03-gen $0.5456 \pm 0.0751$), Eq. 11 $-0.2313 \pm 0.0208$, Eq. 6/HS03 $= 2.000000$, $\beta = 11.917$ |
+  | `V02` | First-principles `equipartition_jet_base` & closure | All 12 $(B_{\rm eq}, R_{\rm FAZ}, R/r_g, \gamma_{\rm char})$ rebuilt `max_rel = 0.0`, Rybicki–Lightman $\tau$/flux closure $<2\times 10^{-14}$ |
+  | `V03` | Broken power-law intersection & smooth limit | $\nu_{\rm b}$ err $7.4\times 10^{-16}$, $s=400$ peak at $\nu_{\rm b}$ matches $1-2^{-1/400} = 1.731\times 10^{-3}$, $s=10^{308}$ diff $0$ |
+  | `V04` | Individual Fig. 1 BHXB SED fits vs. Table 2 | All-9 raw-CSV + 16-corner envelope rebuild err $2.85\times 10^{-11}$, $\max\lvert\Delta\log\nu_{\rm b}\rvert = 0.060\,\mathrm{dex}$, GRO `12.943±0.630`, V404 $\sigma_{\rm joint}=0.0158 < 0.0284$ |
+  | `V05` | 4U 1543–47 soft-state exponential disc subtraction | Direct light-curve rebuild err $3.0\times 10^{-11}$, monotone $B \to K$ (`69.2%` to `18.7%`), $\max\Delta = 8.2$ pp |
+  | `V06` | All 3 Table 2 empirical OLS regressions | Rebuilt slopes/errs/intercepts/RMS `err = 4.5e-16`; exact match to Eq. 13, Fig. 4a, Fig. 4b |
+  | `V07` | Doubly-censored Kendall $\tau_K$ (15 epochs / 11 BHs) | Table 2 & exact MC/perm rebuild `err = 0.0`; $\tau(\nu_{\rm b}, L_\nu) = +0.307$ (MC $+0.278, p=0.161$); $\tau(L_\nu, L_{\rm X}) = +0.731$ (MC $+0.655, p=0.0002$) |
+  | `V08` | External Fig. 4b 1-to-1 vector match & GRO J0422 | 12-pt 1-to-1 max distance $0.0054\,\mathrm{dex}$ at $1.38\times 10^{38}$; GRO ratio $1.682\times$ |
+  | `V09` | Fig. 5 X-ray convention & all-13 $E_{\rm cool}$ checks | Rebuilt err `0.0`, `quad` err $4.7\times 10^{-16}$, 1-to-1 11-det max $0.0048\,\mathrm{dex}$, all-13 $E_{\rm cool}$ rt $1.3\times 10^{-14}$ |
+  | `V10` | Scale convergence (`test` vs. `default`) & 43-key schema | Deterministic `diff = 0.00e+00`, `boot_std_diff = 0.0109`, `43/43` exact shapes/finiteness |
+caveats:
+  - "Partial scope (`partial / L4`): 11 of the 19 Table 2 rows originate from external literature SEDs (`ref_id=2..9`: `A0620-00` quiescence from Maitra et al. 2011, `XTE J1550-564` 2003, five `GX 339-4` epochs, `XTE J1752-223`, `MAXI J1836-194`, `Cyg X-1`, and `4U 0614+09`). Among the eight newly analyzed Table 2 rows (`ref_id=1`), five jet breaks/envelopes (`groj0422_q`, `xtej1118_00`, `4u1543_02`, `xtej1550_00`, `v404_89`) and two lower limits (`gs1354_97`, `v4641_03`) are reconstructed independently from Fig. 1 SEDs (plus Fig. 2 disc subtraction for `4U 1543-47`), while `xtej1118_05` (MJD 53386, where Russell et al. 2013 combined the radio SED with the variable NIR component of Hynes et al. 2006) and `a0620_q` have their radio/radio–mid-IR branches re-fitted with Table 2 break frequencies adopted."
+  - "Published Eq. (6) factor-of-two typo: Russell et al. (2013) Eq. (6) writes $\\nu_{\\rm b} \\propto M_{\\rm BH}^{-(p+2)/(p+4)}$, omitting the factor of `2` in the denominator of Heinz & Sunyaev (2003) Eq. (14) ($\\nu_{\\rm b} \\propto M_{\\rm BH}^{-(p+2)/[2(p+4)]}$). Their Eq. (9) and Eq. (11) (`-0.23 ± 0.02`) use the exact HS03 exponent, whereas §3.2.3 uses the printed Eq. (6) to quote a $5.5\\times$ ($0.7\\,\\mathrm{dex}$) scatter across $3\\text{–}30\\,M_\\odot$ rather than the exact $2.15\\text{–}2.28\\times$ ($0.33\\text{–}0.36\\,\\mathrm{dex}$). Separately, Eq. (7) fixes $p=2$ in the monochromatic luminosity scaling; retaining general $p\\in[2,3]$ in Heinz & Sunyaev (2003) shifts Eq. (10) slightly from $0.535\\pm0.081$ to $0.546\\pm0.075$."
+  - "Undisclosed Fig. 4b & Fig. 5 conventions: Fig. 4b adopts $L_{\\rm Edd} = 1.38\\times 10^{38}(M_{\\rm BH}/M_\\odot)\\,\\mathrm{erg\\,s^{-1}}$ ($+9.8\\%$ above pure hydrogen $1.257\\times 10^{38}$) and plots GRO J0422+32 at $3.87\\times 10^{31}\\,\\mathrm{erg\\,s^{-1}}$ ($1.68\\times$ above §2.1 prose $2.3\\times 10^{31}\\,\\mathrm{erg\\,s^{-1}}$). Fig. 5 is consistent with plotting $5 \\times L_\\nu(\\sqrt{2\\times 10}\\,\\mathrm{keV})\\,\\Delta\\nu_{2\\text{–}10} / L_{\\rm Edd}$, sitting $5.53\\times$ above a direct $2\\text{–}10\\,\\mathrm{keV}$ synchrotron integral (a $5\\times$ bolometric factor times a $1.107\\times$ geometric-midpoint box factor). Under $\\alpha_{\\rm thin}=-0.8$ and $\\Delta\\alpha=-0.5$, A0620–00 quiescence has no cooling-break solution at $E_{\\rm cool} \\ge E_{\\rm b} = 0.51\\,\\mathrm{eV}$ (still overshooting $L_{\\rm X}$ by $5.46\\times$), requiring a steeper $\\alpha_{\\rm thin}$ or an exponential high-energy cutoff, while epochs shown at $10\\,\\mathrm{keV}$ have no required upper bound at their catalog inputs (note that for lower-limit source `V4641 Sgr`, raising the true $\\nu_{\\rm b}$ by $1.25\\times$ above its lower limit would yield a finite $E_{\\rm cool} \\lesssim 6\\,\\mathrm{keV}$ upper bound)."
+  - "Censored rank correlation nuance: retaining all four $\\nu_{\\rm b}$ upper/lower limits across the 15 epochs (11 distinct BHXBs) with measured $L_{\\nu,\\rm jet}$ (excluding `gx339_10c/d` whose $L_{\\nu,\\rm jet}$ values are lower limits) gives point/MC-mean $\\tau_K(\\nu_{\\rm b}, L_{\\nu,\\rm jet}) = +0.31/+0.28$ ($p = 0.161$, null) and $\\tau_K(\\nu_{\\rm b}, L_{\\rm X}/L_{\\rm Edd}) = +0.43/+0.37$ ($p = 0.061$, marginal $<2\\sigma$), confirming no tight global $\\nu_{\\rm b}$–luminosity relation despite strong $L_{\\nu,\\rm jet}$–$L_{\\rm X}$ coupling ($\\tau_K = +0.73/+0.65, p = 2.5\\times 10^{-4}$). Because several BHXBs contribute multiple epochs, permutation $p$-values assume approximate epoch-level exchangeability."
+paper_scale: >-
+  The full 19-epoch catalog, all eight Fig. 1 multi-wavelength SEDs, 4U 1543-47 decay
+  light curves, 2,000 bootstrap regressions, 400 x 4,000 doubly-censored Kendall
+  permutations, and 1,000-draw equipartition Monte Carlo inversions execute at our
+  default scale in 0.77 s on a single CPU core; paper scale increases sampling to
+  5,000 bootstraps and 1,000 x 10,000 permutations in 4.28 s to verify convergence.
+references:
+  - path: reference/table1_sources.csv
+    source: "Russell et al. (2013), MNRAS 429, 815 (arXiv:1211.1655) Table 1 (12 BHXBs + NSXB 4U 0614+09 distances, masses, extinctions)"
+  - path: reference/table2_jet_breaks.csv
+    source: "Russell et al. (2013), MNRAS 429, 815 (arXiv:1211.1655) Table 2 (19 jet-break constraints across 13 X-ray binaries)"
+  - path: reference/fig1_sed_points.csv
+    source: "Vector photometry extracted from arXiv:1211.1655 gnuplot PostScript source files for all 8 Fig. 1 BHXBs"
+  - path: reference/fig2_4u1543_lc.csv
+    source: "Vector optical/NIR decay light curves extracted from arXiv:1211.1655 4u1543-lc.ps (Buxton & Bailyn 2004 data plotted in Fig. 2)"
+  - path: reference/fig3_to_5_vector_points.csv
+    source: "External verification benchmarks extracted from arXiv:1211.1655 Figs. 3-5 gnuplot PostScript files (read strictly by verify.py and figures.py)"
+outputs:
+  - target: "Figures 1 & 2 (Individual BHXB broken power-law SEDs and 4U 1543-47 soft-state disc subtraction)"
+    path: outputs/figures/fig1_individual_seds_and_disc_subtraction.png
+  - target: "Figure 3 (Global jet break frequency vs. jet and X-ray luminosities and BH-mass scatter)"
+    path: outputs/figures/fig2_break_frequency_vs_luminosity.png
+  - target: "Figure 4 & Equipartition (Jet break luminosity correlations and first-principles B_eq, R_FAZ)"
+    path: outputs/figures/fig3_luminosity_correlations_and_equipartition.png
+  - target: "Figure 5 & Cooling Break (Predicted X-ray jet luminosity, model-dependent cooling-break bounds, and scale ratios)"
+    path: outputs/figures/fig4_xray_prediction_cooling_break_and_audit.png
+  - target: "Numerical results archive"
+    path: outputs/results.npz
+  - target: "Summary metrics and audit ledgers"
+    path: outputs/summary.json
+  - target: "Independent 10-check verification report"
+    path: outputs/verification.json

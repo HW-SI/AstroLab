@@ -1,0 +1,20 @@
+epoch_id,source,mjd,kind,radio_track,alpha_thick,alpha_thick_err,alpha_thick_limit,alpha_thin,alpha_thin_err,log_nub_hz,log_nub_err,nub_limit,l_nu_jet,l_nu_jet_err,l_nu_limit,lx_ledd,lx_ledd_err,ref_id
+groj0422_q,GRO J0422+32,quies,BH,faint,0.5,nan,upper,-0.7,0.3,12.94,0.63,det,1.18e+18,7.8e+17,det,7.06e-08,2.67e-08,1
+a0620_q,A0620-00,quies,BH,bright,0.19,0.01,det,-0.7,0.2,14.09,0.17,det,5.01e+17,1.04e+17,det,6.6e-09,1.7e-09,2
+xtej1118_00,XTE J1118+480,51649,BH,faint,0.47,0.03,det,-1.38,0.08,13.43,0.09,det,1.06e+21,3.5e+20,det,0.00133,0.00025,1
+xtej1118_05,XTE J1118+480,53386,BH,faint,0.53,0.02,det,-0.83,0.04,12.65,0.08,det,6.11e+20,1.37e+20,det,0.00107,0.0002,1
+gs1354_97,GS 1354-64,50772-4,BH,bright,-0.22,0.21,det,nan,nan,14.13,nan,lower,6.19e+21,4.55e+21,det,0.553,0.447,1
+4u1543_02,4U 1543-47,52490,BH,bright,0.08,0.03,det,-0.83,0.12,13.98,0.22,det,6.45e+20,2.69e+20,det,0.00178,0.00047,1
+xtej1550_00,XTE J1550-564,51697,BH,faint,0.36,0.11,det,-1.26,0.09,13.68,0.33,det,1.05e+21,8.5e+20,det,0.0045,0.00148,1
+xtej1550_03,XTE J1550-564,52750-1,BH,faint,nan,nan,none,nan,nan,14.39,nan,upper,4.58e+20,2.5e+20,det,0.0169,0.0055,3
+gx339_97,GX 339-4,50648,BH,bright,0.08,0.08,det,nan,nan,14.26,0.12,det,1.77e+21,1.35e+21,det,0.0623,0.0562,4
+gx339_10a,GX 339-4,55266a,BH,bright,0.29,0.02,det,-0.73,0.24,13.65,0.24,det,1.93e+22,1.49e+22,det,0.312,0.281,5
+gx339_10b,GX 339-4,55266b,BH,bright,0.29,0.02,det,-0.73,0.24,13.68,0.26,det,1.91e+22,1.47e+22,det,0.312,0.281,5
+gx339_10c,GX 339-4,55266c,BH,bright,0.29,0.02,det,-0.73,0.24,13.13,nan,upper,4.53e+21,nan,lower,0.312,0.281,5
+gx339_10d,GX 339-4,55266d,BH,bright,0.29,0.02,det,-0.73,0.24,13.95,nan,lower,2.06e+21,nan,lower,0.312,0.281,5
+xtej1752_10,XTE J1752-223,55378,BH,faint,nan,nan,none,-1.0,0.3,14.26,nan,upper,9e+19,8.46e+19,det,0.0012,0.00087,6
+v4641_03,V4641 Sgr,52857,BH,bright,-0.16,0.01,det,nan,nan,14.67,nan,lower,5.58e+21,5.07e+21,det,0.0807,0.0705,1
+maxij1836_11,MAXI J1836-194,55844-5,BH,unknown,nan,nan,none,-0.68,0.02,13.4,nan,upper,nan,nan,none,nan,nan,7
+cygx1_05,Cyg X-1,53513,BH,faint,0.01,0.02,det,nan,nan,13.45,0.02,det,7.1e+19,1.73e+19,det,0.00747,0.00165,8
+v404_89,V404 Cyg,47728-9,BH,bright,0.39,0.1,det,-0.89,0.11,14.26,0.06,det,1.24e+21,2.6e+20,det,0.0191,0.0015,1
+4u0614_06,4U 0614+09,54038-42,NS,ns,0.03,0.04,det,-0.47,0.15,13.33,0.24,det,4.62e+18,2.09e+18,det,0.0205,0.0063,9

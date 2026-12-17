@@ -65,6 +65,8 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
         "transport_1d",
         "thin_shell_bubble",
         "leptonic_bubble",
+        "broken_powerlaw_sed",
+        "scale_invariant_jet",
         "jet_synchrotron",
         "jet_thermodynamics",
         "jet_mass_loading",
