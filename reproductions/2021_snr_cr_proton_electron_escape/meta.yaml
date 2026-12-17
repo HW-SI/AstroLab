@@ -1,0 +1,128 @@
+title: "Cosmic ray protons and electrons from supernova remnants"
+arxiv_id: "2103.02375"
+journal: "A&A 650, A62 (2021)"
+url: "https://arxiv.org/abs/2103.02375"
+year: 2021
+authors:
+  - "Pierre Cristofari"
+  - "Pasquale Blasi"
+  - "Damiano Caprioli"
+tags:
+  - "supernova-remnants"
+  - "cosmic-rays"
+  - "particle-acceleration"
+  - "particle-transport"
+  - "radiative-processes"
+  - "differential-equations"
+components:
+  - "astrolab.spherical_blast_wave"
+  - "astrolab.diffusive_shock_acceleration"
+  - "astrolab.momentum_characteristics"
+  - "astrolab.cr_kinematics"
+  - "astrolab.leptonic_radiation"
+methods:
+  - "methods/thin_disk_cr_transport.md"
+status: "partial"
+evidence_level: "L4"
+scales:
+  test: {device: cpu, runtime: "5.0 s compute", memory: "95 MiB peak RSS"}
+  default: {device: cpu, runtime: "20.5 s compute", memory: "110 MiB peak RSS"}
+  paper: {device: cpu, runtime: "84.0 s compute", memory: "150 MiB peak RSS"}
+budget_note: >-
+  main.py runs strictly cold without reading outputs/ or reference/. It solves
+  corrected Truelove-McKee (Type Ia) and thin-shell 3-zone circumstellar (Type II,
+  Type II*) shock trajectories, audits all four magnetic-field amplification
+  prescriptions against Vink (2012) (both exact self-consistent I(alpha) and Fig. 1
+  fixed-I branches), solves implicit Bell p_max,p(t) and exact residence-time-weighted
+  radiative/age electron p_max,e(t), integrates exact closed-form Lagrangian
+  characteristic maps and Jacobians in O(N_t) across three downstream magnetic-field
+  histories (current shock field, adiabatic flux freezing, frozen injection field),
+  accumulates both downstream cooled and upstream escaping channels for protons and
+  electrons across alpha=(4.0, 4.3), and runs built-in grid-convergence and
+  particle-number conservation audits.
+summary: >-
+  Independent cold-run reproduction and mathematical audit of time-dependent
+  supernova remnant shock evolution, cosmic-ray-driven magnetic field amplification,
+  diffusive shock acceleration, and cumulative proton vs. synchrotron-cooled electron
+  escape spectra from Cristofari, Blasi & Caprioli (2021).
+setup: |-
+  - **Spherical SNR shock kinematics (`astrolab.spherical_blast_wave`)**: Type Ia shocks ($E_{\mathrm{SN}} = 10^{51}\,\mathrm{erg}$, $M_{\mathrm{ej}} = 1\,M_\odot$, $n_0 = 1\,\mathrm{cm}^{-3}$, $m = 1.27\,m_p$) follow the mathematically corrected Truelove–McKee smooth transition ($R_0 = (3 M_{\mathrm{ej}} / 4\pi m n_0)^{1/3} = 1.9666\,\mathrm{pc}$, $t_c = 241.41\,\mathrm{yr}$, $\lambda_{\mathrm{FE}} = 4/7$, $\lambda_{\mathrm{ST}} = 2/5$, $a = -5$) with exact analytic velocity $v_{\mathrm{sh}}(t) = dR_{\mathrm{sh}}/dt$ and self-consistent radiative cooling onset $t_{\mathrm{rad}} = 16.465\,\mathrm{kyr}$ (alongside fixed $20\,\mathrm{kyr}$ and $80\,\mathrm{kyr}$ late-time runs). Core-collapse Type II ($M_{\mathrm{ej}} = 5\,M_\odot$, $\dot{M} = 10^{-5}\,M_\odot\,\mathrm{yr}^{-1}$) and energetic Type II\* ($E_{\mathrm{SN}} = 5\times 10^{51}\,\mathrm{erg}$, $M_{\mathrm{ej}} = 1\,M_\odot$, $\dot{M} = 10^{-4}\,M_\odot\,\mathrm{yr}^{-1}$) shocks evolve via exact Ostriker–McKee / Ptuskin–Zirakashvili thin-shell integration across the three-zone circumstellar medium (RSG wind $\to$ wind-blown bubble $\to$ ISM).
+
+  - **CR pressure normalization, magnetic field amplification & maximum momenta (`astrolab.diffusive_shock_acceleration`)**: Normalizes instantaneous DSA spectra via $\frac{4\pi}{3}\int p^3 v f\,dp = \xi_{\mathrm{CR}}\rho v_{\mathrm{sh}}^2$ ($\xi_{\mathrm{CR}} = 0.1$, $p_{\min} = 3 m_p v_{\mathrm{sh}}$, $\alpha \in \{4.0, 4.3\}$, $r = 4$, $r_B = \sqrt{11}$). Evaluates Bell non-resonant hybrid saturation ($Q_2 \propto v_{\mathrm{sh}}^{7-\alpha}/I$), Amato–Blasi resonant ($\propto v_{\mathrm{sh}}$), and Morlino–Caprioli modified resonant ($\propto v_{\mathrm{sh}}^2$) fields with $B_0 = 3\,\mu\mathrm{G}$ floor; solves the implicit Bell proton maximum momentum Eq. (12) in $\ln X$ and exact closed-form residence-time-weighted radiative/age balance for $p_{\max,e}(t)$.
+
+  - **Exact Lagrangian cooling characteristics & two-channel cumulative release (`astrolab.momentum_characteristics`)**: Evolves downstream trapped particles under $\dot{p} = p\,\dot{\mathcal{L}}/\mathcal{L} - b(s, t) p^2$ ($\mathcal{L}(s,t) = (\rho_{\mathrm{down}}(s)/\rho_{\mathrm{down}}(t))^{1/3}$, Thomson synchrotron + CMB IC cooling) via the exact closed-form characteristic map and phase-space Jacobian
+
+      $$
+      p = \frac{\mathcal{L}\,p'}{1 + J p'}, \qquad p' = \frac{p}{\mathcal{L} - J p}, \qquad \frac{\partial p'}{\partial p} = \frac{\mathcal{L}}{(\mathcal{L} - J p)^2},
+      $$
+
+      with $J(t \to T) = \int_t^T b(s,t)\,\mathcal{L}(s,t)\,ds$ evaluated in $O(N_t)$ across three downstream field histories (current post-shock field $B_2(s)$, adiabatic flux freezing $B_2(t)\mathcal{L}^2$, and frozen injection field $B_2(t)$). Combines downstream release $N_{\mathrm{loss}}(p)$ with upstream Caprioli et al. (2009) free-escape flux $N_{\mathrm{esc}}(p)$ (suppressed for electrons during radiative-limited phases) to obtain $N_{\mathrm{tot}} = N_{\mathrm{loss}} + N_{\mathrm{esc}}$, local slopes $q(p) = -d\ln N/d\ln p$, and $\Delta q(p) = q_e - q_p$.
+
+  - **Variable legend**: $R_{\mathrm{sh}}, v_{\mathrm{sh}}$ shock radius and velocity, $Q_2 = B_2^2/(8\pi\rho)$ downstream specific magnetic energy, $I(\alpha)$ dimensionless CR pressure integral, $p_{\max,p}, p_{\max,e}$ instantaneous maximum momenta, $\mathcal{L}(T,t)$ adiabatic momentum scaling factor, and $\Delta q = q_e - q_p$ proton–electron spectral slope difference.
+description: |-
+  ### Key Quantitative Comparison vs. Cristofari, Blasi & Caprioli (2021)
+
+  | Observable / Audit Benchmark | Paper Target / Published Value | This Work (`default`, nominal `800 x 360`) | Status / Audit Note |
+  |---|---:|---:|---|
+  | Type Ia characteristic scales Eq. (23) | Corrected $R_0 = 1.9666\,\mathrm{pc}$, $t_c = 241.41\,\mathrm{yr}$ | `1.9666 pc`, `241.41 yr`, $t_{\mathrm{rad}} = 16.465\,\mathrm{kyr}$ | Fixes 3 printing typos in Eq. (23); $dR/dt$ matches $v_{\mathrm{sh}}$ to `2.7e-7` |
+  | Fig. 1 downstream $B_2^2/(8\pi\rho)$ curves | Slopes `3.0, 2.7, 2.0, 1.0` (`vink.pdf`) | Max slope err `4.4e-16`; Fig. 1 fixed-$I$ match `6.9e-4` | Exact Eq. (1) has $\max I(4.3) = 4.4677 < 6.6667$ implied by Fig. 1; Eq. (11) hybrid PIC slope `1.0` also audited |
+  | Eq. (13) $p_{\max,p}(B_1)$ rewrite | Printed prefactor `4/10` | Exact ratio `4.000000x` vs Eq. (12) | Correct algebraic prefactor is `1/10` |
+  | Characteristic map & Jacobian vs DOP853 | Exact solution of $\dot{p} = p\dot{\mathcal{L}}/\mathcal{L} - b p^2$ | Max ODE rel err `3.2e-10` ($p$), `6.5e-10` (Jacobian) | Verified across all 3 $B_d$ histories; fixes flipped signs & extra factor of $c$ in Eq. (19) |
+  | Downstream particle-number conservation | Exact $\int 4\pi p^2 N_{\mathrm{loss}} dp + N_{\mathrm{out}} = N_{\mathrm{inj}}$ | Probe: ad `1.2e-14`, rad `1.1e-14`, 41.5%-out `9.9e-5`; Prod. Ia $p$: 45.3%-out `6.9e-5` | Audited independently on both synthetic probes and the real Type Ia ($\alpha=4.0$) production proton spectrum |
+  | Fig. 2 cumulative protons (all 6 curves) | Vector PDF `tot` (Ia, II, II\*; $\alpha=4, 4.3$) | `[30, 0.7 p_ref,max]` uniform median `0.002–0.016 dex` (raw `<= 0.037 dex`) | Exact Caprioli escape identity verified to `5.8e-5` |
+  | Fig. 3 cumulative electrons (all 6 curves) | Vector PDF `tot` (Ia, II, II\*; $\alpha=4, 4.3$) | `[30, 1000] m_p c` median `0.001–0.015 dex` | High-energy cutoff cliff depends on CSM & late-$B$ closure (extreme slopes clipped at panel ceiling `q=5.5`) |
+  | Fig. 4 slope difference $\Delta q(100\,m_p c)$ | Ia ($\alpha=4$): Bell `0.0006`, Mod `0.376` | Bell `0.0004`, Mod `0.121` (`0.203` frozen-$B_2$) | All 6 Bell branches within `<= 0.027` (`0.0264`) of Fig. 4; `5/6` satisfy $\Delta q_{\mathrm{mod}}(100) > \Delta q_{\mathrm{bell}}(100)$ (II\* $\alpha=4$ pre-break near zero `0.0016` vs `0.0051`; Ia $\alpha=4.3$ Bell `0.0627`); `6/6` match peak ordering on `[30, 2000] m_p c` |
+  | Fig. 5 late-time Type Ia ($\alpha=4.3$) | 20 vs. 80 kyr across 3 $B$-models | `[30, 200] m_p c`: shape-only `0.0041` (Bell) / `0.045` (all); shared-Bell `0.0087` (B+R) / `0.183` (Mod) dex | Model strictly preserves `mod < bell+res < bell` and `80 kyr < 20 kyr` (published Mod curve has `p^4 N_e(300)/p^4 N_e(30) = 0.168` at 20 kyr vs `0.170` at 80 kyr) |
+
+  - **Reproduced to L4 (exact / independent physics)**: Corrected Type Ia Truelove–McKee kinematics and radiative cooling onset, exact Ostriker–McKee / Ptuskin–Zirakashvili thin-shell blast waves (verified on exact uniform $t^{2/5}$ and wind $t^{2/3}$ limits), exact CR pressure normalization and $I(\alpha)$ bounds, all Fig. 1 magnetic-field scalings plus Eq. (11) hybrid-PIC scaling, implicit Bell $p_{\max,p}(t)$ roots, exact residence-time-weighted electron $p_{\max,e}(t)$, exact Lagrangian characteristic maps & Jacobians verified against DOP853 variational ODEs to `< 1e-9`, probe and production-spectrum downstream particle-number conservation (`6.9e-5` at `45.3%` outflow on Type Ia protons), exact upstream Caprioli+2009 escape identity (`5.8e-5`), and `[30, 0.7 p_ref,max]` Fig. 2 cumulative proton spectra (`0.002–0.016 dex` uniform median, `<= 0.037 dex` raw across all 6 curves).
+  - **Modeled with documented closure sensitivity (partial)**: High-energy electron cutoff tails (Fig. 3), exact amplitude of $\Delta q(p)$ under modified resonant amplification (Fig. 4, including Type II\* $\alpha=4$ near-zero pre-break $\Delta q(100)$ and Type Ia $\alpha=4.3$ Bell $\Delta q(100) = 0.0627$), and late-time 20 vs. 80 kyr Type Ia electron cutoff profiles (Fig. 5, where shared-Bell normalization gives `0.172–0.183 dex` on modified resonant vs. `0.039–0.045 dex` shape-only), with targeted sensitivity branches (`flux_freezing`, `frozen_injection`, uncompressed ambient floor, uncapped $p_{\max,e}$, and self-consistent $t_{\mathrm{rad}}$) evaluated on Type Ia $\alpha=4.0$ alongside CSM wind-budget bounds without tuning to `reference/`.
+  - **Not reproduced**: Non-linear CR back-reaction on shock compression $r(t)$ or CR-extended radiative-phase (PDS) hydrodynamics, self-similar wind ejecta-dominated-to-thin-shell stitching, ion-neutral damping, downstream Richtmyer–Meshkov MHD turbulence simulations, and Galactic propagation fits to AMS-02 / DAMPE / CALET data.
+caveats:
+  - "Partial scope — under-specified late-time closure details: while all 6 Fig. 2 proton spectra match lossless vector curves within `0.002–0.016 dex` on `[30, 0.7 p_ref,max]` (`<= 0.037 dex` raw vertices) and all 6 Fig. 3 electron spectra match within `0.001–0.015 dex` on `[30, 1000] m_p c`, the paper does not publish exact ambient CSM bubble parameters (`n_0`, `L_36`, `t_Myr`, `T_b`, wind lifetime cap) for Type II/II*, the exact downstream magnetic-field parcel history `B_d(s, t)`, or whether `p_max,e <= p_max,p` is enforced. Consequently, modified-resonant `Delta q(100)` for Type Ia (`alpha=4`) reaches `0.121` (current field) / `0.203` (frozen injection field) vs. `0.376` in Fig. 4, shared-Bell Fig. 5 modified-resonant residual is `0.172–0.183 dex` (`0.039–0.045 dex` shape-only), and at `100 m_p c` Type Ia `alpha=4.3` Bell reaches `0.0627` while Type II* `alpha=4.0` sits pre-break near zero (`0.0051` Bell vs `0.0016` Mod); across `[30, 2000] m_p c` all 6/6 branches reproduce the core physical conclusion of strong late-time modified-resonant steepening over Bell."
+  - "Three primary equation printing errors audited and corrected: Eq. (19) flips the sign of the adiabatic term relative to Eq. (20) (`L` decreases with time, so forward cooling is `+p (dL/dt)/L < 0`), prints a `+` sign on synchrotron losses, and includes an extra factor of `c` (energy-loss rather than momentum-loss dimensions); Eq. (23) places `m` in the numerator of `R_0`, prints `-1/a` on `R_sh` (causing contraction for `a=-5`), and prints a non-derivative formula for `v_sh`; Eq. (13) prints `4/10` instead of `1/10` (a `4.0x` factor relative to Eq. 12). In addition, following the paper's normalization of `A(t)` via Eq. (1) without the `exp(-p/p_max)` factor in Eq. (14) yields an actual free-escape CR pressure equal to `96.0%–97.8%` (`alpha=4.0`) and `98.6%–99.8%` (`alpha=4.3`) of `xi_CR rho v_sh^2` along the simulated SNR trajectories (and `93.4%–97.6%` on low-`p_max` synthetic test points)."
+  - "Fig. 1 normalization and caption discrepancies: lossless inversion of `vink.pdf` shows the plotted Bell `alpha=4` (`I=14`) and `alpha=4.3` (`I=20/3`) curves swap the caption's solid/dotted line styles, and `I=6.6667` for `alpha=4.3` exceeds the exact Eq. (1) upper bound `I_max(4.3) = 0.5 B(0.35, 0.15) = 4.46774`. Both exact-`I` and Fig. 1 fixed-`I` branches are computed explicitly."
+  - "Type II* wind-mass physical cap and minor source typos: evaluating the pressure-balance wind radius `r_1 = sqrt(Mdot u_w / (4 pi k_B n_b T_b))` directly for Type II* (`Mdot = 1e-4 Msun/yr`) yields `r_1 = 6.18 pc` and an unphysical `60.4 Msun` wind shell; capping `r_1` by a `10^5 yr` RSG wind lifetime (`r_1 = 1.02 pc`, `M_wind = 10 Msun`) preserves PeV acceleration (`~3.4 PeV` peak) and clean bubble transition. Minor source typos noted: `t_Mpc^(3/5)` for `t_Myr^(3/5)` in Sec. 4, `IIb` filenames for Type II* figures, and Fig. 4/5 captions repeating the Fig. 3 electron component legend."
+paper_scale: >-
+  At `default` scale (`20.5 s`, nominal `800` time steps [`800` for Type Ia, `826` with
+  CSM wall boundary-layer clustering for Type II/II*] x `360` momentum nodes, compact
+  `1.1 MiB` `results.npz`), all 10 verification checks pass with `dR/dt` log-derivative
+  residual `2.7e-7`, Eq. (12) residual `2.5e-13`, electron radiative balance `9.6e-16`,
+  DOP853 variational ODE agreement `3.2e-10` ($p$) / `6.5e-10` (Jacobian) across all
+  three downstream B-field histories, probe conservation `1.2e-14` / `1.1e-14` / `9.9e-5`
+  and production Type Ia proton conservation `6.9e-5` (`45.3%` adiabatic outflow), and
+  coarse-vs-default smooth-band (`[30, 300] m_p c`) convergence `<= 0.18%` on spectra
+  and `<= 0.004` on `Delta q` across all 6 (`Ia`, `II`, `II*` x `alpha=4.0, 4.3`)
+  branches. Dense 500-node `default`-vs-`paper` (`2400 x 720`, `84.0 s` on CPU)
+  comparison confirms `<= 0.052%` agreement in the smooth band `[30, 300] m_p c` across
+  all 6 branches, while inside the sharp Type II* modified-resonant cooling cutoff cliff
+  (`p_cut ~ 489 m_p c`) residuals reach `1.63%` (`<= 500 m_p c`) / `6.05%` (`<= 1000 m_p c`)
+  for `alpha=4.0` (`max|Delta q| = 0.035`) and `1.27%` for `alpha=4.3` (`max|Delta q| = 0.029`),
+  documented explicitly as a `partial` cutoff-cliff limitation.
+references:
+  - path: reference/fig1_vink_data.csv
+    source: "Cristofari, Blasi & Caprioli (2021), A&A 650, A62 — lossless vector-extracted Vink (2012) SNR data points & bidirectional error bars from PLOTS/vink.pdf"
+  - path: reference/fig1_vink_models.csv
+    source: "Cristofari, Blasi & Caprioli (2021), A&A 650, A62 — lossless vector-extracted downstream magnetization model lines from PLOTS/vink.pdf (exact slopes 3.0, 2.7, 2.0, 1.0)"
+  - path: reference/fig2_protons_spectra.csv
+    source: "Cristofari, Blasi & Caprioli (2021), A&A 650, A62 — lossless Liang-Barsky clipped vector curves (2,008 vertices) from PLOTS/protons_{Ia,II,IIb}.pdf"
+  - path: reference/fig3_electrons_spectra.csv
+    source: "Cristofari, Blasi & Caprioli (2021), A&A 650, A62 — lossless Liang-Barsky clipped vector curves (1,875 vertices) from PLOTS/electrons_{Ia,II,IIb}.pdf"
+  - path: reference/fig4_slope_difference.csv
+    source: "Cristofari, Blasi & Caprioli (2021), A&A 650, A62 — lossless Liang-Barsky clipped vector curves (597 vertices) from PLOTS/difference_type{Ia,II,IIb}.pdf"
+  - path: reference/fig5_electrons_late_time.csv
+    source: "Cristofari, Blasi & Caprioli (2021), A&A 650, A62 — lossless Liang-Barsky clipped vector curves (446 vertices) from PLOTS/electrons_Ia_fig5.pdf"
+outputs:
+  - target: "Figure 1 & Secs. 2, 4 (Downstream magnetization vs Vink 2012, Type Ia/II/II* shock kinematics, p_max(t) & late-time B_2(t))"
+    path: outputs/fig1_magnetic_field_and_shock_dynamics.png
+  - target: "Figure 2 (Cumulative Type Ia, II, II* proton spectra p^4 N_p(p) & local slopes q_p(p) vs published curves)"
+    path: outputs/fig2_cumulative_proton_spectra.png
+  - target: "Figure 3 (Cumulative Type Ia, II, II* electron spectra p^4 N_e(p) & local slopes q_e(p) under Bell NRI vs published curves)"
+    path: outputs/fig3_cumulative_electron_spectra.png
+  - target: "Figures 4 & 5 (Proton-electron slope difference Delta q(p) across Ia/II/II* & Type Ia 20 vs 80 kyr late-time electron cooling)"
+    path: outputs/fig4_slope_difference_and_late_time_sensitivity.png
+  - target: "Compact numerical arrays (1.1 MiB, all strictly finite)"
+    path: outputs/results.npz
+  - target: "Summary metrics & key benchmark ledger"
+    path: outputs/summary.json
+  - target: "Independent verification report (V01-V10)"
+    path: outputs/verification.json

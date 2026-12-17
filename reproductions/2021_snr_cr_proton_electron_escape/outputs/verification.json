@@ -1,0 +1,69 @@
+{
+  "ok": true,
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 0.134,
+  "finite_gate": "All 437 arrays strictly finite with exact schema, shapes & domains.",
+  "checks": [
+    {
+      "id": "V01",
+      "name": "Corrected Type Ia Truelove-McKee kinematics & radiative onset",
+      "ok": true,
+      "detail": "R0=1.9666 pc, tc=241.41 yr, t_rad=16.465 kyr (bal=4.96e-15), deriv_err=2.73e-07, slopes=(0.5714,0.4000)"
+    },
+    {
+      "id": "V02",
+      "name": "Thin-shell self-similar limits & Type II/II* CSM dynamics",
+      "ok": true,
+      "detail": "uniform_exp=0.4000 (0.4000), wind_exp=0.6666 (0.6667), II_Rmax=26.7 pc, II*_Mwind=10.0 Msun"
+    },
+    {
+      "id": "V03",
+      "name": "CR pressure normalization Eq. (1) & I(4.3) upper bound audit",
+      "ok": true,
+      "detail": "rel_I4=0.00e+00, rel_Pcr=1.73e-16, max_stored_I43=4.1565 < bound=4.4677"
+    },
+    {
+      "id": "V04",
+      "name": "Magnetic field amplification scalings, Eq. (13) 4x & Fig. 1 match",
+      "ok": true,
+      "detail": "slope_err=4.44e-16, fig1_max_err=6.92e-04, B2/B1_err=2.22e-16, eq13_ratio=4.000000"
+    },
+    {
+      "id": "V05",
+      "name": "Implicit Bell p_max,p root & electron radiative balance",
+      "ok": true,
+      "detail": "eq12_res=2.47e-13, e_bal_err=9.62e-16, ia_rad_frac=0.576, II*_peak=3410 TeV"
+    },
+    {
+      "id": "V06",
+      "name": "Exact characteristic map & Jacobian vs independent DOP853 ODE",
+      "ok": true,
+      "detail": "ode_p_err=3.23e-10, ode_jac_err=6.47e-10, stored_LJ_ok=True"
+    },
+    {
+      "id": "V07",
+      "name": "Downstream particle-number conservation & adiabatic loss ratio",
+      "ok": true,
+      "detail": "probe=(ad:1.25e-14, rad:1.13e-14, sig_out=0.41:9.93e-05), prod_p=(out=0.45:6.92e-05), N_loss/N_acc(100)=(a4:0.547, a4.3:0.445)"
+    },
+    {
+      "id": "V08",
+      "name": "Upstream escape identity, 12-branch closure & full slope audit",
+      "ok": true,
+      "detail": "add_err=3.71e-16, slope_rec=3.75e-12, escape_id_med=5.804e-05, ref_tot_err=8.495e-04"
+    },
+    {
+      "id": "V09",
+      "name": "Cross-type grid convergence, Bell vs modified ordering & Fig. 5 cooling",
+      "ok": true,
+      "detail": "smooth_6br=(p:8.85e-04, e:1.73e-03, dq:3.97e-03), cutoff_500=(e:4.63e-02, dq:1.00e-01), Ia_dq100=(Bell:0.0004, Mod:0.1208)"
+    },
+    {
+      "id": "V10",
+      "name": "Lossless Fig. 2-5 reference alignment & strict summary.json audit",
+      "ok": true,
+      "detail": "fig2_p=0.0156 (raw=0.0364), fig3_e=0.0154, fig4=(bell100_err:0.0264, dq100_ord:5/6, pk_ord:True), fig5_shape=(bell:0.0040, all:0.0448), fig5_shared=(br:0.0087, mod:0.1827), summ_ok=True"
+    }
+  ]
+}

@@ -112,13 +112,17 @@ candidates:
     year: 2021
     journal: "A&A 650, A62"
     doi: "10.1051/0004-6361/202140448"
-    url: "https://www.aanda.org/10.1051/0004-6361/202140448"
+    arxiv_id: "2103.02375"
+    url: "https://arxiv.org/abs/2103.02375"
     tags: [supernova-remnants, cosmic-rays, particle-acceleration, particle-transport]
     focus: "Time-dependent SNR shock evolution, DSA maximum momentum, and cumulative proton vs. synchrotron-cooled electron escape spectra."
     method_action: merge
     target_method: "Galactic CR Transport"
     target_method_file: "methods/thin_disk_cr_transport.md"
-    status: proposed
+    status: completed
+    survey: scouting/surveys/2021_snr_cr_proton_electron_escape.md
+    reproduction: reproductions/2021_snr_cr_proton_electron_escape
+    methods: [methods/thin_disk_cr_transport.md]
 
   - slug: 2025_microquasar_cr_diffusion_halo
     title: "Very-high-energy gamma-rays from cosmic rays escaping from Galactic black hole binaries"
