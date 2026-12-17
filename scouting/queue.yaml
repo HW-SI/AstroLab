@@ -181,11 +181,14 @@ candidates:
     arxiv_id: "0904.4053"
     url: "https://arxiv.org/abs/0904.4053"
     tags: [supernova-remnants, compact-objects, radiative-processes, particle-transport, differential-equations]
-    focus: "Time-dependent dynamical-radiative evolution of a pulsar wind nebula interacting with its host SNR reverse shock (pwn_dynamics + pwn_sed)."
+    focus: "Time-dependent dynamical-radiative evolution of a pulsar wind nebula interacting with its host SNR reverse shock (snr_interior, thin_shell_bubble, leptonic_bubble)."
     method_action: merge
-    target_method: "1D Leptonic Transport"
+    target_method: "Leptonic Transport & Dynamical-Radiative Bubbles"
     target_method_file: "methods/leptonic_1d_jet_transport.md"
-    status: proposed
+    status: completed
+    survey: scouting/surveys/2009_pwn_dynamical_radiative_evolution.md
+    reproduction: reproductions/2009_pwn_dynamical_radiative_evolution
+    methods: [methods/leptonic_1d_jet_transport.md]
 
   - slug: 2013_bhxb_jet_spectral_breaks
     title: "Jet spectral breaks in black hole X-ray binaries"

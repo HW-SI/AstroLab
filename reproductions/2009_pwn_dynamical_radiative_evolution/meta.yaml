@@ -1,0 +1,142 @@
+title: "A Dynamical Model for the Evolution of a Pulsar Wind Nebula inside a Non-Radiative Supernova Remnant"
+arxiv_id: "0904.4053"
+journal: "ApJ 703, 2051 (2009)"
+url: "https://arxiv.org/abs/0904.4053"
+year: 2009
+authors:
+  - "Joseph D. Gelfand"
+  - "Patrick O. Slane"
+  - "Weiqun Zhang"
+tags:
+  - "compact-objects"
+  - "supernova-remnants"
+  - "radiative-processes"
+  - "particle-transport"
+  - "numerical-methods"
+  - "differential-equations"
+components:
+  - "astrolab.snr_interior"
+  - "astrolab.thin_shell_bubble"
+  - "astrolab.leptonic_bubble"
+  - "astrolab.leptonic_radiation"
+methods:
+  - "methods/leptonic_1d_jet_transport.md"
+status: "partial"
+evidence_level: "L4"
+scales:
+  test: {device: cpu, runtime: "65.0 s compute", memory: "531 MiB peak RSS"}
+  default: {device: cpu, runtime: "127.6 s compute", memory: "633 MiB peak RSS"}
+  paper: {device: cpu, runtime: "599.1 s compute", memory: "1596 MiB peak RSS"}
+budget_note: >-
+  main.py runs strictly cold without reading outputs/ or reference/. It solves
+  the self-similar Sedov-Taylor (gamma=5/3) SNR interior via DOP853 ODE integration,
+  Truelove-McKee (1999) forward/reverse shock trajectories up to Blondin et al. (1998)
+  radiative onset (t_rad = 98.13 kyr), and coupled second-order midpoint thin-shell
+  dynamics (including mass-loading deceleration and second-order midpoint-radius
+  flux-conserving magnetic energy integration) paired with exact simultaneous
+  adiabatic-radiative Lagrangian packet cooling and support-aligned continuous-injection
+  quadrature (exact 0th-moment particle number and 1st-moment energy conservation with
+  pitch-angle-averaged synchrotron + Blumenthal-Gould Klein-Nishina CMB IC). The full
+  2x2 closure ablation over {24pi, 8pi} x {relative mass flux, Step 4 Eq. 29 stationary
+  sweep} is evaluated together with 65-epoch broadband SEDs on both primary branches
+  (isotropic vs. monochromatic Eq. 20 cutoff), 7-band light curves, full 8-observable
+  Crab-age (950 yr) diagnostics, exact Chevalier (2005) Eqs. (45-46) minimum-energy
+  bias, magnetized Rayleigh-Taylor diagnostics, and built-in coarse/fine convergence audits.
+summary: >-
+  Independent cold-run reproduction and 2x2 thermodynamic/hydrodynamic closure audit
+  of the four-phase coupled dynamical-radiative evolution of a pulsar wind nebula
+  inside a non-radiative supernova remnant from Gelfand, Slane & Zhang (2009).
+setup: |-
+  - **Non-radiative SNR interior & dual-shock kinematics (`astrolab.snr_interior`)**: Core-collapse $n = 9$ core-envelope homologous ejecta ($E_{\mathrm{sn}} = 10^{51}\,\mathrm{erg}$, $M_{\mathrm{ej}} = 8\,M_\odot$, $v_t = \sqrt{40 E_{\mathrm{sn}}/(18 M_{\mathrm{ej}})} = 3737.6\,\mathrm{km\,s^{-1}}$) expanding into a uniform ISM with $n_{\mathrm{ism}} = 0.1\,\mathrm{cm}^{-3}$ ($\rho_{\mathrm{ISM}} = m_p n_{\mathrm{ism}}$). Forward and reverse shocks follow Truelove & McKee (1999) across ejecta-dominated ($t \ge t_{\mathrm{core}}$) and Sedov–Taylor phases up to Blondin et al. (1998) radiative onset $t_{\mathrm{rad}} = 98.13\,\mathrm{kyr}$, returning cold unshocked ISM for $r > R_{\mathrm{snr}}$. Post-collision shocked SNR profiles $(\rho, v, P)$ are solved by DOP853 numerical ODE integration of the self-similar Sedov–Taylor equations ($\gamma_{\mathrm{ad}} = 5/3$, $\xi_0^5 = 2.025963$).
+
+  - **Coupled thin-shell bubble dynamics & Rayleigh–Taylor diagnostics (`astrolab.thin_shell_bubble`)**: Pulsar spin-down $\dot{E}(t) = \dot{E}_0 (1 + t/\tau_{\mathrm{sd}})^{-(p+1)/(p-1)}$ ($\dot{E}_0 = 10^{40}\,\mathrm{erg\,s^{-1}}$, $\tau_{\mathrm{sd}} = 500\,\mathrm{yr}$, $p = 3.00$, $v_{\mathrm{psr}} = 120\,\mathrm{km\,s^{-1}}$, $\eta_e = 0.999$, $\eta_B = 0.001$) drives a swept-up ejecta shell integrated with a second-order conservative midpoint step (including ram-pressure mass-loading deceleration), second-order midpoint-radius magnetic energy integration ($d(R E_B)/dt = Q_B R$), and collision event localization (Step 5 Eq. 30):
+
+      $$
+      \frac{d(M_{\mathrm{sw}} v_{\mathrm{pwn}})}{dt} = 4\pi R_{\mathrm{pwn}}^2 \left[P_{\mathrm{pwn}} - P_{\mathrm{snr}}(R_{\mathrm{pwn}})\right] + v_{\mathrm{ext}}\,\dot{M}_{\mathrm{sw}},
+      $$
+
+      evaluated across the full **2×2 closure grid** `{24pi, 8pi} × {relative flux, stationary sweep}` contrasting the consistent `iso` baseline ($P_B = B^2/(24\pi) = E_B/(3V)$, moving-medium relative flux $\dot{M}_{\mathrm{sw}} = 4\pi R^2\rho_{\mathrm{ext}}\max(v_{\mathrm{pwn}} - v_{\mathrm{ext}}, 0)$) against the `paper` fidelity branch (Eq. 12 $P_B = B^2/(8\pi)$ and post-collision Step 4 Eq. 29 stationary sweep) and both intermediate cross-ablations (`cross_8pi_rel`, `cross_24pi_stat`). Magnetized Rayleigh–Taylor unstable angular scales ($\theta_{\mathrm{crit}}, \theta_{\mathrm{max}}$, Fig. 18) and penetration depth $h_{\mathrm{rt}}(t)$ (Fig. 20) follow Eqs. (31)–(34).
+
+  - **Zero-diffusion Lagrangian & continuous-injection electron evolution (`astrolab.leptonic_bubble`, `astrolab.leptonic_radiation`)**: Single power-law pair injection ($E_{e,\min} = 511\,\mathrm{keV}$, $E_{e,\max} = 500\,\mathrm{TeV}$, $\gamma_e = 1.6$; $E$ denoting total relativistic electron energy) is evolved via the exact closed-form simultaneous solution of $\dot{E} = -\alpha E - b(E) E^2$ (with exact analytical radiative shutoff whenever $E$ reaches $m_e c^2$, guaranteeing zero rest-energy radiation) on zero-diffusion Lagrangian packets with 2-stage midpoint Blumenthal–Gould Klein–Nishina CMB IC ($T_{\mathrm{CMB}} = 2.7255\,\mathrm{K}$) and support-aligned continuous-injection quadrature (`continuous_injection_cooled_bins`), conserving both cumulative particle number ($N_{\mathrm{got}}/N_{\mathrm{exact}} - 1 \sim 3.6\times 10^{-16}$) and total energy while preserving the $E^{-(\gamma+1)}$ fast-cooling tail up to $500\,\mathrm{TeV}$ at $t = 10\,\mathrm{yr}$. Multi-epoch broadband SEDs (65 snapshots at `default` on both `iso` and `paper`) evaluate both full isotropic and conservative monochromatic Eq. (20) $\nu_{\mathrm{crit}}$ synchrotron kernels on the aligned relativistic domain $E \ge m_e c^2$ across 7 observational wavebands (`radio` through `TeV`) alongside exact Chevalier (2005) Eqs. (45–46) equipartition minimum-energy bias ($E_{\min}, B_{\min}$).
+
+  - **Variable legend**: $R_{\mathrm{snr}}, R_{\mathrm{rs}}, R_{\mathrm{pwn}}, r_{\mathrm{psr}}, r_{\mathrm{ts}}$ SNR forward shock, reverse shock, PWN, pulsar offset, and termination shock radii; $M_{\mathrm{sw}}$ swept-up ejecta shell mass; $\sigma = E_B / E_p$ PWN magnetization; $f(E) = P_{\mathrm{IC}}/P_{\mathrm{IC,Th}}$ Klein–Nishina suppression factor; $h_{\mathrm{rt}}$ Rayleigh–Taylor penetration depth.
+description: |-
+  ### Key Quantitative Comparison vs. Gelfand, Slane & Zhang (2009)
+
+  | Observable / Audit Benchmark | Paper Target / Digitized Curve | This Work (`default`: `paper` / `iso`) | Status / Audit Note |
+  |---|---:|---:|---|
+  | Radiative onset $t_{\mathrm{rad}}$ & $n=9$ ejecta | `98.13 kyr`; exact $M_{\mathrm{ej}}, E_{\mathrm{sn}}$ | `98.13 kyr`; mass err `1.5e-16`, energy `0.0` | Exact match ($\rho_{\mathrm{ISM}} = m_p n_{\mathrm{ism}}$); TM99 jumps `<= 0.52%` |
+  | Sedov–Taylor collision $P_{\mathrm{snr}}(5.5\,\mathrm{kyr})$ | `8.71e-10` (`fig3_pressures.csv`) | `8.63e-10` (`0.87%` err); RH jump `1.5e-16` | Simpson ST mass err `4.6e-6`, energy err `2.1e-6` |
+  | Early Chevalier $t^{6/5}$ limit & App. B ODE | Slope `1.200`, amp `1.44` | Slope `1.19988`, amp err `0.041%`, App. B `2.1e-16` | Pre-collision core mass exact to `2.6e-6` |
+  | Reverse-shock collision $t_{\mathrm{col}}$ | `~4500 yr` (`fig2_radii.csv`) | `4666 yr` (`+3.69%`) | Collision event localized to `< 1 yr` |
+  | Early fast-cooling Hard X-ray (`10 yr`) | `4.53e39 erg/s` (`fig12_luminosities.csv`) | `4.63e39 erg/s` (`+2.3%`); $\Gamma_{0.5\text{–}10} = 1.81$ | Exact 0th-moment $N$ conserved to `3.6e-16` across `10–4400 yr` |
+  | Post-collision swept mass $M_{\mathrm{sw}}(10\,\mathrm{kyr})$ | `3.01 Msun` (`fig5_mswpwn.csv`) | `2.87 Msun` (`paper`, `-4.7%`) / `1.87 Msun` (`iso`) | See 2×2 causal attribution table below |
+  | 1st compression $t_{\mathrm{comp1}}, R_{\min}, B_{\max}, P_{\max}$ | `20.5 kyr`, `0.622 pc`, `621 uG`, `9.17e-8` | `paper`: `19.64 kyr`, `0.597 pc`, `704 uG`, `1.058e-7` | `iso` ($24\pi$ + rel.): `15.78 kyr`, `0.266 pc`, `3471 uG`, `7.25e-7` |
+  | Re-expansion $t_{\mathrm{reexp}}, R_{\mathrm{reexp}}$ & pulsar events | `~52–56 kyr`, `9.25 pc`; `17 / 30 / 70 kyr` | `paper`: `52.44 kyr`, `9.64 pc`; `16.4 / 28.0 / 65.7 kyr` | Exact 4-phase chronological ordering on all branches |
+  | Table 3 Crab (`950 yr`): radii & kinematics | `1.7 pc`, `0.24 pc`, `2000 km/s` | `1.57 pc` (`-7.5%`), `0.234 pc` (`-2.7%`), `1989 km/s` (`-0.6%`) | Bolometric SED matches cooling power to `0.61%` (syn) / `0.88%` (IC) |
+  | Table 3 Crab (`950 yr`): 5 radiative metrics | `2.2e34`, `-0.3`, `3.0e38`, `1.8`, `1.6e36` | `1.47e34` (`-33%`), `-0.308`, `2.02e38` (`-33%`), `1.73`, `1.54e36` (`-4.0%`) | Exact Chevalier Eq. (46): $E_{\min} = 1.66\times 10^{48}\,\mathrm{erg}$, $B_{\min} = 193\,\mu\mathrm{G}$ |
+  | Global energy & momentum conservation | Exact L4 closure | `iso`: int `1.7e-15`, mom `1.4e-15`, $P\,dV$ `2.92e-5` | $8\pi/24\pi$ $P\,dV$ defect: `48.6x` (fixed rel.), `34.4x` (fixed stat.), `22.2x` (main) |
+
+  ### 2×2 Physical-Closure Causal Attribution (`default` scale)
+
+  | Branch (`P_B` / Post-Collision Mass Flux) | $M_{\mathrm{sw}}(10\,\mathrm{kyr})$ | $t_{\mathrm{comp1}}$ | $R_{\min}$ | $B_{\max}$ | $P_{\max}$ | Mech. $P\,dV$ Resid. |
+  |---|---:|---:|---:|---:|---:|---:|
+  | `iso` ($B^2/24\pi$ + relative flux) | `1.87 Msun` | `15.78 kyr` | `0.266 pc` | `3471 uG` | `7.25e-7` | `2.92e-5` |
+  | `cross_8pi_rel` ($B^2/8\pi$ + relative flux) | `1.89 Msun` | `15.68 kyr` | `0.335 pc` | `2192 uG` | `5.44e-7` | `1.42e-3` (`48.6x` rel.) |
+  | `cross_24pi_stat` ($B^2/24\pi$ + Step 4 stat.) | `2.83 Msun` | `19.68 kyr` | `0.530 pc` | `891 uG` | `1.22e-7` | `1.89e-5` |
+  | `paper` ($B^2/8\pi$ + Step 4 stat.) | `2.87 Msun` | `19.64 kyr` | `0.597 pc` | `704 uG` | `1.058e-7` | `6.49e-4` (`34.4x` stat.) |
+
+  - **Reproduced to L4 (scoped to independent hydrodynamics, radiative transport & conservation)**: Core-collapse $n=9$ ejecta normalization, Truelove–McKee (1999) dual-shock kinematics and Blondin radiative onset, DOP853 self-similar Sedov–Taylor interior profiles ($\gamma_{\mathrm{ad}} = 5/3$), Chevalier (1992) $t^{6/5}$ early expansion and uniformly stable Appendix B Eqs. (B3–B4) ODE, exact simultaneous adiabatic–radiative Lagrangian + continuous-injection electron evolution with analytical $m_e c^2$ radiative floor (standalone Blumenthal–Gould KN oracle `< 0.2%`, 0th-moment cumulative particle number conserved to `3.6e-16`), discrete momentum conservation (`1.4e-15`), all-phase kinematic consistency $dR/dt = v_{\mathrm{pwn}}$ (`p95 = 0.14%`), internal energy accounting (`1.7e-15`), mechanical $P\,dV$ work closure (`2.92e-5` on `iso`, converging to `1.19e-5` at `paper` scale), full 7-band SED reconstruction and multi-epoch bolometric closure on both `iso` and `paper` (`<= 2.45%` syn, `<= 3.18%` IC at `default`; `<= 1.03%` / `<= 3.07%` at `paper`), standalone Chevalier (2005) Eq. (46) equipartition bias, and coarse-vs-fine grid convergence (`<= 0.17%` event times, `<= 2.13%` peaks at `default`; `<= 0.06%` / `<= 0.91%` at `paper` scale).
+  - **Modeled with 2×2 causal closure audit (partial)**: The 2×2 ablation isolates the two paper approximations independently: post-collision mass-flux closure (Step 4 Eq. 29 stationary sweep vs. moving-medium relative flux) controls swept shell mass (`1.87 -> 2.87 Msun`) and first-compression timing (`15.8 -> 19.6 kyr`), whereas magnetic pressure closure ($B^2/8\pi$ vs. $B^2/24\pi$) independently enlarges $R_{\min}$ by `+26%` (fixed relative flux) or `+13%` (fixed stationary flux) while introducing a non-converging mechanical $P\,dV$ work defect (`48.6x` at fixed relative flux / `34.4x` at fixed stationary flux / `22.2x` main-branch at `default`, widening to `120.4x` / `67.7x` / `49.0x` at `paper` scale).
+  - **Not reproduced**: 2D/3D relativistic MHD torus/jet morphology, reverse-shock asymmetry, pulsar bow-shock nebula after stripping, non-thermal ionic injection ($\eta_i = 0$ in baseline), Eq. (21) synchrotron self-absorption optical depth, radiative-phase SNR hydrodynamics ($t > t_{\mathrm{rad}}$), and multi-parameter MCMC fits to individual PWNe.
+caveats:
+  - "Partial scope — 2x2 causal attribution of two non-conservative physical closures: (1) Eq. (12) defines magnetic pressure as `P_B = B^2 / (8 pi) = E_B / V`, conflicting by a factor of 3 with magnetic flux conservation `E_B ~ R^-1 ~ V^(-1/3)` (whose exact thermodynamic pressure is `-dE_B/dV = E_B / (3 V) = B^2 / (24 pi)`), creating a non-converging mechanical `P dV` work defect (at fixed relative mass flux: `48.6x` larger at `default` and `120.4x` at `paper` scale; at fixed stationary flux: `34.4x` at `default` and `67.7x` at `paper` scale; comparing main branches `paper/iso`: `22.2x` at `default` and `49.0x` at `paper` scale) while independently enlarging `R_min` by `+26%` (fixed relative) or `+13%` (fixed stationary); (2) Step 4 Eq. (29) writes `dM = (4/3) pi (R_new^3 - R_old^3) rho_ext`, omitting the outward velocity of the shocked SNR medium after collision (`v_ST > 0`). Applying exact moving-medium relative mass flux (`iso`, `cross_8pi_rel`) yields `1.87–1.89 Msun` and `t_comp1 = 15.7–15.8 kyr`, whereas the stationary sweep (`cross_24pi_stat`, `paper`) yields `2.83–2.87 Msun` (vs. `3.01 Msun` in Fig. 5) and `t_comp1 = 19.6–19.7 kyr`."
+  - "Eliminating fixed-grid rebinning diffusion and fast-cooling truncation is essential: naive fixed-grid rebinning of the electron spectrum across thousands of steps smears high-energy electrons upward in energy, artificially inflating quadratic synchrotron losses (`P_syn ~ E^2`) and collapsing first compression by `1.7x` (`R_min = 0.597 -> 0.35 pc`). Exact simultaneous adiabatic-radiative Lagrangian packet evolution paired with support-aligned continuous-injection quadrature (`continuous_injection_cooled_bins`), exact bin-mean coalescing, second-order midpoint shell and magnetic-energy updates, and reverse-shock collision event localization eliminates rebinning diffusion, early `t < 100 yr` fast-cooling truncation (`L_hard_xray(10 yr) = 4.63e39` vs. Fig. 12 `4.53e39 erg s^-1`, `+2.3%`), and cumulative particle-number drift (`1.6e-16`)."
+  - "Under-specified early initialization, Eq. (21) SSA, and late-time sub-relativistic cooling: the paper's `E_pwn,p` stays flat at `1.58e47 erg` over `1–10 yr` with a flat `~5e34 erg s^-1` early TeV floor (whereas exact CMB-IC gives `~5e31 erg s^-1` at `10 yr`), and Eq. (21) synchrotron self-absorption omits an explicit normalization for `rho_p`. Starting strictly from a power-law pair population at `t_0 = 0.5 yr` radiates away high-energy initial pairs over `1–10 yr` (converging within `~4%` of Fig. 7 by `950–4500 yr`, with Crab-age `L_radio` and `L_soft_xray` ~33% below Table 3 while `R_pwn`, `r_ts`, `v_pwn`, `alpha_radio`, `Gamma_X`, and `L_TeV` match within `0.6–7.5%`). During deep late-time adiabatic cooling, ultra-relativistic cooling transport shifts low-energy packets below `m_e c^2`, reaching `75.2%` by particle number (`subrel_num_frac_max`) but only `1.79%` by total energy (`subrel_energy_frac_max`); both isotropic and monochromatic synchrotron/IC kernels restrict emission consistently to `E >= m_e c^2`."
+  - "Source printing typos catalogued during audit: Sec. 2.1 prints `r_psr > R_psr` instead of `r_psr > R_pwn`; Eq. (2) omits incoming momentum flux `v_ej dM_sw/dt` (restored in Step 5 Eq. 30 and Appendix B Eq. B5); Step 1 prints `v_psr(t+dt)*(t+dt)`; Step 3 writes 'calculated in Step 3' instead of Step 2; Step 4 prints `P_snr(R_snr)` instead of `P_snr(R_pwn)`; Eq. (16) prose writes 'electrons and ions' instead of 'electrons and positrons'; RT Eqs. (31)–(34) mix `rho_ms,pwn` and `rho_sw,pwn` without specifying negative-acceleration reset rules; Fig. 3 (`pressures.gif`) labels the vertical axis `dynes` rather than `dyn cm^-2`."
+paper_scale: >-
+  At `default` scale (`127.6 s`, `633 MiB peak RSS`, `2000` macro-steps x `180` SED energy
+  bins x `65` SED snapshots on both branches, compact `1034.5 KiB` `results.npz`), all 10
+  verification checks pass with 0th-moment particle number conserved to `3.64e-16`, internal
+  energy residual `1.75e-15`, momentum residual `1.40e-15`, mechanical `P dV` residual
+  `2.92e-5` (`iso`) vs. `6.49e-4` (`paper`; `48.6x` at fixed relative flux, `34.4x` at
+  fixed stationary flux, `22.2x` main-branch), multi-epoch bolometric SED closure across
+  both branches (`10, 90, 950, 4400 yr`) `<= 2.45%` (synchrotron) / `<= 3.18%` (IC), and
+  coarse-vs-default convergence `<= 0.17%` on event times and `<= 2.13%` on compression
+  peaks. At `paper` scale (`599.1 s`, `1596 MiB peak RSS`, `5000` macro-steps x `280` SED
+  energy bins x `97` SED snapshots), all 10 verification checks pass with `iso` mechanical
+  `P dV` residual tightening to `1.19e-5` (while `8pi` remains `120.4x` larger at fixed
+  relative flux, `67.7x` at fixed stationary flux, and `49.0x` main-branch at `5.85e-4`),
+  0th-moment particle conservation `4.99e-16`, bolometric SED closure tightening to
+  `<= 1.03%` (synchrotron) / `<= 1.16%` (monochromatic) / `<= 3.07%` (IC), coarse-vs-paper
+  convergence `<= 0.06%` on event times and `<= 0.91%` on peaks, and cross-scale
+  `default`-vs-`paper` agreement `0.015%` on `t_col`, `0.023%` on `iso t_comp1`, `0.34%` on
+  `iso R_min`, `0.68%` on `iso B_max`, and `1.36%` on `paper R_min` (`0.597` vs. `0.589 pc`).
+references:
+  - path: reference/table3_crab_benchmarks.csv
+    source: "Gelfand, Slane & Zhang (2009), ApJ 703, 2051 — exact Table 3 Crab Nebula (950 yr) observed values and trial model predictions"
+  - path: reference/fig2_radii.csv
+    source: "Gelfand, Slane & Zhang (2009), ApJ 703, 2051 — tick-calibrated digitization of Fig. 2 (R_snr, R_rs, R_pwn, r_psr, r_ts)"
+  - path: reference/fig3_pressures.csv
+    source: "Gelfand, Slane & Zhang (2009), ApJ 703, 2051 — tick-calibrated digitization of Fig. 3 (P_pwn, P_snr, including un-aliased cusp vertex)"
+  - path: reference/fig5_mswpwn.csv
+    source: "Gelfand, Slane & Zhang (2009), ApJ 703, 2051 — tick-calibrated digitization of Fig. 5 (swept-up shell mass M_sw,pwn)"
+  - path: reference/fig7_epwn.csv
+    source: "Gelfand, Slane & Zhang (2009), ApJ 703, 2051 — tick-calibrated digitization of Fig. 7 (particle & magnetic internal energies E_pwn,p, E_pwn,B)"
+  - path: reference/fig8_bpwn.csv
+    source: "Gelfand, Slane & Zhang (2009), ApJ 703, 2051 — tick-calibrated digitization of Fig. 8 (magnetic field B_pwn)"
+  - path: reference/fig9_sigma.csv
+    source: "Gelfand, Slane & Zhang (2009), ApJ 703, 2051 — tick-calibrated digitization of Fig. 9 (early & late magnetization sigma)"
+  - path: reference/fig12_luminosities.csv
+    source: "Gelfand, Slane & Zhang (2009), ApJ 703, 2051 — tick-calibrated digitization of Fig. 12 (early & late radio, soft X-ray, hard X-ray, TeV light curves)"
+  - path: reference/fig20_hrt.csv
+    source: "Gelfand, Slane & Zhang (2009), ApJ 703, 2051 — tick-calibrated digitization of Fig. 20 (Rayleigh-Taylor penetration depth h_rt)"
+outputs:
+  - target: "Figures 2, 3, 5, 8, 9 (Four-phase SNR/PWN radii, pressures, 2x2 swept-up mass flux audit, B_pwn & magnetization sigma)"
+    path: outputs/figures/fig1_dynamical_evolution_and_pressures.png
+  - target: "Figures 6, 7, 12 (Internal energy reservoirs, power channels & 7-band early iso / late paper multi-band light curves)"
+    path: outputs/figures/fig2_energy_budget_and_luminosities.png
+  - target: "Figures 10, 11, 13–17 (Multi-epoch electron spectra, broadband isotropic vs. cutoff SEDs, spectral indices & Chevalier Eq. 46 minimum-energy bias)"
+    path: outputs/figures/fig3_broadband_seds_and_spectral_evolution.png
+  - target: "Figures 1, 18, 20 & L4 Conservation Audit (Rayleigh-Taylor penetration & unstable scales, exact KN f(E) & global conservation/convergence ledger)"
+    path: outputs/figures/fig4_rayleigh_taylor_and_conservation_audit.png

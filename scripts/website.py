@@ -49,6 +49,7 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
         "cr_composition",
         "cr_diffusion_3d",
         "spherical_blast_wave",
+        "snr_interior",
         "diffusive_shock_acceleration",
         "momentum_characteristics",
     ],
@@ -62,6 +63,8 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
     "Leptonic & Jet Radiation": [
         "leptonic_radiation",
         "transport_1d",
+        "thin_shell_bubble",
+        "leptonic_bubble",
         "jet_synchrotron",
         "jet_thermodynamics",
         "jet_mass_loading",

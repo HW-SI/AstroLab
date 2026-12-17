@@ -1,0 +1,69 @@
+{
+  "ok": true,
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 0.114,
+  "finite_gate": "all schema, real-dtype, shape, positivity, and domain invariants satisfied",
+  "checks": [
+    {
+      "id": "V01",
+      "name": "Core-envelope n=9 ejecta exact mass & kinetic-energy integrals",
+      "ok": true,
+      "detail": "n=9 ejecta exact integrals: mass_err=1.45e-16, energy_err=0.00e+00"
+    },
+    {
+      "id": "V02",
+      "name": "Truelove-McKee (1999) shock continuity & Blondin radiative onset",
+      "ok": true,
+      "detail": "TM99 jumps: R_rs=0.269%, R_snr=1.33e-06, v_snr=0.515%, t_rad=98131.8 yr"
+    },
+    {
+      "id": "V03",
+      "name": "Sedov-Taylor interior jumps, Simpson conservation (<1e-5) & collision P_snr",
+      "ok": true,
+      "detail": "Sedov-Taylor: RH_err=1.48e-16, mass_err=4.63e-06, E_err=2.07e-06, P_snr(5.5kyr) err=0.87%"
+    },
+    {
+      "id": "V04",
+      "name": "Uncooled Chevalier early t^(6/5) limit & Appendix B Eqs. (B3-B4) integral",
+      "ok": true,
+      "detail": "Chevalier early limit: slope=1.19988, amp_err=0.041%, AppB integral=2.10e-16"
+    },
+    {
+      "id": "V05",
+      "name": "Pre-collision core swept mass (<1e-3) & Fig. 5 post-collision plateau",
+      "ok": true,
+      "detail": "Swept mass: pre-col exact err=2.60e-06, col(4.1kyr) err=6.58%, paper plateau(10kyr)=2.87 vs 3.01 Msun (4.74%), mono<=8Msun=True"
+    },
+    {
+      "id": "V06",
+      "name": "Reconstructed thin-shell momentum integral & kinematic dR/dt == v_pwn",
+      "ok": true,
+      "detail": "Momentum rebuilt: iso=1.40e-15, paper=7.16e-16, all-phase dR/dt p95=0.14%, r_ts max=0.00%"
+    },
+    {
+      "id": "V07",
+      "name": "Reconstructed B/sigma/P EOS, raw energy ledger & paper Eq. (12) work defect",
+      "ok": true,
+      "detail": "EOS=1.3e-15, pwr_int=0.62%, RT=True, iso_int=1.7e-15, iso_mech=2.92e-05, 8pi/24pi=(main 22.2x, rel 48.6x, stat 34.4x)"
+    },
+    {
+      "id": "V08",
+      "name": "Injection norm, 3-anchor BG KN oracle, 0th-moment N & 7-band bolometric SEDs",
+      "ok": true,
+      "detail": "Lepton/SED: inj=3.6e-16, BG_KN=1.96e-03, N_cons=3.64e-16, E_mom=1.5e-15, 7band=0.0e+00, idx=0.0e+00, bol=(syn 2.45%, mono 5.11%, IC 3.18%)"
+    },
+    {
+      "id": "V09",
+      "name": "4-phase milestones (incl. P_max), psr_in, Chevalier Eq. (46) & 2x2 causal order",
+      "ok": true,
+      "detail": "4-phase milestones: t_col=3.69%, t_c1=4.32%, R_min=4.04%, B_max=13.38%, P_max=15.37%, R_re=4.20%, Chev46 err=5.9e-16, 2x2=True"
+    },
+    {
+      "id": "V10",
+      "name": "Coarse/fine grid convergence & strict summary.json schema cross-check",
+      "ok": true,
+      "detail": "Convergence: time_max=0.17%, peak_max=2.13%; summary=ok"
+    }
+  ]
+}

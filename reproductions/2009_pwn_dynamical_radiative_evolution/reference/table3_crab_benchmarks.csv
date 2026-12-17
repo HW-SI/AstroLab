@@ -1,0 +1,9 @@
+observable,units,obs_lo,obs_hi,paper_model_950yr
+R_pwn,pc,1.5,2.0,1.7
+r_ts,pc,0.07,0.14,0.24
+v_pwn,km/s,1270.0,1270.0,2000.0
+L_radio,erg/s,1.8e+35,1.8e+35,2.2e+34
+alpha_radio,1,-0.3,-0.3,-0.3
+L_X_0p5_10keV,erg/s,1.3e+37,1.3e+37,3e+38
+Gamma_0p5_10keV,1,1.9,3.0,1.8
+L_50GeV_50TeV,erg/s,1e+34,1e+35,1.6e+36
