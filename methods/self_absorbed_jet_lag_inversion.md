@@ -2,9 +2,9 @@
 
 - **Domain**: Relativistic Jets & Radiation
 - **Tags**: `relativistic-jets`, `compact-objects`, `radiative-processes`, `accretion-physics`, `statistical-inference`
-- **Source Reproduction(s)**: `reproductions/2013_bhxb_jet_spectral_breaks/`, `reproductions/2024_ns_burst_jet_speed/`
-- **Primary Reference(s)**: Russell et al. (2013), *MNRAS* 429, 815 (`arXiv:1211.1655`); Russell, Degenaar et al. (2024), *Nature* 627, 763 (`arXiv:2403.18135`); Blandford & Königl (1979); Rybicki & Lightman (1979); Falcke & Biermann (1995); Granot & Sari (2002); Heinz & Sunyaev (2003); Markoff et al. (2003); Buxton & Bailyn (2004); Fender (2006); Chaty et al. (2011); Alexander (2013); Tetarenko et al. (2019); Russell et al. (2020); Maccarone et al. (2022)
-- **Linked Toolkit Components**: `astrolab.broken_powerlaw_sed`, `astrolab.scale_invariant_jet`, `astrolab.jet_synchrotron`, `astrolab.time_series_ccf`
+- **Source Reproduction(s)**: `reproductions/2013_bhxb_jet_spectral_breaks/`, `reproductions/2024_ns_burst_jet_speed/`, `reproductions/2026_jet_spectropolarimetry_mass_loading/`
+- **Primary Reference(s)**: Russell et al. (2013), *MNRAS* 429, 815 (`arXiv:1211.1655`); Russell, Degenaar et al. (2024), *Nature* 627, 763 (`arXiv:2403.18135`); Hughes et al. (2026), *MNRAS* 551, stag1283 (`arXiv:2607.05182`); Blandford & Königl (1979); Rybicki & Lightman (1979); Jones & O'Dell (1977); Burn (1966); Brentjens & de Bruyn (2005); Heald et al. (2009); Falcke & Biermann (1995); Granot & Sari (2002); Heinz & Sunyaev (2003); Markoff et al. (2003); Buxton & Bailyn (2004); Fender (2006); Chaty et al. (2011); Alexander (2013); Tetarenko et al. (2019); Russell et al. (2020); Maccarone et al. (2022)
+- **Linked Toolkit Components**: `astrolab.broken_powerlaw_sed`, `astrolab.scale_invariant_jet`, `astrolab.jet_synchrotron`, `astrolab.time_series_ccf`, `astrolab.faraday_spectropolarimetry`, `astrolab.faraday_mass_loading`
 - **Verification Level**: `L4`
 
 ## 1. Core Idea (What Problem It Solves)
@@ -13,6 +13,7 @@ Partially self-absorbed conical relativistic jets (Blandford & Königl 1979) exh
 
 1. **Spectral-break & cooling-break inversion** (`astrolab.broken_powerlaw_sed`, `astrolab.scale_invariant_jet`, `astrolab.jet_synchrotron`): Isolating the non-thermal jet excess via soft-state exponential disc decay subtraction, locating $(\nu_{\rm b}, F_{\nu,\rm b})$ from broken power-law intersections, testing scale-invariant Heinz & Sunyaev (2003) scaling laws across luminosity and mass, inverting first-principles one-zone equipartition magnetic fields $B_{\rm eq}$ and first-acceleration-zone radii $R_{\rm FAZ}$, and bounding the high-energy synchrotron cooling break $E_{\rm cool}$ from X-ray observations.
 2. **Multi-band arrival-time lag & jet speed inversion** (`astrolab.jet_synchrotron`, `astrolab.time_series_ccf`): Measuring multi-band propagation delays $\tau_{12}$ across unevenly sampled flare light curves via Alexander's uninterpolated z-transformed discrete correlation function (ZDCF) and converting the lag slope $s = \tau / \Delta\nu^{-1}$—once calibrated by the synchrotron-break size scale $Z = z_{\rm base}\nu_{\rm base}$—into the compact jet bulk speed $\beta_{\rm jet}$ and Lorentz factor $\Gamma_{\rm jet}$.
+3. **Broadband Faraday spectropolarimetry & baryonic mass-loading inversion** (`astrolab.faraday_spectropolarimetry`, `astrolab.faraday_mass_loading`): Fitting multi-component Stokes $(q, u)$ spectra directly in $\lambda^2$-space with generalized super-Gaussian Faraday-thick and Faraday-thin components—bypassing the maximum-scale filter $W_{\max} \approx \pi / \lambda_{\min}^2$ of RM synthesis / RM-CLEAN—and pairing the recovered internal Faraday depth width $W_{99}$ with one-zone synchrotron self-absorption (SSA) equipartition $(B_\perp, R)$ and relativistic rotativity limits (Jones & O'Dell 1977) to bound the cold/thermal rotating electron density $n_{e,\rm rot}$, entrained baryonic mass $M_{\rm rot}$, and electron acceleration efficiency $\varepsilon_{\rm acc}$.
 
 ## 2. Mathematical & Physical Formulation
 
@@ -94,6 +95,36 @@ g_i(u) = \frac{1}{\sqrt{2\pi}\,s_z(\tanh u, n_i)} \exp\!\left[-\frac{\left(z_i -
 L_i = \int_{-\infty}^{\infty} g_i(u)\prod_{j \ne i}\left[\int_{-\infty}^{u} g_j(v)\,dv\right]du.
 $$
 
+### Broadband Faraday Spectropolarimetry & Super-Gaussian QU Fitting (`astrolab.faraday_spectropolarimetry`)
+
+In broadband radio polarimetry, standard RM synthesis (Brentjens & de Bruyn 2005) and RM-CLEAN (Heald et al. 2009) suffer a fundamental maximum recoverable Faraday scale $W_{\max} \approx \pi / \lambda_{\min}^2$ (`~24 rad m^-2` in MeerKAT L-band), causing Faraday-thick internal structures ($W_{99} \sim 47\text{–}88\,\mathrm{rad\,m^{-2}}$) to be resolved out by RM-CLEAN even at high signal-to-noise. Direct forward modeling of channelized fractional Stokes $(q(\lambda^2), u(\lambda^2))$ with super-Gaussian Faraday dispersion functions (Hughes et al. 2026) recovers both Faraday-thin ($S$) and Faraday-thick ($T$, $N \ge 2$) components:
+
+$$
+P(\lambda^2) = \sum_k p_{0,k}\, e^{2i(\chi_{0,k} + \phi_k \lambda^2)}\, F_{N_k}(2\sigma_{\phi,k}\lambda^2), \qquad
+F_N(x) = \frac{1}{\Gamma(1 + 1/N)}\int_0^{\infty} \cos(x t)\, e^{-t^N}\, dt,
+$$
+
+which interpolates continuously between a Gaussian Faraday screen ($N = 2$: $F_2(x) = e^{-x^2/4}$) and a Burn uniform slab ($N \to \infty$: $F_\infty(x) = \operatorname{sinc}(x/\pi)$). The central 99% Faraday width is $W_{99}(\sigma_\phi, N) = 2\sigma_\phi \left[Q^{-1}(1/N,\; 0.01)\right]^{1/N}$ via the inverse regularized upper incomplete gamma function, and plotting or integrating narrow high-$N$ components on a discrete $\phi$ grid requires exact bin-averaged super-Gaussian CDFs to preserve total polarized flux.
+
+### Internal Faraday Mass Loading, SSA Equipartition & Relativistic Rotativity (`astrolab.faraday_mass_loading`)
+
+When internal Faraday dispersion $W_{99}$ arises across a magnetized synchrotron-emitting ejecta of line-of-sight thickness $l$ (diameter $2R$ or radius $R$) and parallel magnetic field $B_\parallel = B_\perp \sqrt{f_{\rm depol}} \cot\theta_B$, the cold rotating electron density and entrained baryonic mass (assuming $n_p = n_e$) are:
+
+$$
+n_{e,\rm rot} = \frac{W_{99}}{K_{\rm RM}\, B_\parallel\, l}, \qquad
+K_{\rm RM} = \frac{e^3}{2\pi m_e^2 c^4}, \qquad
+M_{\rm rot} = \mu_p m_p n_{e,\rm rot} V_{\rm geom}, \qquad
+f_{\rm rot} = \frac{M_{\rm rot}}{M_{\rm acc}},
+$$
+
+with $V_{\rm cube} = l^3$ and $V_{\rm sphere} = \frac{\pi}{6} l^3$. Coupling $W_{99}$ to one-zone SSA equipartition $(B_\perp, R, n_{e,\rm rel})$—evaluated under both uniform-slab $\tau_{\rm peak}$ ($e^{\tau}-1 = \frac{p+4}{5}\tau$) and exact spherical radiative-transfer $\Phi(\tau)$ closure while conditioning Monte Carlo draws strictly on the asymptotic validity domain $\gamma_{\min} \le \gamma_{\rm char} \le \gamma_{\max}$—yields both the entrained mass fraction $f_{\rm rot}$ and the electron acceleration efficiency $\varepsilon_{\rm acc} = n_{e,\rm rel} / (n_{e,\rm rel} + n_{e,\rm rot} / \kappa_M)$. Comparing against the Jones & O'Dell (1977) relativistic Faraday rotativity ratio,
+
+$$
+\left(\frac{n_{e,\rm rel}}{n_{e,\rm cold}}\right)_{\rm JO77} = \frac{1 - \alpha_{\rm thin}}{-2\alpha_{\rm thin}(3/2 - \alpha_{\rm thin})}\,\frac{\gamma_{\min}^2}{\ln\gamma_{\min}},
+$$
+
+tests whether relativistic electrons alone can generate the observed Faraday dispersion without an additional cold/thermal baryonic plasma component.
+
 ## 3. Assumptions & Failure Boundaries
 
 - **Physical regime where it holds**: Steady conical self-absorbed jet with constant bulk speed $\beta$ between the X-ray/break anchor and the radio photospheres, power-law electron spectrum with break-radiating Lorentz factor $\gamma_{\rm char} = \sqrt{\nu'_b / (1.5\nu'_L)}$ strictly inside $[\gamma_{\min}, \gamma_{\max}]$, and optically thin/thick break near equipartition.
@@ -102,7 +133,10 @@ $$
   - Scale-invariant HS03 exponents reproduce Falcke & Biermann (1995) canonical limits ($2/3$, $-1/3$, $17/12$, $8/17$, $-4/17$, $1/3$, $17/24$), exact arbitrary-$p$ vs. fixed-$p=2$ Eq. (7) envelopes, and reject parameter boxes crossing the luminosity-exponent pole ($\alpha_{\rm thick} = 17/8$ or $(2p+13)/(p+6)$).
   - Independent single-electron Bessel $K_{5/3}$ and Rybicki & Lightman numerical closure recover $\tau(\nu_b) = 1.00000000$ and break flux $S(\nu_b)$ to $< 2\times 10^{-14}$ across all 12 BHXB/NSXB detections, exact scaling exponents $B'_{\rm eq} \propto \nu_{\rm b} L_{\nu,\rm b}^{-2/(2p+13)}$ ($= \nu_{\rm b} L_{\nu,\rm b}^{-1/9}$ at $p = 2.5$), and strict $\nu_b$ invariance of $Z_{\rm axial}$.
   - Exact lag closure $\tau_{X,5.5} = \tau_{X,9} + \tau_{9,5.5}$, cancellation-free ultra-relativistic inversion up to $\beta = \mathrm{nextafter}(1, 0)$, Maccarone (2022) counter-jet cancellation ($6.5\times 10^{-16}$), and Alexander Eq. (13) heteroscedastic benchmark $r = (0.69, 0.70), n = (11, 100) \Rightarrow L = (0.4414, 0.5586)$.
+  - Exact super-Gaussian Fourier limits ($N = 2$ Gaussian and $N \to \infty$ Burn sinc to `<3e-14`), exact CDF bin-averaging flux conservation (`0.0` error on sub-pixel narrow slabs), exact CGS Faraday constant $K_{\rm RM} = 811.901\,\mathrm{rad\,m^{-2}\,G^{-1}\,pc^{-1}}$ and $V_{\rm sphere}/V_{\rm cube} = \pi/6$ to `<1e-13`, and exact spherical SSA radiative-transfer flux/optical-depth closure to `<1e-15`.
 - **Regimes where it breaks down or becomes biased**:
+  - **RM-CLEAN scale filtering vs. QU model selection**: RM-CLEAN suppresses Faraday-thick structures wider than $W_{\max} \approx \pi / \lambda_{\min}^2$ down to $\lesssim 0.15\%$ polarized flux; conversely, QU fitting with local Laplace approximations can differ from full nested sampling on multimodal posteriors or epochs with poorly constrained $N > 20$ tails.
+  - **Prose vs. configuration prior sensitivity in SSA mass loading**: Shifting the $\gamma_{\min}$ and $u_e/u_B$ prior ranges between published prose and code-config bounds alters inferred $\varepsilon_{\rm acc}$ and shifts the relativistic-only Faraday feasibility fraction (e.g., `15.7%` vs. `13.7%` on Swift J1727.8–1613), while unconditional MC draws that violate $\gamma_{\min} \le \gamma_{\rm char} \le \gamma_{\max}$ silently invalidate the power-law SSA inversion.
   - **Broken scale invariance across BHXB populations**: Across 12 BHXBs, $\nu_{\rm b}$ shows no global monotonic correlation with $L_{\nu,\rm jet}$ (OLS slope $0.055 \pm 0.114$, censored 15-epoch $\tau_K = +0.28, p = 0.161$), whereas individual sources can shift $\nu_{\rm b}$ by $\sim 1\,\mathrm{dex}$ at fixed $L_{\rm X}$ (e.g., XTE J1118+480 2000 vs. 2005), indicating that $B_{\rm FAZ}$ and $R_{\rm FAZ}$ evolve dynamically (e.g. with disc truncation or jet magnetization) beyond single-parameter $\dot m$ scaling.
   - **Radio-to-optical curvature without mid-IR coverage**: Extrapolating a single radio power law to optical bands when the optically thick spectrum curves (as in V404 Cyg: $\alpha_{\rm radio} = +0.39 \to \alpha_{\rm IR} = -0.04$) biases the inferred $\nu_{\rm b}$ downward by $\sim 0.6\,\mathrm{dex}$ ($4\times$).
   - **Calibration dominance ($C_1$, $\kappa_{\rm geom}$, $k$, $q$) & prior sensitivity**: Multi-band lags directly constrain only the slope $s \propto Z(1/\beta - \cos\theta)$; changing $\kappa_{\rm geom}$ from $1$ to $2$ shifts $\beta$ from $0.39$ to $0.62$, and a $\pm 5\%$ shift in $q \in [0.95, 1.05]$ shifts $\beta$ across $0.31\text{–}0.58$. Flat-in-$\Gamma$ priors induce $\pi(\beta) \propto \beta\Gamma^3$ and depend materially on $\Gamma_{\max}$.
@@ -115,11 +149,14 @@ $$
 - **Shared-band covariance & unweighted 2-point traps**: When optically thick and thin branches share a pivot datum (e.g. V404 Cyg H band), independent-branch propagation overestimates $\sigma_{\log\nu_{\rm b}}$ ($0.028\,\mathrm{dex}$ vs. exact shared-observation covariance $0.016\,\mathrm{dex}$). Conversely, an unweighted 2-point fit has $\mathrm{dof} = 0$ and undefined uncertainty—never substitute `0.0` for `NaN` when computing intersection envelopes.
 - **Fixed-moment bug & tie-block splitting in ZDCF**: Freezing $\bar z(r_i, n_i)$ and $s_z(r_i, n_i)$ outside the Alexander Eq. (13) integral can invert the maximum-likelihood lag bin under uneven $n_i$; starting outward-from-median binning at `mid = N // 2` splits $\tau = 0$ tie blocks on regular cadences; non-binary-exact constant arrays produce spurious $r = 1$ unless `np.ptp(y) <= 1e-13 * scale` is checked before mean subtraction.
 - **Unpublished $C_1$ normalization in lag-speed inversions**: Multiplying separately quoted summary values ($z_{\rm base} = 1.3\times 10^8\,\mathrm{cm}, \nu_b = 6\times 10^{13}\,\mathrm{Hz}$) yields $\beta \approx 0.21\text{–}0.22$, whereas first-principles Rybicki & Lightman equipartition gives $Z = 1.893\times 10^{22}\,\mathrm{cm\,Hz}$ ($\beta = 0.429$ static; $0.391$ with $k = 3$ kinetic Doppler). Always report exact $C_1$, $\kappa_{\rm geom}$, energy convention, and Doppler exponent alongside any inferred jet speed.
+- **High-$N$ super-Gaussian quadrature & sub-pixel FDF aliasing**: Standard adaptive quadrature on $\int_0^\infty \cos(xt) e^{-t^N}\,dt$ loses accuracy near the sharp shoulder $t \approx 1$ for $N \gtrsim 500$, and point-sampling $F(\phi)$ misses narrow Burn-like components whose width is narrower than $\Delta\phi$. Use dense shoulder knots (`1e-10..42`) for the Fourier transform and exact underflow-safe analytical CDF bin-averaging (`super_gaussian_bin_average`) for discrete Faraday spectra.
+- **Optical-depth cancellation in spherical SSA radiative transfer**: Naive evaluation of $\Phi(\tau) = 1 - \frac{2}{\tau^2}[1 - (1+\tau)e^{-\tau}]$ suffers catastrophic cancellation for $\tau \lesssim 0.25$. Switch to a 14-term exact alternating Taylor expansion for $\tau < 0.25$ to maintain $< 3\times 10^{-15}$ scalar/vector agreement, and always condition SSA Monte Carlo draws explicitly on $\gamma_{\min} \le \gamma_{\rm char} \le \gamma_{\max}$.
 
 ## 5. Transferable Use Cases (Where Else This Applies)
 
 - Multi-wavelength synchrotron spectral-break localization, soft-state disc subtraction, equipartition $(B_{\rm eq}, R_{\rm FAZ})$ inversion, and X-ray cooling-break bounding in hard-state and quiescent BHXBs, NSXBs, and low-luminosity AGN.
 - Compact-jet bulk speed measurements in X-ray binaries (X-ray/O-IR/sub-mm/radio lags during hard-state flares or Type I bursts) and core-shift/flare lag inversions in blazars and tidal disruption events.
+- Broadband radio spectropolarimetric QU fitting, internal Faraday depolarization recovery, and baryonic mass-loading / cold-electron fraction bounds in transient X-ray binary ejecta, AGN jets, and tidal disruption event outflows.
 - Irregularly sampled multi-wavelength reverberation mapping (AGN broad-line region, X-ray/UV/optical disc lags) requiring uninterpolated ZDCF + exact Eq. (13) peak likelihood + white/red-noise null significance floors.
 
 ## 6. Minimal Usage Example
@@ -127,6 +164,8 @@ $$
 ```python
 import numpy as np
 from astrolab import broken_powerlaw_sed as bps
+from astrolab import faraday_mass_loading as fml
+from astrolab import faraday_spectropolarimetry as fsp
 from astrolab import jet_synchrotron as js
 from astrolab import scale_invariant_jet as sij
 from astrolab import time_series_ccf as ccf
@@ -162,4 +201,13 @@ y2 = np.exp(-0.5 * ((t - 21.0) / 2.0) ** 2) + rng.normal(0.0, 0.05, len(t))
 zres = ccf.zdcf(t, y1, t, y2, min_pairs=11, lag_range=(-10.0, 10.0))
 peak = ccf.zdcf_peak_likelihood(zres, lag_window=(-8.0, 8.0))
 print(f"Recovered lag: {peak.peak_lag:.2f} +{peak.err_plus:.2f}/-{peak.err_minus:.2f}")
+
+# 5. Broadband super-Gaussian Faraday depolarization & SSA baryonic mass loading
+w99 = float(fsp.super_gaussian_containment_width(sigma_phi_rad_m2=25.0, shape_n=4.0))
+ssa = fml.ssa_sphere_equipartition(
+    flux_mjy=115.0, nu_peak_hz=1.28e9, distance_kpc=5.5, p=2.4, gamma_min=10.0, gamma_max=1.0e4
+)
+_, b_par = fml.turbulent_depolarization_b_parallel(ssa.b_perp_g, depol_fraction=0.05, theta_b_rad=np.deg2rad(45.0))
+rot = fml.faraday_rotating_density_and_mass(w99, b_par, ssa.diameter_cm, geometry="cube")
+print(f"W99={w99:.1f} rad/m^2, B_perp={1e3*float(ssa.b_perp_g):.0f} mG, M_rot={float(rot.mass_g):.2e} g")
 ```

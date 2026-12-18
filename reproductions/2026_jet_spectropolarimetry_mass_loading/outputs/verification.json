@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 291.0138,
+  "checks": [
+    {
+      "id": "V01",
+      "name": "Independent super-Gaussian quadrature & Table 1 param W99",
+      "ok": true,
+      "detail": "N=2 err=0.0e+00, N=inf err=0.0e+00, quad(W99) err=1.4e-14, 6 Table-1 param W99 in ranges=True"
+    },
+    {
+      "id": "V02",
+      "name": "Blind ST recovery & S-free pure-T RM-CLEAN scale filtering",
+      "ok": true,
+      "detail": "RMSF=13.7/clean=16.7, ST ok=True rchi2=1.02 (npz diff=0.0e+00), pure-T CLEAN=0.15% (npz diff=0.0e+00)"
+    },
+    {
+      "id": "V03",
+      "name": "Raw-file Stokes I fits, binary masks & full QU spectrum chain (6 epochs)",
+      "ok": true,
+      "detail": "masks_ok=True, qu_chain=True, rm_ok=True, max I0 rel diff=0.0018, max alpha abs diff=0.0073"
+    },
+    {
+      "id": "V04",
+      "name": "Exact 27-model sets, SVD Laplace replay, analytical CDF FDF & selection",
+      "ok": true,
+      "detail": "sets=True, valid=True, lnz_svd_err=4.3e-06, fdf_err=0.0e+00, 10-06 STT vs S6/P3=+29.2/+164.5, 10-14 STTT vs S4/P4=+243.4/+270.3"
+    },
+    {
+      "id": "V05",
+      "name": "First-principles CGS K_RM, n_rot, M_rot (cube/sphere) & M_acc",
+      "ok": true,
+      "detail": "K_RM=811.90, n_rot=3800.6, M_cube=6.357e+21 g, sphere/cube=0.5236"
+    },
+    {
+      "id": "V06",
+      "name": "Independent SSA radiative-transfer closure & jet_synchrotron check",
+      "ok": true,
+      "detail": "rel diff B=3.3e-15, R=8.7e-16, sphere RT flux err=0.0e+00, tau err=4.8e-16"
+    },
+    {
+      "id": "V07",
+      "name": "Full-40k deterministic SSA MC replay (18 stats + 21 NPZ arrays)",
+      "ok": true,
+      "detail": "blocks=True, counts=True, samples21=True, replay18=True, B=216 mG, M_rot=1.11e21 g, f_rot=8.07e-04"
+    },
+    {
+      "id": "V08",
+      "name": "Independent Jones & O'Dell rotativity & all-kappa_M eps_acc closure",
+      "ok": true,
+      "detail": "eps_npz_all6=True, rot(3)=[5.20,8.54], rot(10)=[27.6,45.3], eps=(0.67/0.38/0.17)"
+    },
+    {
+      "id": "V09",
+      "name": "Full-MC beaming CCDF exact-node closure & Table D1 EVPA catalog",
+      "ok": true,
+      "detail": "P(>=2)=17.6% (ccdf=17.6%), P(>=6)=1.1%, Table D1=19 core+4 ejecta"
+    },
+    {
+      "id": "V10",
+      "name": "Strict JSON/NPZ shape/dtype contract & full cold test suite",
+      "ok": true,
+      "detail": "scale=default(True), bad_json=0, contract=157/157 errs=0, npz=1.05 MiB, cold=ok (sub_fail=[], dB=0.001, dM=0.011)"
+    }
+  ]
+}

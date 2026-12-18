@@ -1,0 +1,146 @@
+title: "Spectropolarimetric detection of baryonic mass loading in a transient relativistic jet: application to the black hole X-ray binary Swift J1727.8-1613"
+arxiv_id: "2607.05182"
+journal: "MNRAS 551, stag1283 (2026)"
+doi: "10.1093/mnras/stag1283"
+url: "https://arxiv.org/abs/2607.05182"
+year: 2026
+authors:
+  - "A. K. Hughes"
+  - "R. P. Fender"
+  - "G. R. Sivakoff"
+  - "F. J. Cowie"
+  - "I. Heywood"
+  - "J. H. Matthews"
+  - "K. Savard"
+  - "F. Carotenuto"
+  - "T. D. Russell"
+  - "C. M. Wood"
+  - "M. C. Baglio"
+  - "S. Corbel"
+  - "S. E. Motta"
+tags:
+  - "relativistic-jets"
+  - "compact-objects"
+  - "radiative-processes"
+  - "plasma-physics"
+components:
+  - "astrolab.faraday_spectropolarimetry"
+  - "astrolab.faraday_mass_loading"
+  - "astrolab.jet_synchrotron"
+methods:
+  - "methods/self_absorbed_jet_lag_inversion.md"
+status: "partial"
+evidence_level: "L4"
+cold_run_reference: >-
+  Six real MeerKAT L-band channelised Stokes (I, Q, U, V) spectra of Swift J1727.8-1613
+  (2023-09-04, 09-23, 10-06, 10-14, 10-16, 10-22) are observational inputs staged in
+  reference/ and consumed by main.py; table_epochs_summary.csv (Table 1 and Table D1)
+  is read strictly by figures.py and verify.py for independent comparison and the
+  published 2023-2024 EVPA timeline.
+scales:
+  test: {device: cpu, runtime: "~110 s compute", memory: "190 MiB peak RSS"}
+  default: {device: cpu, runtime: "~300 s compute", memory: "230 MiB peak RSS"}
+  paper: {device: cpu, runtime: "~420 s compute", memory: "280 MiB peak RSS"}
+budget_note: >-
+  main.py orchestrates RFI flagging, Stokes I power-law fitting, lambda_0^2 = 0 RM
+  synthesis, two-tier masked 1D RM-CLEAN, blind multi-start disk-bounded Cartesian
+  QU-fitting with independent model selection across 6 real MeerKAT epochs,
+  conditional-domain SSA equipartition and baryonic mass-loading Monte Carlo
+  propagation under two prior sets, relativistic rotativity, acceleration efficiency,
+  and two-sided beaming diagnostics; all reusable spectropolarimetry and mass-loading
+  primitives live in astrolab.faraday_spectropolarimetry, astrolab.faraday_mass_loading,
+  and astrolab.jet_synchrotron.
+summary: >-
+  Independent reproduction of broadband MeerKAT L-band spectropolarimetry and baryonic
+  mass-loading inference in Swift J1727.8-1613, combining $\lambda_0^2 = 0$ RM
+  synthesis, two-tier masked 1D RM-CLEAN, super-Gaussian Faraday-thick $QU$-fitting,
+  conditional-domain homogeneous SSA sphere equipartition, Jones & O'Dell (1977)
+  relativistic rotativity, electron acceleration efficiency, and relativistic beaming.
+setup: |-
+  - **RM synthesis, two-tier RM-CLEAN & disk-bounded $QU$-fitting (`astrolab.faraday_spectropolarimetry`)**: Implements exact $\lambda_0^2 = 0$ RM synthesis (Rudnick & Cotton 2023) with $\Phi_{\rm RMSF} \simeq 2/(\lambda_{\max}^2 + \lambda_{\min}^2)$ and $W_{\max} \simeq 0.67(\lambda_{\min}^{-2} + \lambda_{\max}^{-2})$, two-tier masked 1D Hogbom RM-CLEAN ($7\sigma$ blind pass followed by $3\sigma$ masked cleaning within $\pm 1\,\Phi_{\rm RMSF}$ using the $\mathrm{Re}(\mathrm{RMSF})$ main-lobe restoring beam $\sim 16.4\text{–}17.5\,\mathrm{rad\,m^{-2}}$ and $1.5\times$ empirical thermal noise scaling), exact 99% containment widths $W_{\rm rm,99} = 2\sigma_\phi[2 P^{-1}(1/N, 0.99)]^{1/N}$, and overflow-safe composite Gauss–Legendre Fourier transforms bridging Gaussian external Faraday dispersion ($N = 2$) and the Burn top-hat slab ($N \to \infty$):
+
+      $$
+      f_T(\phi) = \frac{p_0}{C_N}\exp\!\left(-\frac{|\phi - \phi_{\rm rm}|^N}{2\sigma_\phi^N}\right)e^{2i\psi_0}, \qquad
+      p_T(\lambda^2) = p_0 e^{2i(\psi_0 + \phi_{\rm rm}\lambda^2)}\,\mathcal{F}_N\!\left(2\cdot 2^{1/N}\sigma_\phi\lambda^2\right)
+      $$
+
+  - **Real MeerKAT L-band channel spectra (`2023-09-04` to `2023-10-22`)**: Transparently flags documented MeerKAT satellite/GSM RFI windows (`0.935–0.960`, `1.160–1.300`, `1.520–1.620 GHz`), rms spikes (`>3x` median), and iterative $5\sigma$ 4th-order polynomial outliers; fits $I(\nu) = I_0 (\nu/1.28\,\mathrm{GHz})^{\alpha_\nu}$ with $\chi_{\rm red}^2 \equiv 1$ rescaled uncertainties; and runs two-batch blind multi-start disk-bounded Cartesian $(q_0, u_0)$ nonlinear least squares (strictly enforcing $p_0 \le 0.5$ via an elliptical-grid disk bijection, $\sigma_\phi \in [0.1, 50]\,\mathrm{rad\,m^{-2}}$, $N \in [2, 50]$, plus epoch-specific `S_1` RM intervals) with independent converged model selection using unit-invariant dimensionless unit-hypercube Laplace log-evidence ($\Delta\ln\mathcal{Z}_{\rm Lap} > 10$ over simpler models, testing competing pure-`S`, `S/T`, and shared-RM `P` families including `SS`, `SSS`, `SSSS`, `SSSSSS`, and `STTT`).
+  - **Conditional-domain SSA equipartition & Faraday mass loading (`astrolab.faraday_mass_loading`, `astrolab.jet_synchrotron`)**: Solves the coupled homogeneous SSA sphere turnover equations ($e^{\tau_{\rm peak}} = 1 + \frac{p+4}{5}\tau_{\rm peak}$; asymptotic $\tau = 1$ cross-checked against `astrolab.jet_synchrotron.equipartition_jet_base` to $<4\times 10^{-15}$) while enforcing the synchrotron asymptotic validity condition $\gamma_{\min} \le \gamma_{\rm char} \le \gamma_{\max}$ on 100% of retained draws via conditional rejection sampling. Propagates the bounded Beta approximation to the Burridge et al. (2025) distance posterior (`a=4.71696, b=30.0, loc=2.41143, scale=23.79047`) and ordered-plus-turbulent magnetic depolarisation $\langle B_\parallel \rangle = \sqrt{\mathcal{D}}\,B_\perp \cot\theta_B$ into $n_{e,\rm rot}$, $M_{\rm rot}$ (cubic $V=l^3$ and spherical $V=\frac{\pi}{6}l^3$ geometries, conditioned on our fitted 2023-10-06 `STT` dominant thick width $W_{\rm rm,99} = 87.6\,\mathrm{rad\,m^{-2}}$), and $f_{\rm rot} = M_{\rm rot}/M_{\rm acc}$ under both prose ($\gamma_{\min}\in[3,30], \gamma_{\max}\in[10^3,10^5]$) and wider config ($\gamma_{\min}\in[3,100], \gamma_{\max}\in[10^3,10^{10}]$) prior sets.
+  - **Rotativity, acceleration efficiency & two-sided beaming**: Evaluates Jones & O'Dell (1977) Eq. (10) relativistic rotativity suppression $n_{e,\rm rel}/n_{e,\rm cold}(\gamma_{\min}, \alpha)$, computes the per-sample fraction of valid SSA draws where relativistic electrons alone could supply the observed Faraday rotation, propagates $\epsilon_{\rm acc}(\kappa_M)$ for $\kappa_M \in \{1.0, 0.3, 0.1\}$, and evaluates approaching–receding beaming $R_F = [(1+\beta\cos i)/(1-\beta\cos i)]^\kappa$ under the subluminal bound $i_{\max}(D) = 2\arctan(c/(\mu_{\max} D))$.
+description: |-
+  ### Key Quantitative Comparison vs. Hughes et al. (2026)
+
+  | Observable / Benchmark | Hughes et al. (2026) | This Reproduction (`default`, converged) | Agreement / Finding |
+  |---|---|---|---|
+  | Table 1 Stokes $I_0$ & $\alpha_\nu$ (6 MeerKAT epochs) | `196.40±0.04 mJy`, `-0.3466±0.0014` (`10-06`) | `196.38±0.05 mJy`, `-0.3484±0.0016` (`10-06`) | Max $\lvert\Delta I_0/I_0\rvert = 0.18\%$, $\max\lvert\Delta\alpha_\nu\rvert = 0.0073$ across all 6 epochs |
+  | `2023-10-06` flare peak `STT` vs. `SSSSSS` / `PPP` / `S` | `STT` favoured ($\chi^2 = 689$, $539$ dof; vs. $841$ `S6`, $1292$ `P3`); $W_{\rm rm,99} = 40\text{–}70$ & $90\text{–}130$ | Independently selects `STT` ($\chi^2 = 630.4$, $495$ dof; vs. $615.7$ `S6`, $993.3$ `P3`); $W_{\rm rm,99} = 47.1$ & $87.6$ | Unit-invariant $\Delta\ln\mathcal{Z}_{\rm Lap} = +29.2$ (`S6`), $+164.5$ (`P3`), $+747.8$ (`S`); `STTT` only $+2.3 < 10$ (raw $\chi^2$ not directly comparable across different retained channel counts/dof) |
+  | `2023-10-14` brightest peak `STTT`/`SSTT` vs. `SSSS` / `PPPP` / `S` | `SSTT` favoured ($\chi^2 = 922$, $524$ dof; vs. $1865$ `S4`, $1899$ `P4`) | Independently selects `STTT` ($\chi^2 = 1049.9$, $518$ dof; vs. $1111.3$ `SSTT`, $1575.3$ `S4`, $1660.6$ `P4`) | $\Delta\ln\mathcal{Z}_{\rm Lap} = +243.4$ (`S4`), $+270.3$ (`P4`), $+1645.4$ (`S`), $+12.6$ (`SSTT`); multimodal `SSTT`/`STTT` landscape |
+  | Early/fading/simple epochs (`09-04`, `09-23`, `10-16`, `10-22`) | Favours `S`, `ST`, `ST`, `S`; $\sigma_{\phi,\rm SM}^2$ spikes at peak | Independently selects `S`, `SS` (`ST` $+1.3$, `PP` $+1.9$ vs. `SS`), `SS` (`ST` $+1.8$, `PP` $-0.3$ vs. `SS`), `S` | Two-tier $\sigma_{\phi,\rm SM}^2$: $0.06 \to 102 \to 3120 \to 6514 \to 290 \to 0.09\,\mathrm{rad^2\,m^{-4}}$ |
+  | SSA transverse field $B_\perp$ (`2023-10-06`, 100% valid domain) | Mode $200_{-30}^{+40}\,\mathrm{mG}$ | Med $216\,[159, 294]\,\mathrm{mG}$ (prose); $215\,[161, 287]\,\mathrm{mG}$ (config) | Robust across both prior sets (`99.93%` / `74.21%` acceptance); asymptotic $\tau=1$ matches `jet_synchrotron` to $<4\times 10^{-15}$ |
+  | SSA scale $R$ / $l = 2R$ & compact jet $l_{\rm cj}$ | $l = 1.3\pm 0.3\times 10^{14}\,\mathrm{cm}$, $l_{\rm cj} = 1.4\pm 0.8\times 10^{14}\,\mathrm{cm}$ | $R = 1.30\times 10^{14}\,\mathrm{cm}$, $l = 2R = 2.60\times 10^{14}\,\mathrm{cm}$, $l_{\rm cj} = 1.08\times 10^{14}\,\mathrm{cm}$ | $2\times$ length-scale offset vs. prose $l$; using $l = 2R$ yields $M_{\rm rot} \sim 10^{21}\,\mathrm{g}$ and $f_{\rm rot} \sim 10^{-3}$ |
+  | Faraday-rotating mass $M_{\rm rot}$ & fraction $f_{\rm rot}$ ($l = 2R$) | Mode $1.3_{-0.7}^{+2.3}\times 10^{21}\,\mathrm{g}$; $f_{\rm rot} \sim 10^{-3}$ ($< 8\times 10^{-3}$ 99% UL) | Prose cube med $1.11\,[0.40, 2.94]\times 10^{21}\,\mathrm{g}$, $f_{\rm rot} = 8.1\times 10^{-4}$ (99% $<4.5\times 10^{-3}$); sphere $0.58\times 10^{21}\,\mathrm{g}$ | Consistent order of magnitude for $V = l^3$ ($l = 2R$); config med $1.11\times 10^{21}\,\mathrm{g}$; sphere scales by $\pi/6 = 0.524$ |
+  | Relativistic rotativity & $\epsilon_{\rm acc}$ (valid SSA draws) | $5\text{–}10\times$ ($\gamma_{\min}=3$), $30\text{–}45\times$ ($\gamma_{\min}=10$); $n_{e,\rm rel} = 33^{+57}_{-13}\,\mathrm{cm^{-3}}$ | $5.20\text{–}8.54\times$, $27.6\text{–}45.3\times$; valid $n_{e,\rm rel}$ med $75$ (prose) / $60\,\mathrm{cm^{-3}}$ (config) | Relativistic electrons alone suffice in $15.7\%$ (prose) / $13.7\%$ (config) of valid draws (MC $\alpha\in[-1,-0.5]$); $\epsilon_{\rm acc}(\kappa_M = 1/0.3/0.1) = 67/38/17\%$ (prose) |
+  | Two-sided beaming feasibility $R_F$ | $P(R_F \ge 2) \sim 20\%$, $P(R_F \ge 6) \sim 3\%$ | $P(R_F \ge 2) = 17.6\%$, $P(R_F \ge 6) = 1.1\%$ (log-uniform $\kappa \in [0.1, 1]$) | Observed $R_F \sim 2\text{–}6$ compatible with approaching–receding ejecta under subluminal $i_{\max}(D)$ |
+
+  ### Independent Verification (`verify.py`, 10/10 passed)
+
+  | Check | Scope | Verified Result |
+  |---|---|---|
+  | `V01` | Independent quadrature & Table 1 parameter $W_{\rm rm,99}$ | $N=2$ & $N\to\infty$ err `0.0`, direct `quad(W99)` err `< 1e-10`, all 6 Table 1 parameter conversions inside published ranges |
+  | `V02` | Blind `ST` recovery & S-free pure-`T` RM-CLEAN suppression | $\Phi_{\rm RMSF}=13.7$ / clean beam $16.7$, blind `ST` converged ($\chi_{\rm red}^2=1.02$, NPZ diff `<1e-6`), pure-`T` RM-CLEAN peak `0.15%` (`4.2%` of injected `3.6%`) |
+  | `V03` | Raw-file Stokes $I$ fits, binary masks & full QU spectrum chain | Exact 6-epoch masks & raw-reconstructed $\lambda^2, q, u, \sigma_q, \sigma_u, p, \psi, \sigma_{QU}$ match NPZ (`<1e-11`); max $I_0$ diff `0.18%`, $\lvert\Delta\alpha_\nu\rvert = 0.0073$ |
+  | `V04` | Exact 27-model sets, SVD Laplace replay, analytical CDF FDF & selection | All 27 models verified on raw-reconstructed QU: exact candidate sets, batch algebra, independent unit-box SVD $\ln\mathcal{Z}_{\rm Lap}$, analytical CDF $\lvert F_T\rvert$ (`<1e-12`), selection replay (`10-06 STT`, `10-14 STTT`) |
+  | `V05` | First-principles CGS $K_{\rm RM}$, $n_{\rm rot}$, $M_{\rm rot}$, $M_{\rm acc}$ | Direct CGS formula match `<1e-13`: $K_{\rm RM}=811.90$, $n_{\rm rot}=3800.6\,\mathrm{cm^{-3}}$, $M_{\rm cube}=6.357\times 10^{21}\,\mathrm{g}$, sphere/cube $=0.5236$ |
+  | `V06` | Independent SSA radiative-transfer closure & `jet_synchrotron` | `equipartition_jet_base` rel diff $B = 3.3\times 10^{-15}$, $R = 8.7\times 10^{-16}$, independent `sphere_exact` flux/$\tau$ closure `<1e-12` |
+  | `V07` | Full-40k deterministic SSA MC replay, $\gamma_{\rm char}$ & $f_{\rm rot}$ closure | Independent $\gamma_{\rm char}(B_\perp)$, $M_{\rm acc}(D)$, $f_{\rm rot}$ sample closure + exact seeded 40k replay of all prose & config medians/quantiles/probabilities (`<1e-11`) |
+  | `V08` | Independent Jones & O'Dell rotativity & all-$\kappa_M$ $\epsilon_{\rm acc}$ | Direct algebraic rotativity match `<1e-13`, exact per-sample NPZ $\epsilon_{\rm acc}$ across all $2\times 3$ $(\text{prior}, \kappa_M)$ pairs |
+  | `V09` | Full-MC beaming CCDF exact-node closure & Table D1 catalog | Monotone full-MC CCDF matches $P(\ge 2)=17.6\%$ & $P(\ge 6)=1.1\%$ to `<1e-12`, Table D1 has 19 core + 4 ejecta epochs |
+  | `V10` | Crash-proof JSON/NPZ preflight contract & full cold test suite | 0 non-finite/object/float16/string-NaN issues, `157/157` exact NPZ contract, `< 2 MiB`, full 10-check cold `--scale test` pass |
+caveats:
+  - >-
+    Partial scope (`partial / L4`): Our $QU$-fitting uses two-batch blind multi-start disk-bounded Cartesian weighted least squares with a unit-invariant dimensionless unit-hypercube Laplace log-evidence approximation on the 6 Table 1 real MeerKAT channel spectra (rather than 10,000-ESS `dynesty` nested sampling under the paper's radial-$p_0$, $\pi(\psi_0)$, and ionospheric truncated-Gaussian $S_1$ priors across all 19 core + 4 ejecta epochs). Note that the paper's printed $\pi(\psi_0) \propto \cos(4\psi_0)$ takes negative values near $\pm 45^\circ$ (presumably a shifted positive cosine in code); our epoch-specific hard box bounds on $S_1$ and local Laplace evidence should be interpreted as a local approximate evidence rather than identical to `dynesty` $\ln\mathcal{Z}$.
+  - >-
+    Model-selection sensitivity on marginal and high-dimensional epochs: On the primary mass-loading anchor `2023-10-06`, two-batch blind selection robustly recovers `STT` ($\chi^2 = 630.4$, $495$ dof, $W_{\rm rm,99} = 47.1$ & $87.6\,\mathrm{rad\,m^{-2}}$, beating `SSSSSS` by $+29.2$ and `PPP` by $+164.5$, with `STTT` only $+2.3 < 10$ above `STT`), matching Hughes et al. Table 1. On the brightest peak `2023-10-14`, Faraday-thick emission overwhelmingly beats pure-thin (`SSSS`) and power-law (`PPPP`) families by $\Delta\ln\mathcal{Z}_{\rm Lap} > 240$, while the multimodal landscape between `SSTT` and `STTT` ($\Delta\ln\mathcal{Z}_{\rm Lap} = +12.6$, `STTT` batch spread $\Delta\chi^2 = 93.9$) leaves exact component multiplicity and individual $W_{\rm rm,99}$ widths sensitive to optimizer search depth. On the early (`2023-09-23`) and fading (`2023-10-16`) flare epochs, `ST` and `PP` lie within $\Delta\ln\mathcal{Z}_{\rm Lap} < 2$ relative to `SS` under our local Laplace criterion (`+1.3 / +1.9` on `09-23`; `+1.8 / -0.3` on `10-16`, so the strict $\Delta > 10$ rule selects `SS`), reflecting genuine weak-complexity ambiguity compared to Table 1's modest `ST` margins.
+  - >-
+    SSA scale offset (`R` vs. `l = 2R`), asymptotic domain conditioning & volume geometry: First-principles homogeneous SSA sphere inversion at 1.28 GHz (`196.4 mJy`, $D \approx 5.5\,\mathrm{kpc}$) gives sphere radius $R = 1.30\times 10^{14}\,\mathrm{cm}$ and full diameter $l = 2R = 2.60\times 10^{14}\,\mathrm{cm}$, representing a factor-of-2 length-scale difference relative to the prose value $l = 1.3\pm 0.3\times 10^{14}\,\mathrm{cm}$ (which matches $R$). Using $l = 2R$ with $V = l^3$ yields $M_{\rm rot} = 1.11\,[0.40, 2.94]\times 10^{21}\,\mathrm{g}$ and $f_{\rm rot} = 8.1\times 10^{-4}$; using $l = R$ lowers $M_{\rm rot}$ by $4\times$, and spherical volume $V = \frac{\pi}{6} l^3$ lowers $M_{\rm rot}$ and $f_{\rm rot}$ by $\pi/6 = 0.5236$. Enforcing the asymptotic synchrotron validity domain $\gamma_{\min} \le \gamma_{\rm char} \le \gamma_{\max}$ rejects $0.07\%$ of prose draws and $25.8\%$ of wider-$\gamma_{\min}$ config draws, raising config median $n_{e,\rm rel}$ from $35$ to $60\,\mathrm{cm^{-3}}$ and $\epsilon_{\rm acc}(\kappa_M=1)$ to $62\%$.
+  - >-
+    Reproduced prior choices & conditional rotativity conclusion: We adopt log-uniform priors on $\gamma_{\min}$, $\gamma_{\max}$, and beaming exponent $\kappa \in [0.1, 1]$, a 3% flux uncertainty on $I_0$, and a uniform $8.3\,\mathrm{GHz}$ compact-jet reference radius in $[0.9, 1.8]\times 10^{14}\,\mathrm{cm}$, while conditioning the mass-loading MC on our fitted 2023-10-06 `STT` dominant $W_{\rm rm,99} = 87.6\,\mathrm{rad\,m^{-2}}$. Across the valid prose MC draws (which sample $p \in [2, 3]$, i.e., optically thin $\alpha = (1-p)/2 \in [-1, -0.5]$, steeper than the $-0.35$ to $-0.60$ benchmark range discussed in prose), relativistic electrons alone could satisfy the Jones & O'Dell (1977) rotativity threshold in $15.7\%$ of draws (mostly at $\gamma_{\min} \sim 3$), making the cold baryonic electron inference strongly favoured rather than strictly excluded across all parameter corners.
+paper_scale: >-
+  Default scale executes two-batch blind multi-start QU-fitting across 27 competing models
+  (including SS, SSS, SSSS, SSSSSS, and STTT across 6 real MeerKAT epochs), 801-point RM
+  synthesis and two-tier RM-CLEAN, and 40,000 conditional-domain MC draws per prior set in
+  ~300 s on a single CPU core. The --scale paper option runs an extended approximation
+  (100,000 MC draws and 8 starts/batch for 1–2 component models or 11 starts/batch for
+  3+-component models, ~420 s); reproducing the original paper's
+  10^6-sample SSA MC plus 10,000-ESS dynesty nested sampling across all 23 epoch-source
+  blocks would require ~10x more memory and several CPU-hours.
+references:
+  - path: reference/meerkat_20230904.txt
+    source: "Public MeerKAT L-band Stokes (I, Q, U, V) channel spectrum of Swift J1727.8-1613 (2023-09-04, pre-flare; Hughes et al. 2026 companion release)"
+  - path: reference/meerkat_20230923.txt
+    source: "Public MeerKAT L-band Stokes (I, Q, U, V) channel spectrum of Swift J1727.8-1613 (2023-09-23, early flare; Hughes et al. 2026 companion release)"
+  - path: reference/meerkat_20231006.txt
+    source: "Public MeerKAT L-band Stokes (I, Q, U, V) channel spectrum of Swift J1727.8-1613 (2023-10-06, flare peak I; Hughes et al. 2026 companion release)"
+  - path: reference/meerkat_20231014.txt
+    source: "Public MeerKAT L-band Stokes (I, Q, U, V) channel spectrum of Swift J1727.8-1613 (2023-10-14, brightest flare peak; Hughes et al. 2026 companion release)"
+  - path: reference/meerkat_20231016.txt
+    source: "Public MeerKAT L-band Stokes (I, Q, U, V) channel spectrum of Swift J1727.8-1613 (2023-10-16, fading flare; Hughes et al. 2026 companion release)"
+  - path: reference/meerkat_20231022.txt
+    source: "Public MeerKAT L-band Stokes (I, Q, U, V) channel spectrum of Swift J1727.8-1613 (2023-10-22, post-flare control; Hughes et al. 2026 companion release)"
+  - path: reference/table_epochs_summary.csv
+    source: "Hughes et al. (2026), MNRAS 551, stag1283 (arXiv:2607.05182) Table 1 & Table D1 (19 core + 4 resolved-ejecta epochs parsed from arXiv LaTeX source; read strictly by figures.py and verify.py)"
+outputs:
+  - target: "Figures 1 & 2 (Super-Gaussian profiles, MeerKAT L-band scale filtering, and blind ST injection-recovery)"
+    path: outputs/fig1_rm_synthesis_and_supergaussian_models.png
+  - target: "Figures 5 & 6 (Six real MeerKAT L-band epochs: p(lambda^2), psi(lambda^2), and two-tier RM-CLEAN Faraday spectra)"
+    path: outputs/fig2_meerkat_transient_faraday_complexity.png
+  - target: "Figure 13 & Section 4.3 (Conditional-domain SSA equipartition anchor and baryonic mass-loading posteriors)"
+    path: outputs/fig3_ssa_baryonic_mass_loading_posteriors.png
+  - target: "Figures 14-15 & Sections 4.1.2, 4.4-4.5 (Relativistic rotativity, acceleration efficiency, full-MC beaming CCDF, and published EVPA timeline)"
+    path: outputs/fig4_rotativity_acceleration_and_beaming.png
+  - target: "Numerical results archive"
+    path: outputs/results.npz
+  - target: "Monte Carlo summaries and prior sensitivity results"
+    path: outputs/summary.json
+  - target: "Independent 10-check verification report"
+    path: outputs/verification.json

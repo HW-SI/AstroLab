@@ -70,9 +70,17 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
         "jet_synchrotron",
         "jet_thermodynamics",
         "jet_mass_loading",
+        "faraday_spectropolarimetry",
+        "faraday_mass_loading",
         "relativistic_spectra",
     ],
-    "Compact Objects & GR": ["schwarzschild_rays", "pulse_profile", "scintillation"],
+    "Compact Objects & GR": [
+        "schwarzschild_rays",
+        "pulse_profile",
+        "scintillation",
+        "intrabinary_shock",
+        "irradiated_companion",
+    ],
     "Relativistic MHD & Numerics": ["fv_schemes", "rmhd_constitutive", "rmhd_waves"],
     "Timing & Spectral Inference": ["time_series_ccf", "spectral_acf"],
     "Catalog & Statistical Inference": [

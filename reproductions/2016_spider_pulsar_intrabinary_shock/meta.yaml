@@ -1,0 +1,130 @@
+title: "Intra-Binary Shock Heating of Black Widow Companions"
+arxiv_id: "1606.03518"
+journal: "ApJ 828, 7 (2016); paired with Roberts et al., AN 335, 313 (2014)"
+doi: "10.3847/0004-637X/828/1/7"
+url: "https://arxiv.org/abs/1606.03518"
+year: 2016
+authors:
+  - "Roger W. Romani"
+  - "Nicolas Sanchez"
+tags:
+  - "compact-objects"
+  - "radiative-processes"
+  - "particle-acceleration"
+  - "numerical-methods"
+components:
+  - "astrolab.intrabinary_shock"
+  - "astrolab.irradiated_companion"
+methods:
+  - "methods/intrabinary_shock_emission.md"
+status: "partial"
+evidence_level: "L4"
+cold_run_reference: >-
+  Three real X-ray orbital light curves extracted from the primary Romani & Sanchez (2016)
+  vector sources (XMM-Newton PSR J1959+2048 with unclipped upper error bars where lower bars
+  hit the plot frame, XMM-Newton PSR J2129-0429, and 17 ks Chandra ACIS PSR J2215+5135) are
+  observational inputs staged in reference/ and consumed by main.py;
+  j2215_paper_ibs_xray_model.csv (published Fig. 6 IBS model curve) is isolated strictly to
+  figures.py and verify.py for independent external comparison.
+scales:
+  test: {device: cpu, runtime: "~1 s compute", memory: "~190 MiB peak RSS"}
+  default: {device: cpu, runtime: "~7.4 s compute", memory: "~510 MiB peak RSS"}
+  paper: {device: cpu, runtime: "~27 s compute", memory: "~840 MiB peak RSS"}
+budget_note: >-
+  main.py solves exact and approximate CRW96 shock surfaces, Komissarov-Lyutikov oblique
+  MHD jumps, exact CGS vs. RS16 printed synchrotron cooling, 5-panel 2D synchrotron skymaps
+  and orbital X-ray light curves (with separate true same-phase eclipse depth vs. phase-0
+  deficit), weighted NNLS template fits to 3 real spider-pulsar X-ray light curves (plus
+  6-point kinematic-radians sweep scan), 3D Roche-lobe direct vs. swept-back IBS heating
+  across all prescriptions, BVR optical light curves across v_Rel, timing-closed vs. RS16
+  companion evaporation budgets, dipole channeling thresholds, and Roberts et al. (2014)
+  shock-flux scalings; measured with /usr/bin/time -l on single-process Apple Silicon CPU.
+summary: >-
+  Independent reproduction of 3D Coriolis swept-back intra-binary shock (IBS) synchrotron
+  X-ray light curves and Roche-lobe companion irradiation in spider millisecond pulsars from
+  Romani & Sanchez (2016) paired with the shock-flux interception scaling of Roberts,
+  McLaughlin, Gentile, Aliu, Hessels, Ransom & Ray (2014, AN 335, 313, arXiv:1402.5507),
+  combining exact Cantó-Raga-Wilkin thin-shell momentum balance, Komissarov-Lyutikov oblique
+  MHD shock jumps, first-principles CGS synchrotron cooling, real XMM-Newton and Chandra
+  X-ray light curves of PSR J1959+2048, PSR J2129-0429, and PSR J2215+5135, optical
+  phase-shift and luminosity-penalty diagnostics, and companion evaporation budgets.
+setup: |-
+  - **Thin-shell IBS geometry, right-handed orbital frame & relativistic MHD jump (`astrolab.intrabinary_shock`)**: Solves the exact implicit Cantó, Raga & Wilkin (1996) momentum-balance curve $\theta\cot\theta = 1 + \beta(\theta_1\cot\theta_1 - 1)$ alongside the closed-form CRW96 Eq. (28) approximation for $\beta = \dot{M}_W v_W c / \dot{E} \in [0.05, 10]$ in a right-handed counter-clockwise frame ($\vec{\Omega} = +\hat{z}$, companion at $+a$ moving toward $+y$, observer $\hat{k}(\phi_B, i) = (\sin i\cos 2\pi\phi_B, -\sin i\sin 2\pi\phi_B, \cos i)$ so $\phi_B = 0.25$ views the trailing $-y$ face). Shifts the wind center by $\lambda r_{\rm nose}$ toward $L_1$ separately from the companion occultation radius $r_{\rm equiv}$, enforces monotonic first-tangent truncation along each azimuth (zero downstream re-illumination past $\sin\delta_1 \le 0$), and compares Romani & Sanchez's printed sweep $\delta\phi = r_c/(2\pi d v_{\rm Rel})$ against kinematic radians $(r_c - r_{c,\rm nose})/v_{\rm Rel}$. Evaluates Komissarov & Lyutikov (2011) oblique MHD jumps ($\chi(\sigma)$, exact $\tan\delta_2 = \chi\tan\delta_1$ vs. RS16's small-angle $\arctan(\chi\delta_1)$, and $\Gamma_2 = (1-\chi^2)^{-1/2}/\sin\delta_1$), Bogovalov et al. (2012) tangential acceleration $\Gamma_\parallel = 1.2(1 + dr/r_0)$ anchored at the swept apex, equatorial winds $W(\theta_p) \propto \sin^n\theta_p$ (exact unit-sphere normalisations $1, 3/2, 15/8$), and exact CGS synchrotron cooling $t_{\rm syn} = \gamma m_e c^2 / P_{\rm syn}$ vs. RS16's printed Section 2 formula.
+  - **2D synchrotron X-ray skymaps & real 3-pulsar X-ray fits**: Integrates eclipsed and uneclipsed slow-cooling tangential synchrotron emission over $(\phi_B, i)$ across $\beta \in \{0.1, 0.3, 1.0, 3.0, 10.0\}$ at $v_{\rm Rel} = 3$ (separating true same-phase eclipse loss $1 - F_{\rm ecl}(0)/F_{\rm no\text{-}ecl}(0)$ from total phase-0 deficit relative to orbital peak, and comparing Gaussian beaming $\sigma_r = 1/\Gamma_\parallel$ with Doppler boosting $D^{3+\alpha}$), and performs weighted non-negative linear baseline+scale template fits against staged XMM-Newton/Chandra light curves of BW PSR J1959+2048 ($\beta < 1$), RB PSR J2129–0429 ($\beta > 1$), and RB PSR J2215+5135 ($\beta = 0.5, v_{\rm Rel} = 0.28, i = 89^\circ$).
+  - **3D Roche-lobe companion irradiation, evaporation & Roberts et al. (2014) scaling (`astrolab.irradiated_companion`)**: Builds exact 3D Roche equipotential meshes ($q = 5.94$, $f_1 = 0.852 / 0.905$) with gravity darkening, exact $\cos\chi$ surface-normal obliquity, linear limb darkening, and Cardelli extinction ($A_V = 0.79$). Uses exact $T_{\rm eff}^4 = T_{\rm base}^4 + L_H f_{\rm unit}$ linearity to solve for the heating luminosity $L_H$ reaching flux-weighted $T_D = 9000\,\mathrm{K}$ across every heating branch (direct $\sin^2/\sin^4$, power-conserving prompt IBS, RS16's $1/\Gamma_2$-weighted prompt IBS, isotropic IBS, and kinematic sweep); scans $v_{\rm Rel} \in [0.20, 5.0]$ for both prompt and $1/\Gamma_2$-weighted phase shifts and power penalties; evaluates both timing-closed ($q = 6.88, M_C = 0.23\,M_\odot$) and RS16 $v_W$-matching ($q = 5.94$) evaporation budgets, companion dipole channeling $B_C$, and the Roberts et al. (2014) shock-flux proxy $(\dot{E}/d^2)(R_L/2a)^2$ across 6 spider pulsars.
+description: |-
+  ### Key Quantitative Comparison vs. Romani & Sanchez (2016) & Roberts et al. (2014)
+
+  | Observable / Benchmark | Published Reference | This Reproduction (`default`) | Agreement / Finding |
+  |---|---|---|---|
+  | CRW96 exact vs. Eq. (28) shock curves ($\beta = 0.05\text{–}10$) | Stagnation $r_0/d = 1/(1+\sqrt{\beta})$; Eq. (28) approx | Implicit residual `1.2e-13`; inner ($r/d \le 2$) Eq. (28) max err `0.97%` | Exact $\theta_\infty(\beta) + \theta_\infty(1/\beta) = \pi$ duality verified to `4.4e-16` |
+  | Post-shock $B_{\rm IBS}$ & $1\,\mathrm{keV}$ synchrotron cooling | $B_{\rm IBS} \approx 20\,\mathrm{G}$; RS16 prints $\gamma \sim 10^4$, $\tau \sim 0.3\,\mathrm{s}$ (fast) | $B_{\rm IBS} = 19.5\,\mathrm{G}$; exact CGS $\gamma = 5.43\times 10^4$, $t_{\rm syn} = 37.4\,\mathrm{s}$ (pitch-avg losses) / $24.9\,\mathrm{s}$ ($\sin\alpha=1$) vs. RS16 `0.35 s` (`107x` shorter) | First-principles CGS exceeds both $a/c = 3.34\,\mathrm{s}$ and $a/(c/3) = 10.0\,\mathrm{s}$: $1\,\mathrm{keV}$ electrons are **slow-cooling** (significant discrepancy vs. printed RS16 §2 formula) |
+  | $\beta < 1 \to \beta > 1$ X-ray phase flip & eclipse ($v_{\rm Rel} = 3$) | Double peaks flip from $\phi_B = 0$ ($\beta < 1$) to $\phi_B = 0.5$ ($\beta > 1$) | $\beta = 0.1$: peaks `0.16, 0.86`, true eclipse `27.5%`; $\beta = 10$: peaks `0.38, 0.67`, true eclipse `89.2%` | Smooth monotonic phase flip across $\beta = 0.1..10$; true same-phase eclipse separated cleanly from total phase-0 deficit (`87.6–99.8%`) |
+  | Real X-ray fits: J1959+2048, J2129–0429, J2215+5135 | Low-$\beta$ BW, high-$\beta$ RB, small-$v_{\rm Rel}$ single peak ($\phi \approx 0.32$) | J1959 $\chi^2 = 5.5/13$ (flat $\chi^2 = 25.0/14, p = 0.034$, grid $\Delta\chi^2 = +19.6$); J2129 $\Delta\chi^2 = +1049$ ($\chi_\nu^2 = 8.0$); J2215 $\chi^2 = 19.3/15$ (`17.8` best) | J2129 & J2215 strongly improve over flat rates; J1959 improves modestly ($\Delta\chi^2 = +19.6$); J2215 Pearson $r = 0.827$ vs. Fig. 6 |
+  | J2215+5135 evaporation & dipole channeling | $v_W = 115\,\mathrm{km\,s^{-1}}$, $\dot{M} = 1.7\times 10^{-9}\,M_\odot\,\mathrm{yr^{-1}}$, $\tau \approx 150\,\mathrm{Myr}$ | Timing-closed ($q = 6.88, M_C = 0.23$): $v_W = 130.6$, $\dot{M} = 1.50\times 10^{-9}$, $\tau = 153.3\,\mathrm{Myr}$; RS16 $v_W$-match ($q = 5.94$): $v_W = 115.0$, $\dot{M} = 1.70\times 10^{-9}$, $\tau_{\rm closed} = 104.7\,\mathrm{Myr}$ ($M_C = 0.178$); $B_C > 22.6\,\mathrm{G}$ | Reconciles mass-function closure with RS16 $v_W$; also surfaces missing $(1+q) = 6.94\times$ factor in printed `ms_v1.tex` L592 |
+  | Roberts et al. (2014) shock-flux scaling (6 spiders) | Redbacks intercept larger fraction $(R_L/2a)^2$ than black widows | RB $f_\Omega = 1.27\text{–}1.80\%$ vs. BW $0.29\text{–}0.30\%$ (`4.31x` min/max geometric boost) | Matches Roberts et al. (2014) physical explanation for brighter redback X-ray shocks |
+
+  ### Joint J2215+5135 Heating, Efficiency ($\eta = L_H / \dot{E}$ at $I_{45} = 1$), Phase Shift & X-Ray Branch Comparison
+
+  Optical heating rows use RS16 Table 1 optical geometry ($i = 83^\circ, f_1 = 0.905, v_{\rm Rel} = 0.283$), whereas X-ray fits use RS16 Fig. 6 X-ray geometry ($i = 89^\circ, f_1 = 0.852, v_{\rm Rel} = 0.28$); evaluating X-rays at the optical geometry shifts $\chi^2$ by $< 0.02$ (`19.28` printed / `42.42` kinematic).
+
+  | J2215+5135 Model Branch ($T_D = 9000\,\mathrm{K}$) | $L_H$ ($10^{34}\,\mathrm{erg\,s^{-1}}$) | Same-Wind Penalty ($L_H / L_{\rm Dir}$) | $\eta = L_H / \dot{E}$ ($I_{45}=1$) | $\Delta\phi_V$ (obs: $-0.0089$ to $-0.0140$) | X-Ray Fit ($\beta = 0.5, v_{\rm Rel} = 0.28$) |
+  |---|---|---|---|---|---|
+  | Direct heating ($\sin^2\theta$) | `3.16` (RS16 Table 1: `5.7`, `1.80x`) | `1.00x` | `0.43` | `0.0000` | — |
+  | Prompt IBS ($\sin^2\theta$, power-conserving) | `5.02` (RS16 Table 1: `11.4`, `2.27x`) | `1.59x` | `0.68` | `-0.0182` (trailing $+178.9\,\mathrm{K}$ area-wt) | $\chi^2 = 19.3/15$, peak $\phi = 0.388$ |
+  | Prompt IBS ($\sin^2\theta$, RS16 $1/\Gamma_2$) | `7.94` (RS16 Table 1: `11.4`, `1.44x`) | `2.51x` | **`1.07` ($> 1$)** | `-0.0262` (exceeds obs. shift) | Same geometry ($\chi^2 = 19.3/15$) |
+  | Prompt IBS ($\sin^4\theta$, power-conserving) | `4.22` (`-15.9%` vs. $\sin^2$ IBS) | `1.65x` (vs. `2.55` Direct $\sin^4$) | `0.57` | `-0.0169` | — |
+  | Prompt IBS ($\sin^4\theta$, RS16 $1/\Gamma_2$) | `6.66` (`-16.1%` vs. $\sin^2$ $1/\Gamma_2$) | `2.61x` (vs. `2.55` Direct $\sin^4$) | `0.90` | `-0.0253` | — |
+  | Kinematic sweep ($\sin^2\theta$, $v_{\rm Rel} = 0.283$) | `5.22` | `1.65x` | `0.71` | `-0.0091` (matches obs. shift) | **Fails at $v_{\rm Rel}=0.28$** ($c_1 = 0$, flat $\chi^2 = 42.4$); 6-pt scan best $\chi^2 = 19.8$ at $v_{\rm Rel} = 1.5$ (peak `0.344`; `21.5` at $v_{\rm Rel} = 1.0$) |
+
+  ### Independent Verification (`verify.py`, 10/10 passed)
+
+  | Check | Scope | Verified Result |
+  |---|---|---|
+  | `V01` | Direct NPZ CRW96 implicit residual, duality & clockwise spiral | NaN-safe NPZ residual `1.2e-13`, $r_0/d$ `1.8e-8`, clockwise spiral verified, inner Eq. (28) max err `0.97%` |
+  | `V02` | Direct KL11 MHD jump (all $\sigma=0,1,10$), wind mean & exact CGS cooling | All MHD arrays verified, $B_{\rm IBS}=19.52\,\mathrm{G}$, exact $t_{\rm syn}=37.38\,\mathrm{s}$ ($> a/(c/3) = 10.0\,\mathrm{s}$) vs. RS16 `0.348 s` |
+  | `V03` | 5-panel $\beta$ flip, skymap-cut consistency & true eclipse depth | Reconstructed skymap cuts match `fig2_cuts_lc`, monotonic drift `0.156 -> 0.381`, true eclipse `27.5% -> 89.2%` |
+  | `V04` | Independent raw-CSV exact match & KKT NNLS solver (all 8 fits) | Exact `array_equal` on raw CSVs, independent KKT NNLS matches `c0, c1, chi2, mod_dense` `<1e-8` across all 8 fits |
+  | `V05` | External Romani & Sanchez Fig. 6 J2215 IBS shape benchmark | Unit-peak verified & tied to `j2215_tpl_nominal`, Pearson $r = 0.827$, peak `0.388` vs. RS16 `0.323` |
+  | `V06` | Roche equipotential, $9000\,\mathrm{K}$ $T_{\rm day}$, heating sign & all ratios | Roche std `<1e-8`, $T_{\rm day} = (9000.0, 9000.0)\,\mathrm{K}$, trailing hotter by $+178.9\,\mathrm{K}$ (area-wt), all 15 power/$\eta$ ratios `<1e-12` |
+  | `V07` | Independent BVR phase shifts (all 18 curves) & $v_{\rm Rel}$ scan replay | Independent 3-pt parabolic vertex verified across all 6 branches (18 BVR curves) plus direct endpoint recomputation of the 4 monotonic $v_{\rm Rel}$ scan curves |
+  | `V08` | Direct CGS evaporation budgets (19 fields), timing closure & $B_C$ | All 19 CGS evaporation & channeling fields match `<1e-12`: timing-closed $q=6.88$ ($\tau=153.3\,\mathrm{Myr}$), RS16 $q=5.94$ ($\tau_{\rm cl}=104.7\,\mathrm{Myr}$) |
+  | `V09` | Independent Roberts et al. (2014) shock-flux scaling (6 spiders) | Direct formula match `0.0`, redback/black-widow wind-interception boost `4.31x` |
+  | `V10` | Strict pre-flight JSON/NPZ contract & full cold `--scale test` | 0 non-finite/bool/object/float16/string-NaN issues, exact NPZ contract, `<2 MiB`, full 10/10 cold test |
+caveats:
+  - >-
+    Partial scope (`partial / L4`) & transparent differences vs. ICARUS/PHOENIX Table 1: Our companion optical synthesis uses linear limb-darkened monochromatic Planckian BVR passbands ($d = 3\,\mathrm{kpc}$, $\mathrm{DM} = 12.39$ vs. Romani & Sanchez Table 1 fitted $\mathrm{DM} = 13.51$, a `1.12 mag` offset) rather than proprietary SVO PHOENIX atmosphere tables inside ICARUS, and evaluates J2215+5135 at Table 1 parameters rather than re-fitting the unpublished 271-point Schroeder & Halpern (2014) photometry. Consequently, our absolute $L_H$ sits `1.80x` (direct), `2.27x` (prompt), and `1.44x` ($1/\Gamma_2$-weighted prompt) below Table 1's `5.7 / 11.4e34 erg/s`, and our V-band amplitude is `1.20 mag` (`18.75–19.95`) vs. SH14's `~1.5 mag`. Moreover, power-conserving prompt IBS gives $\eta = 0.68$ with $\Delta\phi_V = -0.0182$, whereas RS16's $1/\Gamma_2$-weighted prescription reproduces the $\eta > 1$ crisis ($\eta = 1.07$ at $I_{45} = 1$, qualitatively matching RS16's $\sim 1.5/I_{45}$) at the cost of a larger shift $\Delta\phi_V = -0.0262$; conversely, kinematic-radians sweep matches the optical shift ($\Delta\phi_V = -0.0091$) at $v_{\rm Rel} = 0.283$ while over-winding the X-ray shock so its nominal $v_{\rm Rel} = 0.28$ X-ray fit collapses to a flat line ($c_1 = 0$), reaching a grid best of $\chi^2 = 19.8$ at $v_{\rm Rel} = 1.5$ (and $21.5$ at $v_{\rm Rel} = 1.0$) across the 6-point scan $v_{\rm Rel} \in \{0.28, 0.5, 1.0, 1.5, 2.0, 3.0\}$.
+  - >-
+    Four verified algebraic and physical discrepancies relative to the printed `arXiv:1606.03518` expressions: (1) Section 2 prints $\gamma = 5\times 10^4 (E/B)^{1/2}$ and $\tau_{\rm cool} = 30 E^{-1/2} B^{-3/2}\,\mathrm{s}$ (`0.35 s` at $1\,\mathrm{keV}, 19.5\,\mathrm{G}$), whereas first-principles CGS synchrotron physics yields $\gamma = 5.43\times 10^4$ and $t_{\rm syn} = 37.4\,\mathrm{s}$ (pitch-angle-averaged losses with $\sin\alpha = 1$ frequency mapping) / $24.9\,\mathrm{s}$ (perpendicular) — ~107× longer, exceeding both $a/c = 3.34\,\mathrm{s}$ and $a/(c/3) = 10.0\,\mathrm{s}$ and placing $1\,\mathrm{keV}$ X-ray electrons in the slow-cooling regime; (2) Section 5 (`ms_v1.tex` L592) omits $(1+q)$ in the printed $\dot{M}$ expression while its quoted $v_W = 115\,\mathrm{km\,s^{-1}}$ matches $q = 5.94$ (which implies $M_C = 0.178\,M_\odot$ via the timing mass function, whereas closing $M_C = 0.23\,M_\odot$ requires $q = 6.88, M_P = 1.58\,M_\odot, \tau_{\rm evap} = 153.3\,\mathrm{Myr}$); (3) Section 2 (L155) prints prefactor `3` instead of the exact unit-sphere normalisation `3/2` for an equatorial $\sin^2\theta$ wind; and (4) Section 2 (L209) prints small-angle $\delta_2 = \arctan(\chi\delta_1)$ instead of Komissarov & Lyutikov's exact $\tan\delta_2 = \chi\tan\delta_1$ ($14.3^\circ$ difference at $\delta_1 = 60^\circ, \sigma = 1$).
+  - >-
+    X-ray morphology sensitivities & J2129–0429 residual mismatch: Our nominal J2215+5135 X-ray template ($\beta = 0.5, v_{\rm Rel} = 0.28$, `rs16_printed` sweep, `117` past-tangent facets masked) peaks at $\phi_B = 0.388$ (`0.396` at `--scale paper`, a `0.008` resolution drift) vs. `0.323` in RS16 Fig. 6 (shifting to `0.344` at grid best $\beta = 0.8, v_{\rm Rel} = 0.5$). On PSR J2129–0429, while the $\beta = 10$ IBS template improves $\chi^2$ by $\Delta\chi^2 = +1049$ over a flat rate, the remaining $\chi_{\rm red}^2 = 8.0$ indicates significant systematic mismatch around the $\phi_B = 0.5$ inter-peak bridge (consistent with unmodeled emission components or orbit-to-orbit variability, which folded X-ray curves alone cannot distinguish).
+paper_scale: >-
+  Default scale evaluates 44x60 3D IBS meshes, 61x160 2D skymaps across 5 beta regimes,
+  3 real spider-pulsar X-ray grid fits plus 6-point kinematic-sweep scan, 26x44 3D Roche-lobe
+  companion heating maps across 8 prescriptions, and a 13-point v_Rel scan in ~7.4 s (~510 MiB
+  peak RSS measured via /usr/bin/time -l on single-process Apple Silicon CPU). The --scale paper
+  option increases resolution to 64x84 and 91x240 (~27 s, ~840 MiB peak RSS).
+references:
+  - path: reference/j1959_xmm_xray.csv
+    source: "XMM-Newton 15-bin orbital X-ray light curve of BW PSR J1959+2048 (Huang et al. 2012 / Romani & Sanchez 2016 Fig. 3a, extracted from arXiv:1606.03518 EPS source with unclipped err_hi used for the 4 lower-clipped bins)"
+  - path: reference/j2129_xmm_xray.csv
+    source: "XMM-Newton 79-bin orbital X-ray light curve of RB PSR J2129-0429 (Roberts et al. 2015 / Romani & Sanchez 2016 Fig. 3b, extracted from arXiv:1606.03518 EPS source)"
+  - path: reference/j2215_chandra_xray.csv
+    source: "Chandra ACIS 17 ks orbital X-ray light curve of RB PSR J2215+5135 (Gentile et al. 2014 / Romani & Sanchez 2016 Fig. 6, extracted from arXiv:1606.03518 EPS source)"
+  - path: reference/j2215_paper_ibs_xray_model.csv
+    source: "Romani & Sanchez (2016) ApJ 828, 7 Fig. 6 predicted IBS tangential synchrotron curve for PSR J2215+5135 (peak-scaled shape benchmark; isolated strictly to figures.py and verify.py)"
+outputs:
+  - target: "Figure 1 & Section 2 (CRW96 exact vs. Eq. (28) curves, right-handed Coriolis sweep-back spirals, KL11 MHD jump, and exact CGS vs. RS16 cooling)"
+    path: outputs/fig1_ibs_geometry_and_mhd_jump.png
+  - target: "Figure 2 (5-panel 2D synchrotron X-ray skymaps and orbital light curves showing the beta < 1 to beta > 1 phase flip and peak ratio r_70 = F_2/F_1)"
+    path: outputs/fig2_synchrotron_skymaps_and_beta_transition.png
+  - target: "Figures 3 & 6 (Real XMM-Newton and Chandra X-ray light curves of PSR J1959+2048, PSR J2129-0429, and PSR J2215+5135 vs. 3D IBS model)"
+    path: outputs/fig3_spider_xray_lightcurves_comparison.png
+  - target: "Figures 4-5, Table 1 & Roberts et al. (2014) Fig. 2 (3D Roche-lobe trailing-hemisphere heating asymmetry, BVR light curves, phase shift & power penalty for both prompt and 1/Gamma_2 prescriptions, and shock-flux / evaporation budgets)"
+    path: outputs/fig4_roche_heating_optical_asymmetry_and_evaporation.png
+  - target: "Numerical results archive"
+    path: outputs/results.npz
+  - target: "Quantitative fit metrics, heating comparisons, and evaporation budgets"
+    path: outputs/summary.json
+  - target: "Independent 10-check verification report"
+    path: outputs/verification.json

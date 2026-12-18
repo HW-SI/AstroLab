@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 2.09,
+  "checks": [
+    {
+      "id": "V01",
+      "name": "Direct NPZ CRW96 implicit residual, duality & clockwise spiral",
+      "ok": true,
+      "detail": "imp_resid=1.2e-13, r0_diff=1.8e-08, spiral_cw=True, max_inner_approx=0.0097"
+    },
+    {
+      "id": "V02",
+      "name": "Direct KL11 MHD jump, wind sphere mean & exact CGS vs. RS16 cooling",
+      "ok": true,
+      "detail": "mhd_all=True, B_IBS=19.52 G, t_exact_iso=37.38 s (> a/(c/3)=10.0 s) vs RS16=0.348 s"
+    },
+    {
+      "id": "V03",
+      "name": "5-panel beta flip, skymap-cut consistency & true eclipse depth",
+      "ok": true,
+      "detail": "smap_cuts=True, mono=True (0.156->0.381), true_ecl(0.1->10)=0.28->0.89"
+    },
+    {
+      "id": "V04",
+      "name": "Independent raw-CSV exact match & KKT NNLS solver (all 8 fits)",
+      "ok": true,
+      "detail": "raw_ok=True, kkt_nnls_ok=True, max_err=2.3e-13, dchi2: J1959=+19.6, J2129=+1049, J2215=+23.2 (best +24.6)"
+    },
+    {
+      "id": "V05",
+      "name": "External Romani & Sanchez Fig. 6 J2215 IBS shape benchmark",
+      "ok": true,
+      "detail": "norm_ok=True, Pearson r=0.827, our_peak=0.388 vs RS16=0.323, phi0_flux=0.061"
+    },
+    {
+      "id": "V06",
+      "name": "Roche equipotential, 9000 K T_day, heating sign & all power ratios",
+      "ok": true,
+      "detail": "roche=True, Tday=(9000.0,9000.0) K, dT_area=+178.9 K, ratios_ok=True"
+    },
+    {
+      "id": "V07",
+      "name": "Independent BVR phase shifts (all 18 curves) & v_Rel scan replay",
+      "ok": true,
+      "detail": "all18_ok=True, endpoints_ok=True, mono_4=True, dphi_V=-0.0182, V=[18.75, 19.95]"
+    },
+    {
+      "id": "V08",
+      "name": "Direct CGS evaporation budgets, timing closure, (1+q) audit & B_C",
+      "ok": true,
+      "detail": "max_err=0.0e+00, q_closed=6.88 (tau=153.3 Myr), q_RS16=5.94 (v_W=115.0 km/s, tau_cl=104.7 Myr), B_C=22.6 G"
+    },
+    {
+      "id": "V09",
+      "name": "Independent Roberts (2014) shock-flux scaling & RB/BW interception",
+      "ok": true,
+      "detail": "n=6, max_rel_err=0.0e+00, min(RB)/max(BW) f_Omega=4.31x"
+    },
+    {
+      "id": "V10",
+      "name": "Strict JSON/NPZ shape/dtype contract & full cold test suite",
+      "ok": true,
+      "detail": "scale=default(True), contract=88/88, npz=0.44 MiB, cold=ok (sub_fail=[], dPen=0.001, dPhi=0.0006)"
+    }
+  ]
+}

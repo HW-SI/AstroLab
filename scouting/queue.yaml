@@ -144,17 +144,21 @@ candidates:
 
   - slug: 2026_jet_spectropolarimetry_mass_loading
     title: "Spectropolarimetric detection of baryonic mass loading in a transient relativistic jet: application to the black hole X-ray binary Swift J1727.8-1613"
-    authors: ["A. K. Hughes", "R. P. Fender", "G. R. Sivakoff", "F. J. Cowie", "et al."]
+    authors: ["A. K. Hughes", "R. P. Fender", "G. R. Sivakoff", "F. J. Cowie", "I. Heywood", "J. H. Matthews", "K. Savard", "F. Carotenuto", "T. D. Russell", "C. M. Wood", "M. C. Baglio", "S. Corbel", "S. E. Motta"]
     year: 2026
-    journal: "MNRAS 551(1), stag1283"
+    journal: "MNRAS 551, stag1283"
     doi: "10.1093/mnras/stag1283"
-    url: "https://doi.org/10.1093/mnras/stag1283"
+    arxiv_id: "2607.05182"
+    url: "https://arxiv.org/abs/2607.05182"
     tags: [relativistic-jets, compact-objects, radiative-processes, plasma-physics]
-    focus: "Relativistic jet synchrotron spectropolarimetry, internal Faraday rotation/depolarization, and baryonic mass-loading inversion."
+    focus: "Broadband MeerKAT L-band super-Gaussian Faraday QU spectropolarimetry, RM-CLEAN scale filtering, conditional-domain SSA equipartition, and baryonic mass-loading inversion."
     method_action: merge
     target_method: "Compact-Jet Synchrotron & Lags"
     target_method_file: "methods/self_absorbed_jet_lag_inversion.md"
-    status: proposed
+    status: completed
+    survey: scouting/surveys/2026_jet_spectropolarimetry_mass_loading.md
+    reproduction: reproductions/2026_jet_spectropolarimetry_mass_loading
+    methods: [methods/self_absorbed_jet_lag_inversion.md]
 
   - slug: 2026_xrb_jets_extreme_acceleration
     title: "The link between extreme particle acceleration and X-ray binary jets"
@@ -244,17 +248,22 @@ candidates:
     methods: [methods/galactic_source_population_synthesis.md]
 
   - slug: 2016_spider_pulsar_intrabinary_shock
-    title: "Intra-Binary Shock Heating of Black Widow Companions (with Roberts et al. 2014 IBS framework)"
-    authors: ["Roger W. Romani", "Nicolas Sanchez", "Mallory S. E. Roberts (framework)"]
+    title: "Intra-Binary Shock Heating of Black Widow Companions"
+    authors: ["Roger W. Romani", "Nicolas Sanchez"]
     year: 2016
-    journal: "ApJ 828, 7 (paired with Roberts et al. 2014 arXiv:1402.5507)"
+    journal: "ApJ 828, 7 (paired with Roberts et al., AN 335, 313, 2014, arXiv:1402.5507)"
+    doi: "10.3847/0004-637X/828/1/7"
     arxiv_id: "1606.03518"
     url: "https://arxiv.org/abs/1606.03518"
     tags: [compact-objects, radiative-processes, particle-acceleration, numerical-methods]
-    focus: "Thin-shell momentum-balance intrabinary shock geometry (Canto solution) and Doppler-boosted orbital X-ray/optical light curves for spider pulsars."
+    focus: "Exact CRW96 thin-shell Coriolis-swept intrabinary shock geometry, Komissarov-Lyutikov oblique MHD jumps, exact CGS cooling, 2D X-ray skymaps, 3D Roche-lobe companion irradiation, and Roberts et al. (2014) shock-flux scaling."
     method_action: new
-    target_method: "Intrabinary Shock Emission"
-    status: proposed
+    target_method: "Intrabinary Shock Emission & Companion Irradiation"
+    target_method_file: "methods/intrabinary_shock_emission.md"
+    status: completed
+    survey: scouting/surveys/2016_spider_pulsar_intrabinary_shock.md
+    reproduction: reproductions/2016_spider_pulsar_intrabinary_shock
+    methods: [methods/intrabinary_shock_emission.md]
 
   - slug: 2020_blazar_neutrino_counterpart_association
     title: "Dissecting the regions around IceCube high-energy neutrinos: growing evidence for the blazar connection"
