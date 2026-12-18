@@ -34,6 +34,11 @@ jobs:
           pip install -e ".[dev,docs]"
 
       - name: Run unit tests and structural checks
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          NUMEXPR_NUM_THREADS: "1"
         run: |
           python -m pytest -v
           python scripts/check_lab.py

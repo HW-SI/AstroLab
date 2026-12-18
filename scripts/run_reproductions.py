@@ -46,8 +46,12 @@ def run_cold(repro_folder: pathlib.Path) -> None:
         if (repro_folder / "reference").exists() and not (work / "reference").exists():
             shutil.copytree(repro_folder / "reference", work / "reference")
         print(f"[cold] {repro_folder.name}: verify.py")
+        verify_cmd = [sys.executable, str(work / "verify.py"), "--out", str(out_dir)]
+        if "--skip-cold-test" in (work / "verify.py").read_text(encoding="utf-8"):
+            # run_cold already executed an isolated --scale test run above.
+            verify_cmd.append("--skip-cold-test")
         subprocess.run(
-            [sys.executable, str(work / "verify.py"), "--out", str(out_dir)],
+            verify_cmd,
             check=True,
             cwd=work,
         )
