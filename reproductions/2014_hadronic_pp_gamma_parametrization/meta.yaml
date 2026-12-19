@@ -22,12 +22,6 @@ methods:
   - "methods/hadronic_pp_gamma_emission.md"
 status: "partial"
 evidence_level: "L4"
-cold_run_reference: >-
-  Main calculations in main.py are independent evaluations of the published analytical
-  parametrization and never read reference/. The three compact CSV files in reference/
-  hold vector curves and MC open-circle points extracted from the paper's published MATLAB
-  EPS figures solely for direct overlay and quantitative L2 comparison in figures.py and
-  verify.py.
 scales:
   test: {device: cpu, runtime: "2.0 s compute", memory: "84 MiB peak RSS"}
   default: {device: cpu, runtime: "7.8 s compute", memory: "85 MiB peak RSS"}

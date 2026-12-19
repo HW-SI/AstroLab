@@ -25,6 +25,10 @@ cold_run_reference: >-
   Observational catalog correlation and spatial association analyses require the published
   MIT-licensed BHXRB catalog, H.E.S.S. 1HGPS DR1 catalog, and 1LHAASO catalog staged in
   reference/.
+cold_run_reference_files:
+  - "reference/1LHAASO_catalog.fits"
+  - "reference/BHXRB_candidate_table_OliveraNieto2026.ecsv"
+  - "reference/hgps_catalog_v1.fits.gz"
 scales:
   test: {device: cpu, runtime: "0.5 s compute", memory: "330 MiB peak RSS"}
   default: {device: cpu, runtime: "7.4 s compute", memory: "575 MiB peak RSS"}

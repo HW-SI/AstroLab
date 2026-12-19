@@ -281,3 +281,38 @@ candidates:
     survey: scouting/surveys/2020_blazar_neutrino_counterpart_association.md
     reproduction: reproductions/2020_blazar_neutrino_counterpart_association
     methods: [methods/catalog_association_censored_stats.md]
+
+  - slug: 2025_fermi_bubbles_spatio_spectral
+    title: "Analysis and implications of the spatio-spectral morphology of the Fermi Bubbles"
+    authors: ["Ami Tank", "Roland M. Crocker", "Mark R. Krumholz"]
+    year: 2025
+    journal: "Open Journal of Astrophysics"
+    doi: "10.33232/001c.164086"
+    arxiv_id: "2511.07066"
+    url: "https://arxiv.org/abs/2511.07066"
+    tags: [cosmic-rays, galactic-astrophysics, radiative-processes, particle-transport, statistical-inference]
+    focus: "Template-free Fermi-LAT spatio-spectral inversion of the Fermi Bubbles into hadronic vs. leptonic parent cosmic-ray populations across Galactic latitude and longitude."
+    method_action: new
+    target_method: "Galactic Bubble Transport & Inversion"
+    target_method_file: "methods/galactic_bubble_transport_inversion.md"
+    status: completed
+    survey: scouting/surveys/2025_fermi_bubbles_spatio_spectral.md
+    reproduction: reproductions/2025_fermi_bubbles_spatio_spectral
+    methods: [methods/galactic_bubble_transport_inversion.md]
+
+  - slug: 2026_galactic_bubbles_tev_emission
+    title: "Prediction of TeV gamma-ray Emission from galactic bubbles"
+    authors: ["Manami Roy"]
+    year: 2026
+    journal: "ApJ (submitted, arXiv:2612.28952)"
+    arxiv_id: "2612.28952"
+    url: "https://arxiv.org/abs/2612.28952"
+    tags: [cosmic-rays, galactic-astrophysics, particle-acceleration, particle-transport, radiative-processes]
+    focus: "1D steady-state diffusive shock acceleration, energy-dependent diffusion, and inverse-Compton cooling behind expanding eROSITA/Fermi bubble forward shocks predicting thin TeV limb-brightened shells for CTAO-South."
+    method_action: merge
+    target_method: "Galactic Bubble Transport & Inversion"
+    target_method_file: "methods/galactic_bubble_transport_inversion.md"
+    status: completed
+    survey: scouting/surveys/2026_galactic_bubbles_tev_emission.md
+    reproduction: reproductions/2026_galactic_bubbles_tev_emission
+    methods: [methods/galactic_bubble_transport_inversion.md]

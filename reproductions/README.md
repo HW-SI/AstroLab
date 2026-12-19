@@ -63,7 +63,9 @@ outputs:
 #   - "Brief caveat with proper LaTeX math."
 # references:
 #   - {path: reference/fig2_points.csv, source: "Digitized from Fig. 2 of arXiv:2501.01234v2"}
-# cold_run_reference: "Reason test scale needs declared reference data."
+# cold_run_reference: "Reason main.py needs declared published scientific inputs."
+# cold_run_reference_files:               # required whenever cold_run_reference is set (isolates benchmarks)
+#   - "reference/published_catalog.npz"
 # budget_note: "Required if counted lines in main.py exceed 400."
 ```
 

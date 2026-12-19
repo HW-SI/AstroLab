@@ -26,6 +26,10 @@ cold_run_reference: >-
   observational inputs staged in reference/ and consumed by main.py;
   j2215_paper_ibs_xray_model.csv (published Fig. 6 IBS model curve) is isolated strictly to
   figures.py and verify.py for independent external comparison.
+cold_run_reference_files:
+  - "reference/j1959_xmm_xray.csv"
+  - "reference/j2129_xmm_xray.csv"
+  - "reference/j2215_chandra_xray.csv"
 scales:
   test: {device: cpu, runtime: "~1 s compute", memory: "~190 MiB peak RSS"}
   default: {device: cpu, runtime: "~7.4 s compute", memory: "~510 MiB peak RSS"}

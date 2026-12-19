@@ -16,7 +16,7 @@ Read `AGENTS.md`, `docs/architecture.md`, `reproductions/README.md`, `.agents/me
    - Add targeted unit tests in `tests/` checking analytic limits, conservation laws, and main-path accuracy (`np.testing.assert_allclose`).
    - If modifying an existing component, update every caller across `astrolab/`, `reproductions/`, and `tests/`.
 2. **Write the Reproduction (`reproductions/<YYYY>_<slug>/`)**:
-   - `main.py`: thin orchestration over `astrolab/` components with module-level `SCALES`, using `astrolab._io.add_output_argument` and `output_directory`. Never read `outputs/` or `reference/`. Save numerical arrays (`.npz`/`.json`) alongside figures.
+   - `main.py`: thin orchestration over `astrolab/` components with module-level `SCALES`, using `astrolab._io.add_output_argument` and `output_directory`. Never read `outputs/` or external verification/figure benchmark files in `reference/`; if `main.py` consumes published scientific input data staged in `reference/`, declare both a rationale (`cold_run_reference`) and the exact input subset (`cold_run_reference_files`) in `meta.yaml`. Save numerical arrays (`.npz`/`.json`) alongside figures.
    - `figures.py`: reproduce the target figure(s) panel by panel with matching axes, quantities, units, and overall visual readability. Keep simulation logic out of `figures.py`.
    - `verify.py`: independent CPU checks (analytic limits, conservation, convergence, or declared `reference/` comparison) using `astrolab._io` so `--out DIR` works on cold reruns.
    - `meta.yaml`: complete metadata, honest `status` (`reproduced | partial | qualitative`), honest `evidence_level` (`L1–L5`), measured runtimes, `paper_scale` extrapolation, declared `outputs` and `references`.

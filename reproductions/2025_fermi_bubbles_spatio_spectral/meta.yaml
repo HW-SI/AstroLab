@@ -1,0 +1,121 @@
+title: "Analysis and Implications of the Spatio-Spectral Morphology of the Fermi Bubbles"
+arxiv_id: "2511.07066"
+journal: "Open Journal of Astrophysics (DOI: 10.33232/001c.164086; arXiv:2511.07066v2; Zenodo 19675422)"
+url: "https://doi.org/10.33232/001c.164086"
+year: 2025
+authors:
+  - "Ami Tank"
+  - "Roland M. Crocker"
+  - "Mark R. Krumholz"
+tags:
+  - "cosmic-rays"
+  - "galactic-astrophysics"
+  - "statistical-inference"
+  - "radiative-processes"
+  - "particle-transport"
+components:
+  - "astrolab.axisymmetric_geometry"
+  - "astrolab.radiation_fields"
+  - "astrolab.spectral_inversion"
+  - "astrolab.hadronic_pp"
+  - "astrolab.hadronic_radiation"
+  - "astrolab.nuclear_enhancement"
+  - "astrolab.leptonic_radiation"
+methods:
+  - "methods/galactic_bubble_transport_inversion.md"
+status: "partial"
+evidence_level: "L4"
+cold_run_reference: >-
+  main.py consumes the published CC-BY-4.0 Zenodo 19675422 pixel-fit catalog
+  (reference/zenodo_fits.npz) and the 10-bin observed Platz+2023 M2 non-dust SEDs
+  at benchmark pixels a and b (reference/point_ab_sed.csv) as scientific inputs,
+  while reference/external_benchmarks.json remains isolated to figures.py and verify.py.
+cold_run_reference_files:
+  - "reference/zenodo_fits.npz"
+  - "reference/point_ab_sed.csv"
+scales:
+  test: {device: cpu, runtime: "~2.8 s compute", memory: "~230 MiB peak RSS"}
+  default: {device: cpu, runtime: "~7.0 s compute", memory: "~310 MiB peak RSS"}
+  paper: {device: cpu, runtime: "~11 s compute", memory: "~350 MiB peak RSS"}
+budget_note: >-
+  main.py exceeds the 400-line guideline because it orchestrates six coupled audit stages
+  on the 20,736-pixel Zenodo catalog without artificially pushing paper-specific catalog
+  unfolding into astrolab/: (1) bit-exact Zenodo unpacking and CR energy budgets, (2) 3D
+  axisymmetric ray tracing with dual D_plane / D_mid energy-density sensitivity, (3) unified
+  path-averaged SpatialISRFGrid modeling, (4) full-bubble hadronic luminosity integration,
+  (5) point a/b multi-start variable-projection PL/EPL/BPL re-fitting, and (6) unified
+  exact full-KN IC cooling-time maps.
+summary: >-
+  Independent reproduction and physical audit of Tank, Crocker & Krumholz (2025/2026,
+  Open Journal of Astrophysics, arXiv:2511.07066v2), auditing all 20,736 shared non-zero
+  HEALPix Fermi Bubble pixel fits from Zenodo (10.5281/zenodo.19675422, CC-BY-4.0) bit-for-bit,
+  reconstructing axisymmetric 3D line-of-sight geometry and unified D_plane vs. D_mid cosmic-ray
+  energy densities, running multi-start variable-projection PL/EPL/BPL re-fits at points a and b,
+  and auditing nuclear enhancement, calibrated continuum proxy ISRF vs. Fig. 8 dust excess, and
+  first-principles Klein-Nishina inverse-Compton cooling timescales.
+setup: |-
+  - **Lossless Zenodo catalog & exact energy integration (`astrolab.spectral_inversion`)**: Unpacks all 20,736 shared non-zero HEALPix (`NSIDE = 128` RING, $\Omega_{\rm pix} = 6.392\times 10^{-5}\,\mathrm{sr}$, total solid angle $1.325\,\mathrm{sr}$, verified by canonical matrix SHA-256) best-fit parameter vectors (`proton_EPL`, `electron_EPL`, `proton_BPL`, `electron_BPL`) anchored at $E_0 = 10\,\mathrm{GeV}$ without dropping degenerate fits (preserving `2,584` electron EPL pixels with $E_{\rm cut} > 10\,\mathrm{TeV}$ up to $3.745\times 10^{10}\,\mathrm{GeV}$ and max electron BPL $\alpha_2 = 107.16$). Computes exact Gauss–Legendre (EPL) and piecewise-analytic (BPL) total CR energies above $1\,\mathrm{GeV}$ and $5.6\,\mathrm{GeV}$, latitude-binned hardening profiles, and BPL break contrasts $\Delta\alpha = \alpha_2 - \alpha_1$.
+  - **Axisymmetric 3D bubble geometry & unified distance convention (`astrolab.axisymmetric_geometry`)**: Fits smooth North ($H_N = 11.4\,\mathrm{kpc}$, $R_{\max} = 4.08\,\mathrm{kpc}$) and South ($H_S = 13.0\,\mathrm{kpc}$, $R_{\max} = 4.02\,\mathrm{kpc}$) Beta-teardrop surfaces of revolution $R(z)$ to the 20,736-pixel sky footprint (`98.87%` hit fraction, zero multi-segment rays). Uses unified plane-of-sky distance $D_{\rm plane} = R_\odot / (\cos b \cos \ell)$ ($R_\odot = 8.2\,\mathrm{kpc}$; inferred from §5.1 wording and commented-out TeX line 314) for both radiative normalization and prism volume $V = \Omega D_{\rm plane}^2 d$, paired with a fixed-catalog-energy volume sensitivity check replacing $D_{\rm plane}$ by chord midpoint $D_{\rm mid}$ across the `20,459` interior pixels satisfying $d > 0.5\,\mathrm{kpc}$.
+  - **Unified spatial proxy ISRF, hadronic/leptonic modeling & multi-start re-fitting (`astrolab.radiation_fields`, `astrolab.hadronic_pp`, `astrolab.nuclear_enhancement`, `astrolab.leptonic_radiation`)**: Builds a 5-component greybody cylindrical proxy `SpatialISRFGrid` calibrated to Popescu et al. (2017) Fig. 2 Galactic Center $(0, 0)$ and halo $(0, 8\,\mathrm{kpc})$ starlight and dust peaks plus a uniform $2.73\,\mathrm{K}$ CMB, path-averaged identically for sky cooling maps, single-point SEDs (including the `300–1000 um` `far_tail`), and spectral inversions. Evaluates pure-H vs. Naima-style nuclear-enhanced (`1.37/0.29/0.10`) Kafexhiu+2014 (`Pythia8`) hadronic spectra and full-bubble `1–316.23 GeV` luminosities, exact Blumenthal–Gould KN cooling times $t_{\rm IC}(E_{\rm cut}) = E_{\rm cut}/\lvert\dot{E}_{\rm IC}\rvert$, and separated multi-start variable-projection PL/EPL/BPL re-fits at benchmark pixels `a` and `b`.
+description: |-
+  ### Key Quantitative Comparison vs. Tank, Crocker & Krumholz (2025/2026)
+
+  | Observable / Benchmark | Published Paper / Figures | This Reproduction (`default`) | Agreement / Audit Finding |
+  |---|---|---|---|
+  | Total CR energy budgets ($>1\,\mathrm{GeV}$, $n_{\rm H}=10^{-3}\,\mathrm{cm^{-3}}$) | p-EPL `1.7e57`, p-BPL `1.6e57`, e-EPL `3.6e53`, e-BPL `3.3e53`, p(`>5.6 GeV`) `7.9e56 erg` | p-EPL `1.722e57`, p-BPL `1.572e57`, e-EPL `3.574e53`, e-BPL `3.326e53`, p(`>5.6 GeV`) `7.871e56 erg` | All 5 budgets match prose within `0.36%–1.75%` over the full 20,736 non-zero mask; Fig. 1 hand-drawn inner contour (`14,286` px) excludes `32.9%` p / `48.5%` e energy |
+  | Hadronic nuclear enhancement & full-bubble $L_\gamma$, $t_{\rm had}$ | §1 footnote states heavy nuclei neglected; Zenodo p-EPL at `a`: `A=9.31e43`, $\alpha=2.392$, $E_{\rm cut}=2.76\,\mathrm{TeV}$; prose $L_\gamma=4.0\times 10^{37}\,\mathrm{erg\,s^{-1}}$, $t_{\rm had}\sim 100\,\mathrm{Gyr}$ | Nuclear-enhanced re-fit at `a`: `A=9.29e43` (`0.19%`), $\alpha=2.394$, $E_{\rm cut}=2.87\,\mathrm{TeV}$ (`3.8%` offset; `5.9%` at `b`); pure-H needs `1.79x` higher `A`; full-bubble `1–316 GeV` $L_\gamma$ = `6.55e37` (pure-H) / `1.155e38` (enh) $\mathrm{erg\,s^{-1}}$; $t_{\rm had}$ = `104.3` (prose $L_\gamma$), `63.5` (pure-H), `36.0 Gyr` (enh) | Independent fits match Zenodo proton amplitudes only with Naima-style nuclear enhancement (`1.37/0.29/0.10`), though pure-H and enhanced models achieve comparable fit quality after rescaling `A`; prose `104.3 Gyr` arithmetic closes on $L_\gamma = 4\times 10^{37}\,\mathrm{erg\,s^{-1}}$ |
+  | Point `a`/`b` IC components & continuum proxy ISRF audit | Fig. 8 CMB `0.377` (`a`) / `0.0595` (`b`); Dust `10.26` (`a`) $\times 10^{-14}\,\mathrm{erg\,cm^{-2}\,s^{-1}}$ | Exact CMB `0.380` (`a`) / `0.0601` (`b`, `<1.5%` match); calibrated proxy halo dust ($U_{3\text{–}300}=0.115$ vs Fig. 2 `0.121 eV/cm^3`) lies `29.5–34.5x` below Fig. 8a (`33.4x` at `13.3 GeV`) and `6.8x` below Fig. 8b; continuum re-fit electron energy is `8.82x` (`a`) and `1.93x` (`b`) Zenodo | Unweighted 120-bin dust / 15-bin starlight scaling (`20.5x`/`3.5x`) gives an order-of-magnitude match at `a`, but **overshoots observed point `b` flux by `2.73–3.25x`**; we distinguish this 5-component proxy from the authors' unpublished script applied to the public Popescu+2017 VizieR table |
+  | 3D LOS depth (12 Fig. 9 probes) & $u_{\rm CRe}$ distance sensitivity | Digitized Fig. 9: 11 interior probes `5.59–8.98 kpc` (`a=8.69 kpc`), pinched waist `b = 0.81 +/- 0.14 kpc` | 11/11 interior probes match within **`<= 2.01%`** (`a=8.54 kpc`), while waist `b=1.22 kpc` (`+51.1%`, where the smooth Beta-teardrop projects $\lvert\ell\rvert = 4.38^\circ$ vs Zenodo pixel centers $2.46^\circ$ and Fig. 9 $\sim 2.8^\circ$); $u_{\rm CRe}$ limb/spine = `2.02x` ($D_{\rm plane}$) / `2.87x` (fixed-$W$ $D_{\rm mid}$), high/low lat = `0.77x` ($D_{\rm plane}$, `0.60x` matched $\lvert\ell\rvert < 8^\circ$) vs `1.15x` (fixed-$W$ $D_{\rm mid}$, `0.76x` matched) | Outer-limb $u_{\rm CRe}$ rise and CR pressure dominance ($P_{\rm CRp}/P_{\rm th} = 13.3$ under $D_{\rm plane}$, `15.8` under fixed-$W$ $D_{\rm mid}$) are robust across these two evaluations; latitude trend is distance- and selection-sensitive |
+  | Full-KN cooling time $t_{\rm IC}(E_{\rm cut})$ vs. Fig. 11 | Fig. 11: `a ~ 0.943 Myr`, `b ~ 0.131 Myr`; prose assumes Thomson regime | Exact CMB-only upper limit at `a` (`2.319 TeV`): **`0.5372 Myr`** (unified CMB+ISRF: `0.4554 Myr`; at `b`: CMB `0.1425`, total `0.0229 Myr`); KN/Thomson ratios at `a`: `0.0031` (star), `0.121` (dust), `0.346` (FIR), `0.950` (CMB) | Fig. 11 at point `a` exceeds the model-independent CMB-only physical upper limit $t_{\rm IC,tot} \le t_{\rm IC,CMB}$ by **`+75.5%`**; dust IC near $E_{\rm cut}$ suffers substantial KN suppression |
+
+  ### Independent Verification (`verify.py`, 10/10 passed)
+
+  | Check | Scope | Verified Result |
+  |---|---|---|
+  | `V01` | Bit-exact Zenodo SHA-256 matrix/index integrity (`20,736x16` `<f8`) & anomalies | Canonical matrix + u16 index SHA-256 verified, `2,584` e-EPL $E_{\rm cut} > 10\,\mathrm{TeV}$, max $\alpha_2 = 107.16$ |
+  | `V02` | All 5 CR energy budgets (`<2%`), 8 indep. `a`/`b` `quad`+BPL checks & Fig. 1 audit | Max prose diff `1.75%`, `quad`+BPL err `<1e-10`; Fig. 1 contour excludes `32.9%` p / `48.5%` e |
+  | `V03` | Sphere chords (`<1e-9`), 11 interior Fig. 9 depths (`<5%`) & point `b` waist audit | Sphere err `<1e-10`, `11/11` interior `<=2.01%`; documented waist offset at `b` (`+51.1%`) |
+  | `V04` | Stefan–Boltzmann & Jacobian (`<1e-3`) + GC/Halo starlight & dust Fig. 2 calibration | SB & Jac `<1e-3`; GC/Halo star & dust peaks + Halo `U_3-300=0.115` vs `0.121` all `<5%` |
+  | `V05` | Exact CMB IC at `a`/`b` (`<3%`), KN ratios, `far_tail` & point `a`/`b` ISRF audit | CMB diff `<1.5%`, KN err `<1e-3`; point `b` uniform-factor overshoot `>=2.73x` |
+  | `V06` | Hadronic spectra at `a` & `b` (pure-H vs enh), full-bubble $L_\gamma$ & $t_{\rm had}$ | BPL(enh) RMS `<2%` (`a`) / `<4%` (`b`), $L_\gamma$ `6.55e37`/`1.155e38`, $t_{\rm had}$ `104.3/63.5/36.0 Gyr` |
+  | `V07` | Multi-start PL/EPL/BPL re-fits at `a` & `b`, point `b` degeneracies & hardening | `a` EPL/BPL beat PL; `b` lep EPL hits bound (`200 TeV`) & BPL flags `multimodal_minimum`; S/N $\alpha_e=3.22/3.36$ |
+  | `V08` | Unified $D_{\rm plane}$ vs fixed-$W$ $D_{\rm mid}$ limb brightening, latitude sensitivity & $P_{\rm CRp}/P_{\rm th}$ | Limb/spine `2.02x`/`2.87x`; high/low `0.77x`/`1.15x` (matched $\lvert\ell\rvert$: `0.60x`/`0.76x`); $P_{\rm CRp}/P_{\rm th}=13.3/15.8$ |
+  | `V09` | CMB-only KN upper limit at `a` & `b`, unified map/direct match & Fig. 11 audit | Map vs direct `<4e-5`; `100%` hit obey $t_{\rm tot}\le t_{\rm CMB}$; Fig. 11 `a` `+75.5%` above `0.5372 Myr` |
+  | `V10` | Strict NPZ/JSON schema (exact keys/dtypes/zeros/NaNs), `<2 MiB` & benchmark-isolated cold test | `0` schema/value mismatches, all files `<1 MiB`, isolated cold test (no benchmarks) `failed=[]` |
+caveats:
+  - >-
+    Scope (`partial / L4`): Full 20,736-pixel non-linear re-fitting of the raw 2.9 GB Platz et al. (2023) M2 HEALPix cube and direct ingestion of the VizieR binary Popescu et al. (2017) table are outside single-CPU repository scope. We audit all 20,736 CC-BY-4.0 Zenodo fits bit-for-bit, build a 5-component greybody cylindrical proxy ISRF calibrated to Fig. 2 and an axisymmetric 3D surface $R(z)$ fitted to the Zenodo footprint, and run multi-start variable-projection PL/EPL/BPL re-fits at benchmark pixels a and b (with correlated-bin $\chi^2$ used strictly for relative model ranking).
+  - >-
+    Axisymmetric waist limitation & fixed-energy distance sensitivity: Our smooth Beta-teardrop $R(z)$ matches all 11 interior/mid-to-high-latitude Fig. 9 probes ($\lvert b\rvert \ge 15^\circ$, spine and $\ell = \pm 15^\circ$) within `<= 2.01%`, but over-predicts the pinched Galactic-plane waist at point `b` ($b = 1.19^\circ$): `1.22 kpc` vs. `0.81 +/- 0.14 kpc` digitized from Fig. 9 (`+51.1%`). At $b = 1.19^\circ$, the Zenodo non-zero pixel centers only extend to $\lvert\ell\rvert = 2.46^\circ$ (consistent with Fig. 9's $\sim 2.8^\circ$ including half a pixel width), whereas the smooth $u^{0.65}$ Beta-teardrop projects to $\lvert\ell\rvert = 4.38^\circ$; this geometric over-width near $\lvert b\rvert \lesssim 5^\circ$ can modestly dilute point `b`'s path-averaged ISRF and inferred local energy density ($u \propto 1/d$). Across the `20,459` pixels with `d > 0.5 kpc`, outer-limb $u_{\rm CRe}$ brightening holds under both unified $D_{\rm plane}$ (`2.02x`) and a fixed-catalog-energy volume sensitivity test replacing $D_{\rm plane}$ with $D_{\rm mid}$ in $V$ (`2.87x`; note that rescaling $W \propto D^2$ simultaneously would cancel $D^2$ in $W/V$), whereas the high-to-low latitude ratio reverses (`0.77x` under $D_{\rm plane}$, `0.60x` at matched $\lvert\ell\rvert < 8^\circ$, vs. `1.15x` under fixed-$W$ $D_{\rm mid}$, `0.76x` matched).
+  - >-
+    Continuum proxy ISRF vs. Fig. 8 dust excess & point `b` counter-evidence: At high latitude (point `a`, $z \approx 8\,\mathrm{kpc}$), Fig. 2 implies a continuum dust energy density $U_{3\text{–}300\,\mu\mathrm{m}} \approx 0.121\,\mathrm{eV\,cm^{-3}}$ (our 5-component proxy gives `0.115`), smaller than $U_{\rm CMB} = 0.262\,\mathrm{eV\,cm^{-3}}$. While exact Blumenthal–Gould CMB IC matches Fig. 8 to `< 1.5%` at both `a` and `b`, Fig. 8a's dust curve lies `29.5–34.5x` above our calibrated continuum proxy dust across the 10 bins (`33.4x` at `13.3 GeV`), an order-of-magnitude coincidence with unweighted summation of 120 dust bins ($1/\Delta\ln\lambda \approx 20.5$). However, applying the same uniform `20.5x`/`3.5x` factors to point `b` overshoots the observed SED by `2.73–3.25x`, and our point-by-point continuum re-fits raise electron energy by `8.82x` at `a` and `1.93x` at `b` (no uncomputed full-bubble leptonic extrapolation is claimed). Although the Popescu et al. (2017) table is public via VizieR (`DOI: 10.26093/cds/vizier.74702539`), the authors' specific Naima/GAMERA ingestion script is not public, so the unweighted-bin hypothesis remains provisional.
+  - >-
+    Fig. 11 physical CMB cooling upper-limit contradiction & point `b` leptonic degeneracy: For any non-negative added ISRF, total IC cooling must obey $t_{\rm IC,total} \le t_{\rm IC,CMB}$. At point `a` ($E_{\rm cut} = 2.319\,\mathrm{TeV}$), exact Blumenthal–Gould cooling on the $2.73\,\mathrm{K}$ CMB alone gives `0.5372 Myr` (`0.4554 Myr` with unified proxy ISRF), whereas Fig. 11 plots `~0.943 Myr` (`+75.5%` above the model-independent CMB-only ceiling); this result does not depend on our ISRF proxy or 3D geometry. Separately, at point `b`, continuum leptonic EPL fitting hits the `200 TeV` upper bound (`at_bound:e_cut`, `cutoff_above_grid`) and BPL triggers `multimodal_minimum`, confirming that the break/cutoff is only weakly constrained there; hadronic re-fits match Zenodo proton amplitudes within `< 0.35%` (`0.19%` at `a`, `0.31%` at `b`) only with Naima nuclear enhancement (`E_cut` differs by `3.8%` at `a` and `5.9%` at `b`).
+paper_scale: >-
+  Default scale processes all 20,736 Zenodo pixels (320-point radiative energy grids, 20-node
+  Gauss-Legendre LOS integration on the unified SpatialISRFGrid) in ~7.0 s (~310 MiB peak RSS
+  on Apple Silicon CPU). `--scale paper` doubles the radiative energy grid to 640 points and
+  LOS nodes to 32 (~11 s), shifting hadronic luminosity by < 0.04% and keeping point b's
+  grid-stable leptonic BPL break within ~1.2% (`1634` vs. `1615 GeV`, 1.15% shift).
+references:
+  - path: reference/zenodo_fits.npz
+    source: "Lossless byte-shuffled float64 encoding of all 20,736 shared non-zero HEALPix NSIDE=128 pixel fits from Tank, Crocker & Krumholz (2025/2026) Zenodo record 10.5281/zenodo.19675422 (CC-BY-4.0; bit-exact canonical matrix SHA-256 verified against original .npy files; staged for main.py via cold_run_reference_files)"
+  - path: reference/point_ab_sed.csv
+    source: "10-bin observed Platz et al. (2023) M2 non-dust gamma-ray SEDs and uncertainties at benchmark pixels a (b=44.99 deg, l=0.38 deg) and b (b=1.19 deg, l=1.05 deg), extracted from Tank+2025 Figs. 4 and 8 (staged for main.py via cold_run_reference_files)"
+  - path: reference/external_benchmarks.json
+    source: "Published prose energy budgets, canonical Zenodo SHA-256 hashes, digitized Fig. 2 GC/Halo ISRF peaks & dust integral, Fig. 8 component benchmarks, 12 digitized Fig. 9 LOS depth probes with method & uncertainties, Fig. 11 cooling times, and Mollweide-inverted Fig. 1 inner black contour polygon (strictly isolated to figures.py and verify.py)"
+outputs:
+  - target: "Figure 1 (20,736-pixel EPL alpha and E_cut sky maps, southern-tip latitude hardening & BPL Delta alpha)"
+    path: outputs/fig1_spatio_spectral_maps_and_hardening.png
+  - target: "Figure 2 (Point a & b independent PL/EPL/BPL re-fits, pure-H vs. nuclear-enhanced hadronic spectra & IC ISRF audit)"
+    path: outputs/fig2_point_ab_sed_inversion_and_isrf.png
+  - target: "Figure 3 (Axisymmetric 3D LOS depth vs. Fig. 9, unified D_plane u_CRe and u_CRp maps & energy budget closure)"
+    path: outputs/fig3_3d_geometry_and_energy_density.png
+  - target: "Figure 4 (Spatial full-KN IC cooling-time map, physical CMB-only upper-limit audit vs. Fig. 11, KN suppression & proxy ISRF)"
+    path: outputs/fig4_kn_cooling_timescale_audit.png
+  - target: "Numerical results archive"
+    path: outputs/results.npz
+  - target: "Quantitative energy budgets, morphology, 3D geometry, point a/b inversions & cooling audit"
+    path: outputs/summary.json
+  - target: "Independent 10-check verification report"
+    path: outputs/verification.json

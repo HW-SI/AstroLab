@@ -37,6 +37,11 @@ cold_run_reference: >-
   light curves (Fig. 2), and the 13-source BHXB/NSXB jet-break catalog (Tables 1-2) are
   observational inputs staged in reference/; external plot benchmarks
   (fig3_to_5_vector_points.csv) are read only by verify.py and figures.py.
+cold_run_reference_files:
+  - "reference/table1_sources.csv"
+  - "reference/table2_jet_breaks.csv"
+  - "reference/fig1_sed_points.csv"
+  - "reference/fig2_4u1543_lc.csv"
 scales:
   test: {device: cpu, runtime: "0.08 s compute", memory: "147 MiB peak RSS"}
   default: {device: cpu, runtime: "0.77 s compute", memory: "210 MiB peak RSS"}

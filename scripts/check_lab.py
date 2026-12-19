@@ -13,6 +13,11 @@ import tokenize
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from astrolab._io import resolve_cold_reference_file  # noqa: E402
+
 ASTROLAB_DIR = ROOT / "astrolab"
 REPRO_DIR = ROOT / "reproductions"
 METHODS_DIR = ROOT / "methods"
@@ -341,6 +346,32 @@ def check_reproductions(
                         )
                     if ref_file.stat().st_size > MAX_FILE_BYTES:
                         errors.append(f"{rel}/{ref_rel}: exceeds 2 MiB limit.")
+
+        if "cold_run_reference" in meta or "cold_run_reference_files" in meta:
+            crf = meta.get("cold_run_reference_files")
+            crr = meta.get("cold_run_reference")
+            if not isinstance(crr, str) or not crr.strip():
+                errors.append(
+                    f"{rel}/meta.yaml: cold_run_reference must be a non-empty string rationale "
+                    "paired with cold_run_reference_files."
+                )
+            if not isinstance(crf, list) or not crf or not all(isinstance(x, str) for x in crf):
+                errors.append(
+                    f"{rel}/meta.yaml: cold_run_reference requires a non-empty list of paths "
+                    "in cold_run_reference_files."
+                )
+            else:
+                for ref_rel in crf:
+                    try:
+                        resolve_cold_reference_file(folder, ref_rel)
+                    except ValueError as exc:
+                        errors.append(f"{rel}/meta.yaml: {exc}")
+                        continue
+                    if ref_rel not in declared_refs:
+                        errors.append(
+                            f"{rel}/meta.yaml: cold_run_reference_files entry '{ref_rel}' "
+                            "must be declared in references."
+                        )
 
         for py_name in ("main.py", "figures.py", "verify.py"):
             py_path = folder / py_name

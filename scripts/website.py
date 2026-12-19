@@ -52,12 +52,16 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
         "snr_interior",
         "diffusive_shock_acceleration",
         "momentum_characteristics",
+        "leaky_box",
+        "shock_rim",
     ],
     "Hadronic & Radiative Processes": [
         "two_body_decay",
         "hadronic_pp",
         "nuclear_enhancement",
         "hadronic_radiation",
+        "radiation_fields",
+        "axisymmetric_geometry",
         "spherical_projection",
     ],
     "Leptonic & Jet Radiation": [
@@ -82,7 +86,7 @@ TOOLKIT_DOMAINS: dict[str, list[str]] = {
         "irradiated_companion",
     ],
     "Relativistic MHD & Numerics": ["fv_schemes", "rmhd_constitutive", "rmhd_waves"],
-    "Timing & Spectral Inference": ["time_series_ccf", "spectral_acf"],
+    "Timing & Spectral Inference": ["time_series_ccf", "spectral_acf", "spectral_inversion"],
     "Catalog & Statistical Inference": [
         "censored_stats",
         "catalog_association",

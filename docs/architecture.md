@@ -35,7 +35,7 @@ Allowed tracked files in each reproduction folder:
 - `verify.py` — independent verification checks (analytic limits, conservation laws, numerical convergence, or comparison against cited external data); runs on CPU in about a minute.
 - `README.md` — optional extended discussion.
 - `outputs/` — default-scale figures and compact numerical outputs (`.npz`/`.json`), max 2 MiB per file. Never read by `main.py`.
-- `reference/` — optional citable external data (published tables or digitized figure points), each file declared with its `source` in `meta.yaml`, max 2 MiB per file. Read only by `verify.py` and `figures.py`.
+- `reference/` — optional citable external files (published observational inputs, catalogs, tables, or digitized figure benchmarks), each declared with its `source` in `meta.yaml`, max 2 MiB per file. External benchmarks are strictly isolated to `verify.py` and `figures.py`. Only files explicitly declared as published scientific inputs in `meta.yaml:cold_run_reference_files` (with rationale in `cold_run_reference`) are staged for `main.py` during cold runs.
 
 ## Method Playbooks (`methods/`)
 

@@ -27,6 +27,14 @@ cold_run_reference: >-
   Observational neutrino-blazar association analyses require the published IceCube track
   tables, VOU-Blazars counterpart table, and version-locked VizieR 3HSP, 3FHL, and 4LAC
   catalogs staged in reference/.
+cold_run_reference_files:
+  - "reference/3fhl_catalog.csv"
+  - "reference/3hsp_catalog.csv"
+  - "reference/3hsp_nogamma_matches_17.csv"
+  - "reference/4lac_highlat_catalog.csv"
+  - "reference/icecube_tracks_70.csv"
+  - "reference/icecube_tracks_excluded_24.csv"
+  - "reference/vou_counterparts_72.csv"
 scales:
   test: {device: cpu, runtime: "13.7 s compute", memory: "478 MiB peak RSS"}
   default: {device: cpu, runtime: "68.0 s compute", memory: "697 MiB peak RSS"}

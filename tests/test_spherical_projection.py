@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 import pytest
+from scipy.integrate import quad
 
 from astrolab.cr_diffusion_3d import PC_TO_CM, YEAR_TO_S, continuous_shell_density
 from astrolab.spherical_projection import (
@@ -14,6 +15,8 @@ from astrolab.spherical_projection import (
     projected_containment_radius,
     projected_enclosed_flux,
     projected_luminosity_quadrature,
+    uniform_shell_limb_boost,
+    uniform_shell_path_length,
     uniform_shell_projection,
 )
 
@@ -155,3 +158,128 @@ def test_input_validation_and_negative_emissivity_guard() -> None:
         projected_containment_radius(np.array([0.0, 1.0]), np.array([1.0, 1.0]), fraction=1.0)
     with pytest.raises(ValueError):
         projected_enclosed_flux(np.array([0.0, 2.0, 1.0]), np.array([1.0, 1.0, 1.0]))
+
+
+def test_uniform_shell_path_length_matches_projection_and_volume() -> None:
+    r_in, r_out = 3.0, 5.0
+    b = np.array([0.0, 1.5, 3.0, 4.0, 5.0, 6.0])
+    path = uniform_shell_path_length(b, r_in, r_out)
+    inner_chord = 2.0 * (math.sqrt(25.0 - 2.25) - math.sqrt(9.0 - 2.25))
+    expected = [4.0, inner_chord, 8.0, 6.0, 0.0, 0.0]
+    np.testing.assert_allclose(path, expected, rtol=1e-14, atol=1e-14)
+
+    numeric = project_spherical_emissivity(
+        b,
+        lambda r: np.ones_like(r),
+        r_out,
+        r_min_cm=r_in,
+        per_steradian=False,
+    )
+    np.testing.assert_allclose(path, numeric, rtol=1e-12, atol=1e-13)
+
+    # The chord peaks for the line of sight grazing the inner edge of the shell.
+    dense = np.linspace(0.0, r_out, 2001)
+    chords = uniform_shell_path_length(dense, r_in, r_out)
+    assert math.isclose(float(dense[np.argmax(chords)]), r_in, abs_tol=1e-12)
+
+    # Integrating the chord over the projected disc recovers the shell volume.
+    def disc_integrand(impact: float) -> float:
+        return 2.0 * math.pi * impact * float(uniform_shell_path_length(impact, r_in, r_out))
+
+    disc_integral, _ = quad(
+        disc_integrand,
+        0.0,
+        r_out,
+        points=[r_in],
+        epsabs=0.0,
+        epsrel=1e-11,
+        limit=400,
+    )
+    volume = 4.0 * math.pi / 3.0 * (r_out**3 - r_in**3)
+    assert math.isclose(disc_integral, volume, rel_tol=1e-7)
+
+    # A solid sphere is the r_inner = 0 limit.
+    assert float(uniform_shell_path_length(0.0, 0.0, r_out)) == 2.0 * r_out
+
+
+def test_uniform_shell_limb_boost_limits_and_consistency() -> None:
+    radius = 7.0
+    assert math.isclose(float(uniform_shell_limb_boost(0.0, radius)), 1.5, rel_tol=1e-15)
+
+    # Thin shell: B -> sqrt(R / (2 w)) with a first-order correction 0.75 w / R.
+    for width in (1e-2, 1e-4, 1e-6):
+        boost = float(uniform_shell_limb_boost(radius - width, radius))
+        thin = math.sqrt(radius / (2.0 * width))
+        assert math.isclose(boost, thin, rel_tol=2.0 * width / radius)
+        assert boost > thin
+
+    # Definition: peak chord times the reference disc area over the shell volume.
+    r_in, r_out = 3.0, 5.0
+    volume = 4.0 * math.pi / 3.0 * (r_out**3 - r_in**3)
+    peak = float(uniform_shell_path_length(r_in, r_in, r_out))
+    boost = float(uniform_shell_limb_boost(r_in, r_out))
+    assert math.isclose(boost, peak * math.pi * r_out**2 / volume, rel_tol=1e-13)
+    assert math.isclose(boost, 1.5 * 25.0 * 4.0 / 98.0, rel_tol=1e-13)
+
+    rescaled = float(uniform_shell_limb_boost(r_in, r_out, r_reference_cm=4.0))
+    assert math.isclose(rescaled, boost * (4.0 / 5.0) ** 2, rel_tol=1e-13)
+
+    # Aperture-average boost inside b <= r_reference matches direct 2D disc integration
+    r_ref = 4.0
+    b_ap = float(uniform_shell_limb_boost(r_in, r_out, r_reference_cm=r_ref, aperture_average=True))
+    ap_flux, _ = quad(
+        lambda b: 2.0 * math.pi * b * float(uniform_shell_path_length(b, r_in, r_out)),
+        0.0,
+        r_ref,
+        points=[r_in],
+        epsabs=0.0,
+        epsrel=1e-11,
+        limit=400,
+    )
+    mean_inside = ap_flux / (math.pi * r_ref**2)
+    assert math.isclose(b_ap, peak / mean_inside, rel_tol=1e-8)
+    assert b_ap > rescaled and b_ap >= 1.0
+
+    # Tiny-aperture limit on solid sphere (R_i = 0, R_o = 1): boost -> 1 without cancellation
+    for r_tiny in (1e-3, 1e-6, 1e-9, 1e-12):
+        b_tiny = float(
+            uniform_shell_limb_boost(0.0, 1.0, r_reference_cm=r_tiny, aperture_average=True)
+        )
+        assert math.isfinite(b_tiny) and abs(b_tiny - 1.0) < max(1e-6, r_tiny * r_tiny)
+
+    # Ultra-thin shell (1-ULP thickness): full-disc aperture_average must equal default exactly
+    a_thin = 1.2
+    i_thin = float(np.nextafter(a_thin, 0.0))
+    b_ref_thin = float(uniform_shell_limb_boost(i_thin, a_thin))
+    b_ap_thin = float(uniform_shell_limb_boost(i_thin, a_thin, aperture_average=True))
+    assert math.isclose(b_ap_thin, b_ref_thin, rel_tol=1e-14)
+    # Partial aperture on thin shell (1e-14 relative thickness) stays accurate
+    r_o = 2.16e22
+    r_i = r_o * (1.0 - 1.0e-14)
+    b_part = float(
+        uniform_shell_limb_boost(
+            r_i, r_o, r_reference_cm=r_o * (1.0 - 5e-15), aperture_average=True
+        )
+    )
+    assert math.isfinite(b_part) and b_part > float(uniform_shell_limb_boost(r_i, r_o))
+
+    # Broadcasting. The boost is not monotonic: it dips below the solid-sphere value 3/2 to an
+    # analytic minimum at r_inner / r_outer = (sqrt(3) - 1) / 2 and grows as the shell thins.
+    ratios = np.linspace(0.0, 0.999, 2000)
+    curve = uniform_shell_limb_boost(ratios, 1.0)
+    assert curve.shape == ratios.shape
+    ratio_min = (math.sqrt(3.0) - 1.0) / 2.0
+    boost_min = 6.0 * 3.0**0.25 / (math.sqrt(2.0) * (9.0 - 3.0 * math.sqrt(3.0)))
+    assert abs(float(ratios[np.argmin(curve)]) - ratio_min) < 1e-3
+    assert math.isclose(float(curve.min()), boost_min, rel_tol=1e-6)
+    assert boost_min < 1.5
+    assert np.all(np.diff(curve[ratios > ratio_min + 1e-3]) > 0.0)
+
+    with pytest.raises(ValueError):
+        uniform_shell_limb_boost(5.0, 5.0)
+    with pytest.raises(ValueError):
+        uniform_shell_limb_boost(-1.0, 5.0)
+    with pytest.raises(ValueError):
+        uniform_shell_limb_boost(1.0, 5.0, r_reference_cm=0.0)
+    with pytest.raises(ValueError):
+        uniform_shell_path_length(1.0, 5.0, 5.0)

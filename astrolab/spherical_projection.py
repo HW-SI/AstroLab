@@ -389,3 +389,100 @@ def projected_containment_radius(
         brentq(lambda x: _cell_integral(x) - delta_flux_needed, 0.0, db, xtol=1e-15, rtol=1e-14)
     )
     return b_i + x_root
+
+
+def uniform_shell_path_length(
+    b_cm: ArrayLike,
+    r_inner_cm: float,
+    r_outer_cm: float,
+) -> FloatArray:
+    """Chord length `s(b)` of a line of sight through a uniform shell `[r_inner, r_outer]`.
+
+    `s(b) = 2 [sqrt(r_outer^2 - b^2) - sqrt(r_inner^2 - b^2)]` for `b < r_inner`,
+    `s(b) = 2 sqrt(r_outer^2 - b^2)` for `r_inner <= b <= r_outer`, and `0` outside. The chord
+    peaks at the inner-edge tangent `b = r_inner`, and its disc integral recovers the shell
+    volume: `2 pi integral_0^{r_outer} s(b) b db = (4 pi / 3) (r_outer^3 - r_inner^3)`.
+
+    Args:
+        b_cm: Impact parameter(s) `b >= 0` in `cm` (or any length unit shared with the radii).
+        r_inner_cm: Inner shell radius `r_inner >= 0` (`0` gives a solid sphere).
+        r_outer_cm: Outer shell radius `r_outer > r_inner`.
+
+    Returns:
+        Path length through the emitting shell in the input length unit (shape of `b_cm`).
+    """
+    return uniform_shell_projection(
+        b_cm,
+        r_inner_cm,
+        r_outer_cm,
+        emissivity=1.0,
+        per_steradian=False,
+    )
+
+
+def uniform_shell_limb_boost(
+    r_inner_cm: ArrayLike,
+    r_outer_cm: ArrayLike,
+    *,
+    r_reference_cm: ArrayLike | None = None,
+    aperture_average: bool = False,
+) -> FloatArray:
+    """Limb-brightening factor of a uniform, optically thin spherical shell.
+
+    Ratio of the peak (inner-edge tangent, `b = r_inner`) surface brightness to a mean
+    surface brightness defined over a projected disc of radius `r_reference`:
+
+        B_ref = (3 / 2) r_reference^2 sqrt(r_outer^2 - r_inner^2) / (r_outer^3 - r_inner^3).
+
+    When `aperture_average=False` (default), the denominator is the total 3D shell
+    luminosity spread over `pi r_reference^2`. When `aperture_average=True` and
+    `r_reference < r_outer` (a straddling shell extending outside `r_reference`), the
+    denominator is instead the true mean surface brightness *inside* the projected aperture
+    `b <= r_reference`, i.e. `B_aperture = B_ref / f_R` where the enclosed luminosity
+    fraction is `f_R = 1 - (r_outer^2 - r_reference^2)^(3/2) / (r_outer^3 - r_inner^3)`.
+
+    With `r_reference = r_outer` (default), both conventions coincide and give exact limits:
+    a solid sphere (`r_inner = 0`) yields `B = 3 / 2`, and a thin shell of width
+    `w = r_outer - r_inner` yields `B -> sqrt(r_outer / (2 w))`.
+
+    Args:
+        r_inner_cm: Inner shell radius/radii `r_inner >= 0` in `cm` (any consistent unit).
+        r_outer_cm: Outer shell radius/radii `r_outer > r_inner`.
+        r_reference_cm: Radius of the projected reference disc (defaults to `r_outer_cm`).
+        aperture_average: If True, normalize by the actual mean surface brightness inside
+            `b <= r_reference_cm` (dividing `B_ref` by the enclosed luminosity fraction
+            `f_R` whenever `r_reference_cm < r_outer_cm`).
+
+    Returns:
+        Dimensionless boost factor, broadcast over the inputs.
+    """
+    r_in = _non_negative_array("r_inner_cm", r_inner_cm)
+    r_out = np.asarray(r_outer_cm, dtype=np.float64)
+    if not np.all(np.isfinite(r_out)) or np.any(r_out <= 0.0):
+        raise ValueError("r_outer_cm must be finite and strictly positive.")
+    if np.any(r_out <= r_in):
+        raise ValueError("r_outer_cm must be strictly greater than r_inner_cm.")
+    r_ref = r_out if r_reference_cm is None else np.asarray(r_reference_cm, dtype=np.float64)
+    if not np.all(np.isfinite(r_ref)) or np.any(r_ref <= 0.0):
+        raise ValueError("r_reference_cm must be finite and strictly positive.")
+
+    width = r_out - r_in
+    cubic = r_out * r_out + r_out * r_in + r_in * r_in
+    boost_ref = 1.5 * r_ref * r_ref * np.sqrt((r_out + r_in) / width) / cubic
+    if not aperture_average:
+        return boost_ref
+    if np.any(r_ref < r_in):
+        raise ValueError("aperture_average=True requires r_reference_cm >= r_inner_cm.")
+    # Exact full-disc shortcut avoids any cancellation as r_in -> r_out (even 1-ULP thin shells).
+    # For partial apertures (r_ref < r_out), branch by r_in / r_out:
+    #   - r_in <= 0.5 r_out: rationalised numerator (a^3 - s^3) - b^3 avoids c/a -> 0 cancellation;
+    #   - r_in > 0.5 r_out:  1 - s^3 / (a^3 - b^3) avoids a^3 - b^3 cancellation in thin shells.
+    r_c = np.minimum(r_ref, r_out)
+    s_out = np.sqrt(np.maximum(r_out * r_out - r_c * r_c, 0.0))
+    a2, c2 = r_out * r_out, r_c * r_c
+    num_outer = c2 * (3.0 * a2 * a2 - 3.0 * a2 * c2 + c2 * c2) / (r_out**3 + s_out**3)
+    f_small = (num_outer - r_in**3) / (width * cubic)
+    f_thin = 1.0 - (s_out**3) / (width * cubic)
+    f_partial = np.where(r_in <= 0.5 * r_out, f_small, f_thin)
+    f_enclosed = np.where(r_ref >= r_out, 1.0, f_partial)
+    return boost_ref / f_enclosed

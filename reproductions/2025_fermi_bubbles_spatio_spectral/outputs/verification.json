@@ -1,0 +1,91 @@
+{
+  "ok": true,
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 24.12,
+  "checks": [
+    {
+      "id": "V01",
+      "name": "Bit-exact Zenodo SHA-256 matrix/index integrity & anomaly preservation",
+      "ok": true,
+      "detail": "matrix_sha256=96491881e887.. (ok=True), n=20736/39570 unique u16, e-EPL E_cut>10 TeV: 2584 (max 3.745e+10 GeV), max alpha_2=107.16"
+    },
+    {
+      "id": "V02",
+      "name": "All 5 CR energy budgets (<2% vs prose), a/b quad+BPL checks & Fig. 1 audit",
+      "ok": true,
+      "detail": "max prose diff=1.75%, 8 indep a/b quad+BPL max err=6.66e-16; outside Fig. 1 contour (6450 px): 32.9% proton, 48.5% electron energy",
+      "budget_errs": {
+        "p_epl_1": 0.013002767274591598,
+        "p_bpl_1": 0.017461214496760635,
+        "e_epl_1": 0.00713148246174955,
+        "e_bpl_1": 0.007985706387510172,
+        "p_epl_5p6": 0.0036431178290559085,
+        "p_bpl_5p6": 0.003911688403794411
+      }
+    },
+    {
+      "id": "V03",
+      "name": "Axisymmetric geometry: sphere chords (<1e-9), 11 Fig. 9 probes (<5%) & waist audit",
+      "ok": true,
+      "detail": "sphere err=2.22e-16, hit=98.87%, 11/11 interior Fig.9 max |diff|=2.01% (a=8.54 vs 8.69); waist b=1.22 vs 0.81+/-0.14 kpc (+51.1%, within_5pct=False)",
+      "interior_signed_errs": {
+        "a": -0.016733580598402797,
+        "N_15_0": -0.017071554253759946,
+        "N_30_0": 0.005315061534413745,
+        "N_45_0": -0.01669787409673218,
+        "N_30_p15": -0.0065431539543492345,
+        "N_30_m15": -0.0065431539543492345,
+        "S_15_0": -0.020057759738023373,
+        "S_30_0": -0.00953306993082137,
+        "S_45_0": 0.013951544000204263,
+        "S_30_p15": 0.0020764822200427524,
+        "S_30_m15": 0.0020764822200427524
+      },
+      "waist_point_b_signed_rel_err": 0.5113366758592333,
+      "waist_point_b_matches_fig9_5pct": false
+    },
+    {
+      "id": "V04",
+      "name": "Radiation fields: SB & Jacobian (<1e-3) + GC/Halo starlight & dust Fig. 2 calibration",
+      "ok": true,
+      "detail": "SB=9.30e-07, Jac=3.89e-05; GC star/dust=278.3/5.42; Halo star/dust=0.152/0.0472@105.7um (U_3-300=0.115 vs 0.121 eV/cm^3)"
+    },
+    {
+      "id": "V05",
+      "name": "Exact CMB IC at `a`/`b` (<3% vs Fig. 8), KN ratios & point a/b ISRF continuum audit",
+      "ok": true,
+      "detail": "CMB max diff vs Fig.8: a=1.41%, b=1.13%; KN err=2.11e-05; Fig.8/cont dust(13.3 GeV): a=33.4x, b=6.8x (uniform 20.5x/3.5x overshoots b by >=2.73x)"
+    },
+    {
+      "id": "V06",
+      "name": "Hadronic spectra at a & b (pure-H vs enh), full-bubble L_gamma & t_had",
+      "ok": true,
+      "detail": "BPL(enh) RMS: a=1.76%, b=2.09%; pure-H/obs: a=0.57, b=0.57; L_gamma=6.546e+37/1.155e+38 erg/s; t_had=104.31/63.50/35.99 Gyr"
+    },
+    {
+      "id": "V07",
+      "name": "Independent PL/EPL/BPL re-fits at a & b (incl. b degeneracies), hardening & BPL breaks",
+      "ok": true,
+      "detail": "pt a had chi2: PL=9.74, EPL=1.32, BPL=0.21; pt b lep EPL flags=['at_bound:e_cut', 'cutoff_above_grid'], BPL E_br=1634 GeV flags=['multimodal_minimum']; S/N alpha_e=3.22/3.36"
+    },
+    {
+      "id": "V08",
+      "name": "CRe limb brightening (D_plane vs D_mid), latitude sensitivity & CR/thermal pressure",
+      "ok": true,
+      "detail": "limb/spine=2.02x (D_plane), 2.87x (D_mid); high/low lat=0.77x (D_plane, matched-|l|=0.60x) vs 1.15x (D_mid, matched-|l|=0.76x); P_CRp/P_th=13.3 (D_plane) / 15.8 (D_mid)"
+    },
+    {
+      "id": "V09",
+      "name": "Physical CMB-only KN upper limit at a & b, unified map/direct match & Fig. 11 audit",
+      "ok": true,
+      "detail": "pt a CMB limit=0.5372 Myr (tot=0.4554) vs Fig.11=0.943 Myr (+75.5% above CMB limit); pt b CMB=0.1425 Myr; map-vs-direct diff: a=3.03e-05, b=2.28e-05"
+    },
+    {
+      "id": "V10",
+      "name": "Strict NPZ/JSON schema (keys/dtypes/zeros), <2 MiB & benchmark-isolated cold test",
+      "ok": true,
+      "detail": "scale=default, arrays=73, arr_err={}, sum_err={}, largest=0.810 MiB; cold: isolated(no_benchmarks)=ok, failed=[], dW=0.0e+00, dL=2.61e-03"
+    }
+  ]
+}

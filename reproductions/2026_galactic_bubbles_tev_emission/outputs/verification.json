@@ -1,0 +1,201 @@
+{
+  "ok": true,
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 4.35,
+  "checks": [
+    {
+      "id": "V01",
+      "name": "Output contract (JSON/NPZ schema, finiteness, file sizes & array/summary fidelity)",
+      "ok": true,
+      "detail": "scale=default, arrays=41/41, shape_errors=[], extra=[], non-finite/negative=[], arr_err={}, sum_err={}, largest file=0.370 MiB"
+    },
+    {
+      "id": "V02",
+      "name": "Injection normalisation (<1e-6) and analytic limits (<1e-4)",
+      "ok": true,
+      "detail": "max |int E Q dE / L_inj - 1|=4.44e-16; analytic limits max=1.03e-06 (b0_gev_s); grid markers idx=[199, 432]",
+      "errors": {
+        "e_max_root": 4.440892098500626e-16,
+        "u_b_ev_cm3": 3.2755800316586203e-07,
+        "b0_gev_s": 1.0295231583912212e-06,
+        "f_ic": 5.835872046722201e-07,
+        "e_br_gev": 2.278119337617568e-08,
+        "e_max_thomson_tev": 2.221857162698626e-07,
+        "grid_e_br": 0.0,
+        "grid_e_max": 0.0,
+        "kn_exp_cutoff_tev": 2.220446049250313e-16,
+        "closed_form_20tev": 3.9968028886505635e-15,
+        "closed_form_40tev": 3.885780586188048e-15
+      }
+    },
+    {
+      "id": "V03",
+      "name": "Zero-escape limit vs finite_age_one_zone_spectrum (<0.2%)",
+      "ok": true,
+      "detail": "max rel diff=1.59e-12 on 512 points; Bohm escape changes N by <= 1.83e-06"
+    },
+    {
+      "id": "V04",
+      "name": "delta -> 1 continuity of tau and N (<1e-6)",
+      "ok": true,
+      "detail": "max rel change for delta = 1 +/- 1e-9: 1.12e-08 (tau up to 8.62)"
+    },
+    {
+      "id": "V05",
+      "name": "Spectral slopes: -p (young), -(p + 1) (cooled), (2 - p) / 2 (SED)",
+      "ok": true,
+      "detail": "dlnN/dlnE = -2.2011 at 1 GeV, -3.2036 at 300 GeV; Bohm SED slope at 1 GeV = -0.1037"
+    },
+    {
+      "id": "V06",
+      "name": "Leaky-box energy conservation (<0.5%, all 8 cases + boundary/storage check)",
+      "ok": true,
+      "detail": "cases=8/8, max |closure|=3.41e-06, indep_err=9.53e-05, 2x recount=-8.18e-07; escape: Bohm=4.6e-07, D0=1e30=0.789"
+    },
+    {
+      "id": "V07",
+      "name": "IC kernel power vs ic_loss_rate (<0.5%), Thomson limit, KN benchmarks",
+      "ok": true,
+      "detail": "max |int k R dk / b_IC - 1|=6.17e-06; b_KN/b_Th: 1 GeV=0.99998, 20 TeV=0.70525; E_max,KN=23.384 TeV; I_E(2 TeV | 20 TeV): delta=0.0e+00, KN=1.842e-08",
+      "errors": {
+        "ratio_20tev": 1.389373026405849e-06,
+        "e_max_kn": 1.3355794434843915e-06
+      }
+    },
+    {
+      "id": "V08",
+      "name": "Shell projection: luminosity, aperture boost, cusp peaks, thin & solid limits",
+      "ok": true,
+      "detail": "max |L_2D/L_3D-1|=8.99e-15; peak=1.05e-13; aperture=2.69e-13; grid_cusp=4.11e-14; solid=1.500000; thin=1.0000007"
+    },
+    {
+      "id": "V09",
+      "name": "Vector match to Roy Figs. 1-3 (F1<0.1%, F2<0.05%, F3<0.05%, Bohm l_out<0.25%)",
+      "ok": true,
+      "detail": "Fig.1 max=1.75e-04 (23 pts); Fig.2 (40 TeV, no adv) max=2.33e-04 (NPZ interp 5.89e-04) over 174 pts (prose 20 TeV RMS>=0.62); Fig.3 other-11<=1.09e-04, Bohm l_out=1.89e-03; obs_rows=55, sha256=ok, ack_ok=True, hawc_ok=True",
+      "report": {
+        "fig1": {
+          "t_acc": 0.00011853606444089948,
+          "t_age": 2.8571427668211413e-08,
+          "t_cool": 7.537981944527594e-05,
+          "t_cool_ic": 2.809081466281782e-05,
+          "t_diff_bohm": 0.0001754275620061696,
+          "t_diff_d1e30": 0.00013298144354312313,
+          "t_diff_d3e28": 0.00013298144354312313,
+          "marker_e_br": 2.275002852769603e-08,
+          "marker_e_max": 2.879477856154722e-08
+        },
+        "fig2": {
+          "bohm": {
+            "n": 36,
+            "reconstructed_max": 0.00023274573238096785,
+            "stored_npz_interp_max": 0.0004429341680923793,
+            "stored_prose_interp_max": 0.0026274809531890986,
+            "prose_rel_rms": 0.7206952634026397,
+            "fig2_rel_rms": 0.00021390576982316934,
+            "advection_40tev_rel_rms": {
+              "r_over_vsh": 0.014488796482648943,
+              "4r_over_vsh": 0.003680550945292906,
+              "t_age": 0.019942489571282467
+            },
+            "advection_20tev_rel_rms": {
+              "r_over_vsh": 0.7210319679339062,
+              "4r_over_vsh": 0.7207531640713328,
+              "t_age": 0.7212358751999018
+            }
+          },
+          "d3e28": {
+            "n": 40,
+            "reconstructed_max": 0.00023269527830094283,
+            "stored_npz_interp_max": 0.0004473391002756122,
+            "stored_prose_interp_max": 0.0026532008092257087,
+            "prose_rel_rms": 0.6840439183471694,
+            "fig2_rel_rms": 0.00021148932825219765,
+            "advection_40tev_rel_rms": {
+              "r_over_vsh": 0.0339456092553364,
+              "4r_over_vsh": 0.009007119162467095,
+              "t_age": 0.04589000920927987
+            },
+            "advection_20tev_rel_rms": {
+              "r_over_vsh": 0.6849698129518391,
+              "4r_over_vsh": 0.6841211643463163,
+              "t_age": 0.6857066005002592
+            }
+          },
+          "d3e29": {
+            "n": 48,
+            "reconstructed_max": 0.00023231712867377574,
+            "stored_npz_interp_max": 0.00048685599968134596,
+            "stored_prose_interp_max": 0.0028844732672687057,
+            "prose_rel_rms": 0.6278243147058031,
+            "fig2_rel_rms": 0.00019210266958847235,
+            "advection_40tev_rel_rms": {
+              "r_over_vsh": 0.02889878893646582,
+              "4r_over_vsh": 0.007496553656620039,
+              "t_age": 0.039499709475320006
+            },
+            "advection_20tev_rel_rms": {
+              "r_over_vsh": 0.6284930109383134,
+              "4r_over_vsh": 0.6278668744247604,
+              "t_age": 0.6290794925529456
+            }
+          },
+          "d1e30": {
+            "n": 50,
+            "reconstructed_max": 0.00023122646019224646,
+            "stored_npz_interp_max": 0.0005888486299854279,
+            "stored_prose_interp_max": 0.0034818019281595003,
+            "prose_rel_rms": 0.6155827348034989,
+            "fig2_rel_rms": 0.00017048694362989045,
+            "advection_40tev_rel_rms": {
+              "r_over_vsh": 0.015537953038148807,
+              "4r_over_vsh": 0.003946124314327376,
+              "t_age": 0.02145005398052599
+            },
+            "advection_20tev_rel_rms": {
+              "r_over_vsh": 0.6158074368820545,
+              "4r_over_vsh": 0.6156015306733453,
+              "t_age": 0.6159990521208543
+            }
+          }
+        },
+        "fig3": {
+          "l_in_pc:bohm": 8.272967540956522e-05,
+          "l_in_pc:d3e28": 9.360650113676705e-05,
+          "l_in_pc:d3e29": 9.36299615397207e-05,
+          "l_in_pc:d1e30": 9.36399896365181e-05,
+          "l_out_pc:bohm": 0.0018917317150453083,
+          "l_out_pc:d3e28": 0.00010448536884721804,
+          "l_out_pc:d3e29": 0.00010448536884721804,
+          "l_out_pc:d1e30": 0.00010446376459061213,
+          "boost:bohm": 0.00010932702827903817,
+          "boost:d3e28": 4.054175819334649e-05,
+          "boost:d3e29": 2.6217749329870976e-05,
+          "boost:d1e30": 8.802936732443811e-06
+        }
+      }
+    },
+    {
+      "id": "V10",
+      "name": "Grid-doubling convergence (all 5 KN branches <=4 TeV + rim) & cold --scale test",
+      "ok": true,
+      "detail": "512x128 -> 1024x256: <=2 TeV max=5.89e-04, <=4 TeV max=2.15e-03 (kernel_kn_cooling_20tev), rim_2x_full=3.59e-03; cold test: failed=[], dThomson=0.0e+00, dKN(<=4TeV)=1.8e-02",
+      "convergence_2tev": {
+        "kernel_thomson_cooling_20tev": 0.0002681049781955158,
+        "kernel_kn_cooling_20tev": 0.0002829235147562281,
+        "kernel_thomson_cooling_40tev": 4.496904931405865e-05,
+        "kernel_kn_cooling_40tev": 4.4266676100468416e-05,
+        "kernel_kn_cooling_exp_cutoff": 0.0005894100799310742
+      },
+      "convergence_4tev": {
+        "kernel_thomson_cooling_20tev": 0.00209906522228942,
+        "kernel_kn_cooling_20tev": 0.0021513097196329545,
+        "kernel_thomson_cooling_40tev": 7.26081039306159e-05,
+        "kernel_kn_cooling_40tev": 8.30938240865553e-05,
+        "kernel_kn_cooling_exp_cutoff": 0.0012873888695352775,
+        "e_max_kn": 4.654387986136044e-11
+      }
+    }
+  ]
+}

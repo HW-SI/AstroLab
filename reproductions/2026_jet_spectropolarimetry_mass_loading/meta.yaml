@@ -37,6 +37,13 @@ cold_run_reference: >-
   reference/ and consumed by main.py; table_epochs_summary.csv (Table 1 and Table D1)
   is read strictly by figures.py and verify.py for independent comparison and the
   published 2023-2024 EVPA timeline.
+cold_run_reference_files:
+  - "reference/meerkat_20230904.txt"
+  - "reference/meerkat_20230923.txt"
+  - "reference/meerkat_20231006.txt"
+  - "reference/meerkat_20231014.txt"
+  - "reference/meerkat_20231016.txt"
+  - "reference/meerkat_20231022.txt"
 scales:
   test: {device: cpu, runtime: "~110 s compute", memory: "190 MiB peak RSS"}
   default: {device: cpu, runtime: "~300 s compute", memory: "230 MiB peak RSS"}
