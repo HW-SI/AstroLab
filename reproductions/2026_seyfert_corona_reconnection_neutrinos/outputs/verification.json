@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 3.768,
+  "checks": [
+    {
+      "id": "V01",
+      "name": "catalog_and_flux_audit",
+      "ok": true,
+      "detail": "82 sample, max |Edd diff|=0.0000, C_X=4.292030, sub=4/82"
+    },
+    {
+      "id": "V02",
+      "name": "calorimetry_audit",
+      "ok": true,
+      "detail": "never=9, <4.5=11, med=5.185, f(1e5/1e6)=0.354/0.890"
+    },
+    {
+      "id": "V03",
+      "name": "photomeson_limits_and_energy_conservation",
+      "ok": true,
+      "detail": "L_p err=1.89e-05, max L_nu/(3/8 L_p)=0.8761, E_pi/E_mu=18.42"
+    },
+    {
+      "id": "V04",
+      "name": "detector_folding_and_flux_conservation",
+      "ok": true,
+      "detail": "Earth atten(1PeV,80deg)=0.0207, smear err=4.44e-16, lin=2.000000"
+    },
+    {
+      "id": "V05",
+      "name": "binomial_test_and_calibration",
+      "ok": true,
+      "detail": "5-source subset Eq.(7): k*=1, p_min=0.005903 (paper 0.0059), 4-source w/o NGC4151=0.1407"
+    },
+    {
+      "id": "V06",
+      "name": "poisson_binomial_and_cls_exactness",
+      "ok": true,
+      "detail": "PB conv err=5.55e-17, vec CDF=0.6215/0.1884/0.0840, erratum gap=0.0995"
+    },
+    {
+      "id": "V07",
+      "name": "unconditional_and_mixture_likelihood",
+      "ok": true,
+      "detail": "|dlnL|=0.00407, cond CL_s(1e5/1e6)=0.161/1.63e-06 (excl6=True), uncond=0.640/0.076 (excl6=False)"
+    },
+    {
+      "id": "V08",
+      "name": "reflected_kde_and_hdr",
+      "ok": true,
+      "detail": "KDE int=1.0000/1.0000, steep n_rec=154 (n_eff=120.0), HDR sigma: steep=0.28 < fid(1e6)=3.60"
+    },
+    {
+      "id": "V09",
+      "name": "grid_convergence",
+      "ok": true,
+      "detail": "160->320: s5 dL=0.396%, dmu=0.244%; s3 bol dL=0.531%"
+    },
+    {
+      "id": "V10",
+      "name": "output_schema_and_cold_isolation",
+      "ok": true,
+      "detail": "all_exist=True, max_size=0.644 MiB, finite=True, isolated_cold_test=True"
+    }
+  ]
+}

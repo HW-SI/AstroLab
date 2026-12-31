@@ -1,0 +1,147 @@
+title: "Neutrinos from Magnetized Seyfert Coronae: Probing Magnetic Reconnection with IceCube"
+arxiv_id: "2612.39446"
+journal: "A&A (submitted, arXiv:2612.39446v1)"
+url: "https://arxiv.org/abs/2612.39446"
+year: 2026
+authors:
+  - "Jose Maria Sanchez Zaballa"
+  - "Despina Karavola"
+  - "Alessandra Azzollini"
+  - "Damiano F. G. Fiorillo"
+  - "Maria Petropoulou"
+  - "Georgios Vasilopoulos"
+  - "Annette Bremer"
+  - "Sara Buson"
+tags:
+  - "multi-messenger"
+  - "radiative-processes"
+  - "particle-acceleration"
+  - "statistical-inference"
+  - "monte-carlo"
+components:
+  - "astrolab.coronal_reconnection"
+  - "astrolab.photomeson"
+  - "astrolab.detector_response"
+  - "astrolab.recovery_statistics"
+methods:
+  - "methods/agn_corona_multimessenger.md"
+status: "partial"
+evidence_level: "L4"
+cold_run_reference: >-
+  main.py consumes the published 84-row BASS DR2 Seyfert catalog parsed from Table A.1
+  (reference/bass_sample.json) as its scientific input, while external counting-table,
+  unblinding-table, and counting_20.pdf vector benchmarks (reference/paper_benchmarks.json)
+  remain strictly isolated to figures.py and verify.py.
+cold_run_reference_files:
+  - "reference/bass_sample.json"
+scales:
+  test: {device: cpu, runtime: "~2.8 s compute", memory: "~240 MiB peak RSS"}
+  default: {device: cpu, runtime: "~9.2 s compute", memory: "~346 MiB peak RSS (measured)"}
+  paper: {device: cpu, runtime: "~35 s estimated", memory: "~380 MiB peak RSS (chunked MC <= 30 MiB)"}
+budget_note: >-
+  main.py exceeds the 400-line guideline (703 lines) because it orchestrates four
+  paper-specific audit and forward-simulation stages over the 84-row BASS DR2 catalog
+  (catalog & calorimetry audit, 84x4 coronal spectra with dedicated 1 GeV bolometric
+  integration + NGC 1068 variations, 82-source declination-banded recovery & exact
+  analytic/chunked-MC mixture likelihoods, and fixed-condition unbinned NGC 1068/4151
+  KDE/HDR runs) while keeping all reusable physics and statistics in four orthogonal
+  astrolab/ modules.
+summary: >-
+  Independent reproduction and physical/statistical audit of Sanchez Zaballa et al. (2026,
+  arXiv:2612.39446v1), combining a self-consistent magnetospheric-reconnection coronal
+  photomeson + pion/muon synchrotron-cooling solver, parametric northern-sky 10-year IceCube
+  effective-area & energy-dispersion forward folding, and exact population-inference statistics
+  (ordered-rank binomial scan, Jeffreys-Beta Poisson-binomial CL_s, marginalized Bernoulli
+  mixture profile likelihood, and TS-weighted boundary-reflected 2D KDE/HDR) across all 82
+  BASS DR2 Seyfert galaxies plus NGC 1068.
+setup: |-
+  - **BASS DR2 82-source sample & calorimetry (`astrolab.coronal_reconnection`)**: Parses all 84 entries from Table A.1 (82 northern-sky Seyferts, NGC 1068 reference, and dual-AGN companion MCG+04-48-002), computes flat-$\Lambda$CDM luminosity distances ($H_0 = 69.32\,\mathrm{km\,s^{-1}\,Mpc^{-1}}$, $\Omega_m = 0.29$), exact $0.1\text{–}100\,\mathrm{keV}$ conversion $C_X = \ln(1000)/\ln(5) = 4.292030$, calorimetric upper-bound muon-neutrino flux $F_{\nu_\mu}^{\max} = \frac{1}{3}\frac{3}{8}(\eta_p/\eta_X)L_X / (4\pi d_L^2)$ with $\eta_p/\eta_X = 0.2$, and calorimetric threshold $\lambda_{\mathrm{Edd,crit}}(\sigma_p) = \max(2800/\sigma_p, 2.8\times 10^{-3})$.
+  - **Self-consistent reconnection $p\gamma$ + $\pi^\pm/\mu^\pm$ cooling solver (`astrolab.photomeson`)**: Computes $B = [L_X / (\eta_X c \beta_{\mathrm{rec}} R^2)]^{1/2}$ ($R = 3\,r_g$, $\eta_X = 0.5$, $\beta_{\mathrm{rec}} = 0.1$), analytically normalized broken power-law proton injection ($d\dot{N}_p/d\gamma_p \propto \gamma_p^{-1}$ up to $\sigma_p$, then $\gamma_p^{-s_p}$ with fiducial $s_p = 3$ up to $\gamma_{\max} = 10^8$), isotropic Atoyan & Dermer (2003) photomeson loss rate $t_{p\gamma}^{-1}$, exact Chodorowski, Zdziarski & Sikora (1992) Bethe–Heitler cooling $t_{\mathrm{BH}}^{-1}$, proton synchrotron cooling, and charged pion/muon synchrotron-vs-decay suppression factors producing high-energy cutoffs in kG-scale coronae.
+  - **Detector forward folding & recovery statistics (`astrolab.detector_response`, `astrolab.recovery_statistics`)**: Folds Earth-frame muon-neutrino spectra through a parametric northern-sky 10-year IceCube effective area $A_{\mathrm{eff}}(E_\nu, \delta)$ (including PREM-like Earth absorption) and column-normalized log-normal energy dispersion over $T = 3186\,\mathrm{d}$. Runs fast exact Poisson-binned spatial+energy likelihood recovery trials across all 82 sources × 4 magnetizations ($M = 250, 250, 100, 100$, $M_{\mathrm{bkg}} = 250$ at `default`) for Jeffreys-Beta Poisson–binomial $\mathrm{CL_s}$ and $20{,}000$-draw `logsumexp` marginalized Bernoulli mixture profile limits, plus full unbinned spatial+energy trials ($200$ realizations each) for NGC 1068 and NGC 4151 TS-weighted 9-tile boundary-reflected 2D KDE/HDR contours on $[0, 100]\times[1, 4]$.
+description: |-
+  ### Key Quantitative Comparison vs. Sanchez Zaballa et al. (2026)
+
+  | Observable / Benchmark | Published Paper / Figures | This Reproduction (`default`) | Agreement / Audit Finding |
+  |---|---|---|---|
+  | 82-source flux cut ($F_{\nu_\mu}^{\max} > 1.2\times 10^{-12}\,\mathrm{erg\,cm^{-2}\,s^{-1}}$) | 82/82 reported above cut in $-5^\circ < \delta < 81^\circ$ | 82/82 in $\delta$, **78/82** strictly $> 1.2\times 10^{-12}$ | 4 sub-threshold entries audited (`SDSSJ103315` $0.426$, `2MASXJ1114` $1.140$, `Z121-75` $1.173$, `NGC6552` $1.193\times 10^{-12}$); all 82 retained as primary sample |
+  | Coronal calorimetry ($\lambda_{\mathrm{Edd,crit}}$ across 82 sources) | 9 never cal., 11 below $10^{4.5}$, med $\log\sigma_{\min} = 5.2$, `35%` ($10^5$), `~90%` ($10^6$) | 9 never cal., 11 below $10^{4.5}$, med `5.185`, `35.4%` ($10^5$), `89.0%` ($10^6$) | Exact match across every reported calorimetric statistic; `Z164-19` sits at `3.565` (rounds to `3.6`) |
+  | Collective binomial test ($N=82$) | $k^\star = 1$ (NGC 4151), $p_{\mathrm{binom}}^{\min} = 5.9\times 10^{-3}$ (full 82-source scan; $p_{\mathrm{post}} = 0.063$) | 5-source published subset Eq. (7) check: $k^\star = 1$, $p_{\mathrm{binom}}(1) = 5.9031\times 10^{-3}$ | Exact arithmetic match on the 5 published sources; remaining 77 local $p$-values are unpublished, so the full-scan global minimum and post-trial $0.063$ remain paper-reported |
+  | Counting test & `counting_20.pdf` vector audit ($D=5$) | Paper Table 2: bkg `0.621`, cond $\mathrm{CL_s}$ = `0.303 / 0.135 / 1.40e-7 / 1.78e-23`; uncond = `0.945 / 0.449 / 7.98e-7 / 2.10e-22` | Proxy forward model ($\mathrm{TS}\ge 3.841$): bkg `0.617` ($\langle N\rangle=4.99$); **cond** $\mathrm{CL_s}$ = `0.601 / 0.516 / 0.161 / 1.63e-6`; **uncond** = `0.996 / 0.939 / 0.640 / 0.076`; vector PDF CDFs match Table 2 to `4` digits | Conditioned proxy reproduces $\sigma_p = 10^6$ exclusion ($>4.5\sigma$) & $\sigma_p \le 10^4$ compatibility; **unconditional proxy does not reach 95% exclusion** (`0.076` at $10^6$, dropping to `0.0084` at `p10` sensitivity); Table 2 comment `P(N>=6)=0.478` conflicts with exact `0.3785` |
+  | Bernoulli mixture MLE & upper limits (Eqs. 10–12) | MLE $f_\sigma = [1,0,0,0]$; cond ULs $f_4<37\%$ ($1\sigma$), $f_5<15\%$, $f_6<9\%$ ($2\sigma$) | Exact analytic MLE $f_\sigma = [1,0,0,0]$ (cond & uncond); cond ULs $f_4 \le 35.7\%$ ($1\sigma$), $f_5 \le 78.6\%$, $f_6 \le 21.4\%$ ($2\sigma$); chunked MC-vs-analytic $\lvert\Delta\ln L\rvert = 4.1\times 10^{-3}$ | Recovers exact $[1,0,0,0]$ MLE and tight $f_4$ ($1\sigma$) match (`35.7%` vs `37%`); looser $f_5, f_6$ ULs reflect lower forward yields under competing BH cooling + fixed-point proxy cut (Wilks $\chi_1^2$ is approximate on the simplex boundary) |
+  | NGC 1068 bright/steep variation ($s_p=4.0, \eta_p=0.3, L_{2-10}=7\times 10^{43}$) | Cluster near $\hat{n}_s \approx 65, \hat{\gamma} \approx 3.0$ ($0.8\sigma$ HDR vs. $>3\text{–}5\sigma$ fiducial) | Forward $\mu = 43.1$ events (vs. $0.15\text{–}5.23$ fiducial); fixed-condition KDE ($n_{\mathrm{rec}}=154$, $n_{\mathrm{eff}}=120.0$) gives **`0.28\sigma`** HDR vs. `3.60\sigma` fiducial $\sigma_p=10^6$ | Independently confirms that fiducial catalog $L_X$ under-predicts NGC 1068 while a brighter corona + steep $s_p=4$ moves into $<1\sigma$ agreement |
+
+  ### Independent Verification (`verify.py`, 10/10 passed)
+
+  | Check | Scope | Verified Result |
+  |---|---|---|
+  | `V01` | 84-row BASS Table A.1 arithmetic, $C_X$, $\delta$ cut & 4 sub-threshold sources | `82` sample, max `|Edd diff| = 0.0000`, exact `4` sub-threshold sources identified |
+  | `V02` | Full 82-source calorimetry counts, median $\log\sigma_{\min}$ & flagship source thresholds | Exact match (`9` never, `11 < 4.5`, med `5.185`, `35.4%`/`89.0%`) |
+  | `V03` | Proton injection luminosity, $L_\nu \le \frac{3}{8}L_p$ ceiling & $\pi/\mu$ $E_{\mathrm{syn}}\propto B^{-1}$ | Injection & uncooled calorimetric match `< 0.002%`, max $L_\nu/(\frac{3}{8}L_p) = 0.876$, $E_{\pi}/E_{\mu} = 18.42$ |
+  | `V04` | Positive $A_{\mathrm{eff}}$, 1 PeV Earth absorption, smearing conservation & linearity | `1 PeV` polar attenuation `2.07%`, smearing column error `4.4e-16`, linearity exact |
+  | `V05` | 5-source published subset Eq. (7) arithmetic check at $k^\star=1$ (NGC 4151) | Exact $p_{\mathrm{binom}}(1) = 5.9031\times 10^{-3}$ (paper `5.9e-3`); 4-source w/o NGC 4151 `0.141` |
+  | `V06` | Poisson–binomial vs. direct convolution, `counting_20.pdf` vector CDFs & Table 2 erratum | Convolution error `5.6e-17`, vector CDFs match Table 2 (`0.6215`/`0.1884`/`0.0840`), erratum `0.478` vs `0.3785` flagged |
+  | `V07` | Eq. (9) limits, chunked MC-vs-analytic $\ln L$ & separate cond/uncond $\mathrm{CL_s}$ verdicts | $\lvert\Delta\ln L\rvert = 0.0041$; cond $\mathrm{CL_s}(10^6)=1.63\times 10^{-6}$ (excluded), uncond `0.076` (not excluded at 95%) |
+  | `V08` | Fixed-condition reflected 2D KDE unit normalization, $n_{\mathrm{rec}}/n_{\mathrm{eff}}$ & NGC 1068 HDR | All KDE integrals `1.0000`, steep $n_{\mathrm{rec}}=154$ ($n_{\mathrm{eff}}=120.0$), `0.28\sigma < 3.60\sigma` |
+  | `V09` | Grid convergence ($n_E: 160 \to 320$) on high-$\sigma_p$ ($10^5$) & low-$\sigma_p$ ($10^3$) 1 GeV bolometric grid | $\sigma_p=10^5$: $\Delta L_\nu = 0.40\%$, $\Delta\mu = 0.24\%$; $\sigma_p=10^3$ bolometric $\Delta L_\nu = 0.53\%$ |
+  | `V10` | Output schema, finiteness, `< 2 MiB` & isolated cold-run test without `paper_benchmarks.json` | All checks pass cleanly (`max_size = 0.644 MiB`) in isolated temp directory |
+caveats:
+  - >-
+    Scope (`partial / L4`): Full unblinding of the 1,134,450-event IceCube 10-year `PSTracks v3`
+    dataset over $3^\circ\times 3^\circ$ HEALPix TS maps (`icecubepy`) and the proprietary
+    `ATHEνA` spectral templates of Karavola et al. (2026) are outside local cold-run scope.
+    Our fixed-position proxy recovery criterion ($\mathrm{TS} \ge 3.841$) differs from the paper's
+    2D hotspot-cluster association (where UGC 3142 was recovered at $\mathrm{TS} = 3.39$), and is
+    explicitly documented as a proxy statistical experiment paired with `p01`/`p10` threshold sensitivity.
+  - >-
+    Conditioned vs. unconditional exclusion gap & competing-cooling offsets: Following Karavola
+    et al. (2025) Eq. 3.3, the coronal X-ray energy density uses `density_factor = 1`
+    ($u_X = L_X / (R^2 c)$). With exact Chodorowski+1992 Bethe–Heitler pair cooling and
+    delta-function $p\gamma$ mapping (no secondary neutron escape or cascades), our forward proxy
+    reproduces conditioned $\sigma_p = 10^6$ exclusion ($\mathrm{CL_s} = 1.63\times 10^{-6}$) and
+    NGC 1068's steep-proton yield (`43.1` vs. `~65` events), but **does not reach 95% exclusion
+    in the unconditional test** ($\mathrm{CL_s} = 0.076$ at $\sigma_p = 10^6$, $0.640$ at $10^5$;
+    note `p10` sensitivity yields `0.0084` at $10^6$).
+  - >-
+    Source-file errata & published-subset limits: (1) 4 of the 82 cataloged BASS sources fall below
+    $F_{\nu_\mu}^{\max} = 1.2\times 10^{-12}\,\mathrm{erg\,cm^{-2}\,s^{-1}}$ upon recomputation
+    from Table A.1 (`SDSSJ103315.71+525217.8` is $0.426\times 10^{-12}$); (2) the Table 1
+    (`unblind_new.tex`) footnote mislabels Col. (11) as flux normalization (Col. 11 is $\hat{n}_s$,
+    Col. 12 is flux, Col. 13 is $p_{\mathrm{local}}$); (3) the commented Table 2 footnote quotes
+    $P(N \ge 6 \mid \mathrm{bkg}) = 0.478$ whereas exact $1 - P(N \le 5) = 0.3785$; (4) the 77
+    non-recovered local $p$-values are unpublished, restricting our Eq. (7) check to the 5 published
+    sources, and Fig. 2's Table 1 shaded band is an envelope of published marginal 68% intervals
+    rather than a calibrated joint contour.
+paper_scale: >-
+  Default scale computes all 84 coronal spectra (`n_E = 160` + 1 GeV bolometric grid), 82-source
+  population recovery (`M = 250/250/100/100`, `M_bkg = 250`), exact analytic mixture profile
+  likelihoods cross-checked by chunked `20,000`-draw `logsumexp` MC, and fixed-condition unbinned
+  KDE/HDR runs (`n_rec = 26–154`, zero low-statistics warnings) in `~9.2 s` (`345.9 MiB` measured
+  peak RSS) on 1 Apple Silicon CPU core. `--scale paper` scales to `1000/100` trials, `100,000`
+  chunked MC draws (`<= 30 MiB` MC buffer), and `500` KDE base realizations (`~35 s`, `~380 MiB`
+  estimated) with `< 0.6%` grid shift.
+references:
+  - path: reference/bass_sample.json
+    source: "84-row BASS DR2 northern-sky Seyfert catalog (82 sample + NGC 1068 + MCG+04-48-002) parsed from Sanchez Zaballa et al. (2026, arXiv:2612.39446v1) Table A.1 (staged for main.py via cold_run_reference_files)"
+  - path: reference/paper_benchmarks.json
+    source: "Published Table 1 unblinding fits, Table 2 conditioned/unconditional counting & CL_s benchmarks (including commented high-precision entries), mixture limits, calorimetry summary, and mid-step vector-decoded PMFs from counting_20.pdf (strictly isolated to figures.py and verify.py)"
+outputs:
+  - target: "Figure 1 (Northern-sky BASS DR2 flux selection audit & coronal calorimetry vs. Paper Figs. 1 & 7)"
+    path: outputs/fig1_sample_flux_calorimetry.png
+  - target: "Figure 2 (Reconnection p-gamma + pi/mu synchrotron-cooled neutrino spectra for NGC 1068 & NGC 4151 vs. IceCube 10-yr butterflies)"
+    path: outputs/fig2_coronal_neutrino_spectra.png
+  - target: "Figure 3 (Forward Poisson-binomial counts vs. digitized Paper Fig. 4 PMFs, CL_s vs. Table 2 & Bernoulli mixture profile limits)"
+    path: outputs/fig3_counting_mixture_constraints.png
+  - target: "Figure 4 (Ordered-rank collective binomial scan & TS-weighted boundary-reflected 2D KDE 68% HDR contours vs. Paper Figs. 3 & 5)"
+    path: outputs/fig4_kde_hdr_and_binomial.png
+  - target: "84-source BASS catalog kinematics, F_numu_max & calorimetric masks"
+    path: outputs/catalog_calorimetry.npz
+  - target: "Coronal neutrino spectra, magnetic fields, luminosities & folded counts"
+    path: outputs/coronal_spectra.npz
+  - target: "Population recovery rates, Poisson-binomial PMFs/CDFs, CL_s & mixture profile likelihoods"
+    path: outputs/population_inference.npz
+  - target: "Unbinned likelihood recovery clouds & boundary-reflected 2D KDE surfaces"
+    path: outputs/kde_hdr_samples.npz
+  - target: "Scalar audit metrics, threshold sensitivity & runtime summary"
+    path: outputs/summary.json
+  - target: "Independent 10-check verification report"
+    path: outputs/verification.json

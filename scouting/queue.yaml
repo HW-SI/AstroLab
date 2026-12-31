@@ -316,3 +316,38 @@ candidates:
     survey: scouting/surveys/2026_galactic_bubbles_tev_emission.md
     reproduction: reproductions/2026_galactic_bubbles_tev_emission
     methods: [methods/galactic_bubble_transport_inversion.md]
+
+
+  - slug: 2026_seyfert_corona_reconnection_neutrinos
+    title: "Neutrinos from magnetized Seyfert coronae: Probing magnetic reconnection with IceCube"
+    authors: ["Jose Maria Sanchez Zaballa", "Despina Karavola", "Alessandra Azzollini", "Damiano F. G. Fiorillo", "Maria Petropoulou", "Georgios Vasilopoulos", "Annette Bremer", "Sara Buson"]
+    year: 2026
+    journal: "A&A (submitted, arXiv:2612.39446)"
+    arxiv_id: "2612.39446"
+    url: "https://arxiv.org/abs/2612.39446"
+    tags: [multi-messenger, agn-coronae, photohadronic, particle-acceleration, statistical-inference]
+    focus: "Magnetized current-sheet reconnection proton acceleration (parameterized by sigma_p), photohadronic p-gamma neutrino production with pion/muon synchrotron cooling, and 10-year public IceCube detector response forward folding with BASS Seyfert likelihood constraints."
+    method_action: new
+    target_method: "AGN Corona Multi-Messenger Emission & Detector Folding"
+    target_method_file: "methods/agn_corona_multimessenger.md"
+    status: completed
+    survey: scouting/surveys/2026_seyfert_corona_reconnection_neutrinos.md
+    reproduction: reproductions/2026_seyfert_corona_reconnection_neutrinos
+    methods: [methods/agn_corona_multimessenger.md]
+
+  - slug: 2026_agn_corona_eddington_neutrinos
+    title: "Impacts of the Eddington Ratio Distribution on High-Energy Neutrino and Gamma-Ray Emission from Coronae of Active Galactic Nuclei"
+    authors: ["Yu-Jia Wei", "Demma Al-Fadhel", "Kohta Murase"]
+    year: 2026
+    journal: "arXiv:2612.49088"
+    arxiv_id: "2612.49088"
+    url: "https://arxiv.org/abs/2612.49088"
+    tags: [multi-messenger, agn-coronae, photohadronic, population-synthesis, cosmic-backgrounds]
+    focus: "Observationally motivated (L_X, z)-dependent Eddington-ratio distribution folded into magnetically powered AGN-corona photohadronic neutrino, CXB, and MeV gamma-ray background integrals."
+    method_action: merge
+    target_method: "AGN Corona Multi-Messenger Emission & Detector Folding"
+    target_method_file: "methods/agn_corona_multimessenger.md"
+    status: completed
+    survey: scouting/surveys/2026_agn_corona_eddington_neutrinos.md
+    reproduction: reproductions/2026_agn_corona_eddington_neutrinos
+    methods: [methods/agn_corona_multimessenger.md, methods/agn_population_cosmological_backgrounds.md]

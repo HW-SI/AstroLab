@@ -1,0 +1,193 @@
+{
+  "scale": "default",
+  "runtime_s": 9.183,
+  "peak_rss_mib": 345.9,
+  "kde_diagnostics": {
+    "ngc1068_s3": {
+      "n_trials_total": 400,
+      "n_recovered": 34,
+      "n_eff_weighted": 31.24,
+      "low_stats_warning": false
+    },
+    "ngc1068_s4": {
+      "n_trials_total": 400,
+      "n_recovered": 39,
+      "n_eff_weighted": 35.15,
+      "low_stats_warning": false
+    },
+    "ngc1068_s5": {
+      "n_trials_total": 200,
+      "n_recovered": 56,
+      "n_eff_weighted": 44.42,
+      "low_stats_warning": false
+    },
+    "ngc1068_s6": {
+      "n_trials_total": 200,
+      "n_recovered": 125,
+      "n_eff_weighted": 90.99,
+      "low_stats_warning": false
+    },
+    "ngc4151_s3": {
+      "n_trials_total": 400,
+      "n_recovered": 40,
+      "n_eff_weighted": 36.1,
+      "low_stats_warning": false
+    },
+    "ngc4151_s4": {
+      "n_trials_total": 200,
+      "n_recovered": 26,
+      "n_eff_weighted": 22.86,
+      "low_stats_warning": false
+    },
+    "ngc4151_s5": {
+      "n_trials_total": 400,
+      "n_recovered": 53,
+      "n_eff_weighted": 45.23,
+      "low_stats_warning": false
+    },
+    "ngc4151_s6": {
+      "n_trials_total": 200,
+      "n_recovered": 71,
+      "n_eff_weighted": 62.38,
+      "low_stats_warning": false
+    },
+    "ngc1068_steep": {
+      "n_trials_total": 200,
+      "n_recovered": 154,
+      "n_eff_weighted": 119.95,
+      "low_stats_warning": false
+    }
+  },
+  "n_sample_82": 82,
+  "n_above_flux_threshold": 78,
+  "sub_threshold_sources": [
+    {
+      "source": "Z121-75",
+      "f_numu_max_cgs": 1.1725979910830642e-12
+    },
+    {
+      "source": "SDSSJ103315.71+525217.8",
+      "f_numu_max_cgs": 4.2619885735469616e-13
+    },
+    {
+      "source": "2MASXJ11140245+2023140",
+      "f_numu_max_cgs": 1.1396451591710768e-12
+    },
+    {
+      "source": "NGC6552",
+      "f_numu_max_cgs": 1.1929841940709633e-12
+    }
+  ],
+  "broadband_factor_cx": 4.29202967422018,
+  "calorimetry": {
+    "n_never_calorimetric": 9,
+    "n_below_sigma_4p5": 11,
+    "median_log10_sigma_min": 5.184865860531779,
+    "cal_fraction_1e3": 0.0,
+    "cal_fraction_1e4": 0.04878048780487805,
+    "cal_fraction_1e5": 0.35365853658536583,
+    "cal_fraction_1e6": 0.8902439024390244
+  },
+  "ngc1068_b_gauss": 41404.2117934488,
+  "ngc4151_b_gauss": 4753.839571587233,
+  "ngc1068_mu_fiducial": [
+    0.15075152572454076,
+    1.4399779083951294,
+    5.234313425408263,
+    3.9692320343506395
+  ],
+  "ngc1068_mu_variations": {
+    "L1e44_sp3_sig3p5": 12.787296144614348,
+    "L2e44_sp3_sig3p2": 14.003268000997418,
+    "L7e43_sp3p3_sig4": 20.1262957739879,
+    "L7e43_sp4p0_etap0p3_sig4": 43.050716346024494
+  },
+  "ngc4151_mu_fiducial": [
+    0.0048357907790132154,
+    0.047187651362368147,
+    0.25753879721515077,
+    0.4558583832117872
+  ],
+  "counting_forward": {
+    "obs_d": 5,
+    "p_bkg_le_d": 0.6174866505808442,
+    "expected_mean_bkg": 4.99203187250996,
+    "expected_mean_cond": [
+      6.422310756972113,
+      6.7808764940239055,
+      9.00990099009901,
+      21.83168316831683
+    ],
+    "expected_mean_uncond": [
+      5.006845109089907,
+      5.199179122476066,
+      6.26058778491101,
+      9.954725465537425
+    ],
+    "cls_cond": [
+      0.6013729551922866,
+      0.5155720578065501,
+      0.16061377912957536,
+      1.6348730570788386e-06
+    ],
+    "cls_uncond": [
+      0.9956463190080328,
+      0.9391433656163392,
+      0.6402889267958535,
+      0.07563000154347117
+    ],
+    "cls_uncond_sensitivity": {
+      "p01": [
+        0.9999606557507806,
+        0.9995421682339736,
+        0.9912036030450073,
+        0.7958628514759213
+      ],
+      "p10": [
+        0.9864740483191641,
+        0.8293555605074788,
+        0.3300473623634794,
+        0.008444406931985306
+      ]
+    }
+  },
+  "mixture_forward": {
+    "best_f_cond": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "best_f_uncond": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ul_1sigma_cond": [
+      1.0,
+      0.356826530980081,
+      0.2450130894211149,
+      0.06168129585918951
+    ],
+    "ul_2sigma_cond": [
+      1.0,
+      1.0,
+      0.7863644907244951,
+      0.21414014053747438
+    ],
+    "ul_1sigma_uncond": [
+      1.0,
+      1.0,
+      0.6561446080543227,
+      0.23356866366859266
+    ],
+    "ul_2sigma_uncond": [
+      1.0,
+      1.0,
+      1.0,
+      0.6313838803441992
+    ],
+    "ll_mc_vs_analytic_diff": 0.004068195691434795
+  }
+}

@@ -1,0 +1,165 @@
+{
+  "scale": "default",
+  "grid_shapes": {
+    "population_z_x_u": [
+      34,
+      97,
+      151
+    ],
+    "corona_x_u": [
+      17,
+      29
+    ],
+    "n_p_grid": 109
+  },
+  "runtime_seconds": 12.052,
+  "peak_rss_mib": 591.88,
+  "ngc1068_hybrid": {
+    "lx_erg_s": 4e+43,
+    "k_x": 14.398447030217385,
+    "l_bol_erg_s": 5.759378812086954e+44,
+    "lambda_edd": 0.4570935565148376
+  },
+  "models": {
+    "A_prime": {
+      "label": "Model A'",
+      "e2phi_nu_10TeV": 1.765621006106116e-07,
+      "e2phi_nu_100TeV": 5.373343944926801e-08,
+      "e2phi_nu_1PeV": 3.975134988500731e-14,
+      "e2phi_nu_lb_only_10TeV": 1.7646243223815804e-07,
+      "e2phi_nu_lb_only_100TeV": 5.373343944926801e-08,
+      "e2phi_nu_lb_only_1PeV": 3.975134988500731e-14,
+      "eff_10TeV": {
+        "lambda_eff": 0.20017212536659176,
+        "lx_eff": 5.377361853389379e+43,
+        "z_eff": 0.9398544326199457
+      },
+      "eff_100TeV": {
+        "lambda_eff": 0.024238513694073958,
+        "lx_eff": 8.350041055876818e+42,
+        "z_eff": 0.5548705057643705
+      },
+      "eff_1PeV": {
+        "lambda_eff": 0.003010453609474166,
+        "lx_eff": 3.357597454325296e+42,
+        "z_eff": 0.049999999999999996
+      },
+      "ngc1068": {
+        "r_cal": 3.0079970246995504,
+        "b_gauss": 16025.785316976222,
+        "tau_t": 0.4185886314104082,
+        "p_cr_over_p_th": 0.0056225740301897795,
+        "xi_cr_x": 0.0822125449258439,
+        "eps_nu_peak_gev": 7338.996338110337,
+        "l_nu_1_100_tev_erg_s": 5.006000969023046e+41
+      },
+      "diagnostics": {
+        "fraction_lx_lt_lb_table": 0.6876267748478702,
+        "max_p_cr_over_p_th": 0.01830015393730105,
+        "n_enb_supported_cells": 2133,
+        "n_enb_lx_ge_lb_cells": 263,
+        "flux_frac_from_lx_ge_lb_10TeV": 0.0005644947138082612,
+        "flux_frac_from_lx_ge_lb_100TeV": 0.0,
+        "flux_frac_from_lx_ge_lb_1PeV": 0.0
+      }
+    },
+    "C_prime": {
+      "label": "Model C'",
+      "e2phi_nu_10TeV": 8.867996280313843e-08,
+      "e2phi_nu_100TeV": 1.2423967184641771e-07,
+      "e2phi_nu_1PeV": 2.3933026757579267e-12,
+      "e2phi_nu_lb_only_10TeV": 8.867996280313843e-08,
+      "e2phi_nu_lb_only_100TeV": 1.2423967184641771e-07,
+      "e2phi_nu_lb_only_1PeV": 2.3933026757579267e-12,
+      "eff_10TeV": {
+        "lambda_eff": 0.06652841837406342,
+        "lx_eff": 1.3722470420363706e+43,
+        "z_eff": 0.7595001377419074
+      },
+      "eff_100TeV": {
+        "lambda_eff": 0.013165197798580167,
+        "lx_eff": 1.9881724096016815e+42,
+        "z_eff": 0.5062980273511011
+      },
+      "eff_1PeV": {
+        "lambda_eff": 0.0030103714192182087,
+        "lx_eff": 9.999999999999966e+41,
+        "z_eff": 0.049999999999999996
+      },
+      "ngc1068": {
+        "r_cal": 3.0,
+        "b_gauss": 29336.941906933444,
+        "tau_t": 0.4185886314104082,
+        "p_cr_over_p_th": 0.006891665070374372,
+        "xi_cr_x": 0.04238815135697212,
+        "eps_nu_peak_gev": 2811.7066259517455,
+        "l_nu_1_100_tev_erg_s": 2.351811621577628e+41
+      },
+      "diagnostics": {
+        "fraction_lx_lt_lb_table": 0.8316430020283976,
+        "max_p_cr_over_p_th": 0.023872778533145966,
+        "n_enb_supported_cells": 2133,
+        "n_enb_lx_ge_lb_cells": 0,
+        "flux_frac_from_lx_ge_lb_10TeV": 0.0,
+        "flux_frac_from_lx_ge_lb_100TeV": 0.0,
+        "flux_frac_from_lx_ge_lb_1PeV": 0.0
+      }
+    },
+    "D_prime": {
+      "label": "Model D'",
+      "e2phi_nu_10TeV": 8.94710903320013e-08,
+      "e2phi_nu_100TeV": 1.273446160058996e-07,
+      "e2phi_nu_1PeV": 3.0665562307112674e-12,
+      "e2phi_nu_lb_only_10TeV": 8.94710903320013e-08,
+      "e2phi_nu_lb_only_100TeV": 1.273446160058996e-07,
+      "e2phi_nu_lb_only_1PeV": 3.0665562307112674e-12,
+      "eff_10TeV": {
+        "lambda_eff": 0.0944282980641901,
+        "lx_eff": 2.0598138689539156e+43,
+        "z_eff": 0.8181962971218093
+      },
+      "eff_100TeV": {
+        "lambda_eff": 0.01151804792878495,
+        "lx_eff": 2.231645835524955e+42,
+        "z_eff": 0.5296556579927051
+      },
+      "eff_1PeV": {
+        "lambda_eff": 0.003010236984552599,
+        "lx_eff": 1.6565865855850955e+42,
+        "z_eff": 0.049999999999999996
+      },
+      "ngc1068": {
+        "r_cal": 3.0,
+        "b_gauss": 22724.297486841537,
+        "tau_t": 0.4185886314104082,
+        "p_cr_over_p_th": 0.00531139285323636,
+        "xi_cr_x": 0.0454372350207545,
+        "eps_nu_peak_gev": 4127.020926340087,
+        "l_nu_1_100_tev_erg_s": 2.636693986925991e+41
+      },
+      "diagnostics": {
+        "fraction_lx_lt_lb_table": 0.7728194726166329,
+        "max_p_cr_over_p_th": 0.015736293340417817,
+        "n_enb_supported_cells": 2133,
+        "n_enb_lx_ge_lb_cells": 5,
+        "flux_frac_from_lx_ge_lb_10TeV": 0.0,
+        "flux_frac_from_lx_ge_lb_100TeV": 0.0,
+        "flux_frac_from_lx_ge_lb_1PeV": 0.0
+      }
+    }
+  },
+  "pev_ablation": {
+    "source": {
+      "model": "C_prime",
+      "lx_erg_s": 2e+42,
+      "lambda_edd": 0.01,
+      "r_cal": 30.0
+    },
+    "s_100TeV_base_np109": 6.2699836287393e+40,
+    "s_1PeV_base_np109": 1.9483004026298992e+33,
+    "s_1PeV_fine_np217": 2.1873136007905517e+33,
+    "s_1PeV_low_uv_f0p15": 1.4504705250958944e+38,
+    "s_1PeV_broad_kernel_sig0p5": 6.333801850374081e+38
+  },
+  "scope_boundary": "Independent L4 population + cosmological background + Chang-Cooper turbulent proton-neutrino & thermal CXB solver; AMES primary nonthermal electron injection and electromagnetic pair cascades (1-100 MeV EGB) are explicitly out of scope."
+}

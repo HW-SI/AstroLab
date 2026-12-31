@@ -1,0 +1,129 @@
+{
+  "reproduction": "2026_agn_corona_eddington_neutrinos",
+  "scale": "default",
+  "passed": 10,
+  "total": 10,
+  "elapsed_s": 2.567,
+  "all_passed": true,
+  "checks": [
+    {
+      "id": "V01",
+      "name": "V01 Hybrid bolometric correction, 1e45 jump & NGC 1068",
+      "ok": true,
+      "detail": "jump=5.40%, lambda_1068=0.457094",
+      "metrics": {
+        "kx_43": 14.398447030217385,
+        "kx_45_lo": 99.07869990140456,
+        "kx_45_hi": 104.42429161634924,
+        "kx_46": 244.94020925523822
+      }
+    },
+    {
+      "id": "V02",
+      "name": "V02 Analytic Jacobian vs finite difference",
+      "ok": true,
+      "detail": "max_rel_err=7.52e-10",
+      "metrics": {
+        "max_rel_err": 7.520184075928968e-10
+      }
+    },
+    {
+      "id": "V03",
+      "name": "V03 Hybrid accretion continuity & normalization (40 midpoints)",
+      "ok": true,
+      "detail": "cont_err=3.80e-16, norm_err=3.87e-05",
+      "metrics": {
+        "max_cont_err": 3.7955272422660065e-16,
+        "max_norm_err": 3.872013777272976e-05
+      }
+    },
+    {
+      "id": "V04",
+      "name": "V04 CERPDF unit norm & Ueda+2014 XLF recovery",
+      "ok": true,
+      "detail": "cer_err=5.6e-08, xlf_bm_err=0.000%",
+      "metrics": {
+        "max_cer_err": 5.607519559802654e-08,
+        "xlf_rel_err": 3.8957719233392153e-16,
+        "max_xlf_bm_err": 1.026433078633532e-06
+      }
+    },
+    {
+      "id": "V05",
+      "name": "V05 ERDF & effective lambda_Edd vs Figs. 2 & 3(a)",
+      "ok": true,
+      "detail": "max_erdf_rel=2.32%, max_lam_dex=0.060",
+      "metrics": {
+        "max_erdf_rel": 0.023192779459900358,
+        "max_lam_dex": 0.06041522494154924
+      }
+    },
+    {
+      "id": "V06",
+      "name": "V06 Eq. 17 SED-vs-differential equivalence & cut weight",
+      "ok": true,
+      "detail": "rel_diff=1.32e-14, cut_preserves_weight=True",
+      "metrics": {
+        "eq17_rel_diff": 1.3176129284935879e-14,
+        "cut_strictly_smaller": true
+      }
+    },
+    {
+      "id": "V07",
+      "name": "V07 Self-contained marginal closure & redshift Jacobian",
+      "ok": true,
+      "detail": "closure_err=9.00e-16, jac_err=0.0e+00",
+      "metrics": {
+        "err_u": 8.99766734917837e-16,
+        "err_x": 8.99766734917837e-16,
+        "err_z": 3.999111858320273e-16,
+        "jac_err": 0.0
+      }
+    },
+    {
+      "id": "V08",
+      "name": "V08 R_S = 2 r_g, raw Chang-Cooper conservation & pp 1/2 yield",
+      "ok": true,
+      "detail": "R_S/r_g=2.000000, min_u=1.2e-06, cons=1.2e-14, pp_err=0.0e+00",
+      "metrics": {
+        "r_s_over_r_g": 2.0,
+        "min_raw_u": 1.2028726175927162e-06,
+        "conservation_err": 1.2212453270876722e-14,
+        "pp_half_yield_err": 0.0
+      }
+    },
+    {
+      "id": "V09",
+      "name": "V09 Diffuse neutrino factor-of-3 scale, PeV ordering & 3-point trends",
+      "ok": true,
+      "detail": "10-100TeV=0.82x..1.96x, PeV_C/A=60.2x",
+      "metrics": {
+        "ratios_10_100TeV": {
+          "A_10": 0.9602132969175845,
+          "A_100": 1.0547653665191439,
+          "C_10": 0.823902882018121,
+          "C_100": 1.9514840655567447,
+          "D_10": 0.8300346067611817,
+          "D_100": 1.961571233476119
+        },
+        "pev_C_over_A": 60.20682776009549,
+        "pev_D_over_A": 77.14344895411602,
+        "strict_3pt_decrease_all_models": true
+      }
+    },
+    {
+      "id": "V10",
+      "name": "V10 Population ERDF & single-source proton-grid convergence",
+      "ok": true,
+      "detail": "erdf_conv=1.99%, n_p_conv=0.034%",
+      "metrics": {
+        "erdf_z0p3_conv_rel_diffs": [
+          0.0165320178295021,
+          0.01990867228424935
+        ],
+        "ngc1068_np109_vs_217_rel_diff": 0.000337275676529761,
+        "tolerance": 0.05
+      }
+    }
+  ]
+}
